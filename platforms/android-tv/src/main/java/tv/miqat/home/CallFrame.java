@@ -22,8 +22,7 @@ final class CallFrame extends Drawable {
 
     CallFrame(Context context, int prayer, boolean circle, boolean full) {
         this.circle = circle;
-        scenery = Appearance.signature() ? new tv.miqat.ui.Stillwater(
-                Palette.LAPIS_950, Palette.LAPIS_700, Palette.GOLD_200, prayer) : null;
+        scenery = Appearance.signature() ? Appearance.skyline(prayer) : null;
         backdrop = full ? (scenery != null ? scenery : Appearance.background(context)) : null;
         width = Ui.px(circle ? 868 : 744) * Math.min(1.18f, Ui.factor(context));
         fill.setColor(Appearance.surface().fill(Palette.LAPIS_800));

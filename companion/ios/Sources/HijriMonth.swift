@@ -51,8 +51,8 @@ struct HijriObservance: Identifiable, Decodable {
 struct HijriMonth: View {
     let preferences: PhonePreferences
     let schedule: PrayerSchedule
-    @Environment(\.dismiss) private var dismiss
     @State private var selection: HijriCalendarSelection
+    private var accent: Color { PhoneAppearance.color("gold-400", preferences: preferences) }
 
     init(preferences: PhonePreferences, schedule: PrayerSchedule, selectedDay: Date? = nil) {
         self.preferences = preferences
@@ -83,7 +83,7 @@ struct HijriMonth: View {
                     if let month = parts.month, let day = parts.day {
                         ForEach(HijriObservance.events(month: month, day: day)) { event in
                             Text(event.name(day: day, preferences: preferences))
-                                .font(.subheadline).foregroundStyle(Color.accentColor)
+                                .font(.subheadline).foregroundStyle(accent)
                         }
                     }
                     if let times = schedule.day(at: selected, prefs: preferences) {
@@ -100,11 +100,11 @@ struct HijriMonth: View {
             }
             .padding()
         }
+        .miqatSettingsSurface(preferences)
         .navigationTitle(preferences.text("phone_calendar"))
         .toolbar {
-            ToolbarItemGroup(placement: .topBarTrailing) {
+            ToolbarItem(placement: .topBarTrailing) {
                 PhoneUi.bindPrayerToday().button(preferences) { selection.select(.now, followMonth: true) }
-                Button(preferences.text("done")) { dismiss() }
             }
         }
     }
@@ -142,10 +142,10 @@ struct HijriMonth: View {
                     } label: {
                         VStack(spacing: 2) {
                             Text(preferences.displayDigits(String(day))).font(.callout.monospacedDigit())
-                            Circle().fill(events.isEmpty ? .clear : Color.accentColor).frame(width: 4, height: 4)
+                            Circle().fill(events.isEmpty ? .clear : accent).frame(width: 4, height: 4)
                         }
                         .frame(maxWidth: .infinity, minHeight: 38)
-                        .background(active ? Color.accentColor.opacity(0.16) : .clear, in: .rect(cornerRadius: 8))
+                        .background(active ? accent.opacity(0.16) : .clear, in: .rect(cornerRadius: 8))
                     }
                     .buttonStyle(.plain)
                     .disabled(!selection.canSelect(civilDay))

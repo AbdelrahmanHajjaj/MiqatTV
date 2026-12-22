@@ -116,7 +116,14 @@ struct TVMihrab: Decodable {
     static let design: Self = PhoneData.load("mihrab")
 
     func path(in rect: CGRect) -> Path {
-        let tokens = outer.replacingOccurrences(of: "([MLCZ])", with: " $1 ", options: .regularExpression)
+        Self.path(outer) { x, y in
+            CGPoint(x: rect.minX + CGFloat(x) * rect.width / width, y: rect.minY + CGFloat(y) * rect.height / height)
+        }
+    }
+
+    /// Reads the absolute M, L, C and Z commands of the shared design paths.
+    static func path(_ design: String, place: (Double, Double) -> CGPoint) -> Path {
+        let tokens = design.replacingOccurrences(of: "([MLCZ])", with: " $1 ", options: .regularExpression)
             .split(whereSeparator: \.isWhitespace)
         var remaining = tokens[...]
         var result = Path()
@@ -126,10 +133,7 @@ struct TVMihrab: Decodable {
             let points = remaining.prefix(count).compactMap { Double($0) }
             guard points.count == count else { return Path() }
             remaining = remaining.dropFirst(count)
-            func point(_ index: Int) -> CGPoint {
-                CGPoint(x: rect.minX + CGFloat(points[index]) * rect.width / width,
-                        y: rect.minY + CGFloat(points[index + 1]) * rect.height / height)
-            }
+            func point(_ index: Int) -> CGPoint { place(points[index], points[index + 1]) }
             switch command {
             case "M": result.move(to: point(0))
             case "L": result.addLine(to: point(0))

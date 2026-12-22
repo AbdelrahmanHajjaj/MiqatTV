@@ -372,6 +372,17 @@
     ]
   },
   {
+    "id": "appearance.mode",
+    "kind": "choice",
+    "label": "lookRow",
+    "save": "immediate",
+    "choices": [
+      "dark",
+      "light",
+      "system"
+    ]
+  },
+  {
     "id": "appearance.presets",
     "kind": "choice",
     "label": "appearancePresets",
@@ -397,6 +408,18 @@
     "label": "backgroundRow",
     "save": "apply",
     "choices": "backgrounds"
+  },
+  {
+    "id": "appearance.palette",
+    "kind": "action",
+    "label": "paletteOwn",
+    "save": "action"
+  },
+  {
+    "id": "appearance.cancel",
+    "kind": "action",
+    "label": "cancel",
+    "save": "action"
   },
   {
     "id": "appearance.apply",

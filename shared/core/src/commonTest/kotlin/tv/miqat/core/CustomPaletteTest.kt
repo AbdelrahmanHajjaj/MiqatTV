@@ -48,4 +48,14 @@ class CustomPaletteTest {
             assertTrue(kotlin.math.abs(CustomPalette.hue(CustomPalette.accentOf(hue)) - hue) <= 1)
         }
     }
+
+    @Test
+    fun arrayFormMatchesTheMapForm() {
+        val roles = start.keys.toTypedArray()
+        val values = start.values.toTypedArray()
+        fun map(result: Array<String>) = roles.zip(result).toMap()
+        assertEquals(LightPalette.of(start), map(ThemePalette.light(roles, values)))
+        assertEquals(CustomPalette.withAccent(start, "#9DBBFA"), map(ThemePalette.withAccent(roles, values, "#9DBBFA")))
+        assertEquals(CustomPalette.withBackground(start, "#20173A"), map(ThemePalette.withPage(roles, values, "#20173A")))
+    }
 }

@@ -391,6 +391,9 @@ function readUiBindings(appDir, source = fs.readFileSync(path.join(appDir, 'app.
       return {id, kind, editor, value: node.getAttribute('data-value'), interactive: ui.interactive(node),
         values: segments ? segments.map(choice) : choices, interactiveValues: segments?.filter(ui.interactive).map(choice)};
     });
+    // Cancel and Apply are pinned above the rows; the contract lists them after the choices they save.
+    const pinned = buttons(surface).filter(node => node.parentNode.className === 'appearance-bar').length;
+    if (pinned) bindings.splice(bindings.findIndex(({id}) => id === 'appearance.countdown') - pinned, 0, ...bindings.splice(0, pinned));
     const customize = find('data-ui', 'appearance.advanced')?.getAttribute('aria-expanded') === 'true';
     screens.push({name, bindings, mode, customize, showInput: service.state.prefs.bootToInput, inputs: service.inputs.map(input => input.id)});
   }
@@ -418,7 +421,7 @@ function readUiBindings(appDir, source = fs.readFileSync(path.join(appDir, 'app.
 
   ui.click('settings');
   assert.equal(ui.document.documentElement.lang, language);
-  for (const id of ['prayer', 'reminders', 'radio', 'display', 'appearance', 'network', 'device', 'tests']) {
+  for (const id of ['prayer', 'reminders', 'radio', 'appearance', 'display', 'network', 'device', 'tests']) {
     section(id);
     if (id === 'device' && !service.state.prefs.bootToInput) {
       capture('settings/device');
@@ -497,6 +500,15 @@ function readUiBindings(appDir, source = fs.readFileSync(path.join(appDir, 'app.
   capture('room-bearing/prayer-day');
   ui.click('room-cancel');
   ui.click('home');
+
+  ui.click('radio');
+  capture('home-radio');
+  open('radio.play');
+  service.checkCalls();
+  capture('home-radio/playing');
+  open('radio.stop');
+  ui.button('radio-play', '');
+  ui.key('keydown', 27);
 
   ui.click('apps');
   capture('apps');

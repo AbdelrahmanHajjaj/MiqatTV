@@ -328,6 +328,13 @@ final class Text {
     String mihrabOpacity() { {{STRINGS:mihrabOpacity}} }
     String mihrabOpacityHelp() { {{STRINGS:mihrabOpacityHelp}} }
     String themeRow() { {{STRINGS:themeRow}} }
+    String lookRow() { {{STRINGS:lookRow}} }
+    String paletteOwn() { {{STRINGS:paletteOwn}} }
+    String paletteAccent() { {{STRINGS:paletteAccent}} }
+    String palettePage() { {{STRINGS:palettePage}} }
+    String[] lookModes() { {{STRINGS:lookModes}} }
+    String[] accentNames() { {{STRINGS:accentNames}} }
+    String[] pageNames() { {{STRINGS:pageNames}} }
     String customizeAppearance() { {{STRINGS:customizeAppearance}} }
     String backgroundRow() { {{STRINGS:backgroundRow}} }
     String lightingRow() { {{STRINGS:lightingRow}} }

@@ -328,7 +328,14 @@ final class Text {
     String hijriSuffix() { return ar ? " هـ" : " AH"; }
     String mihrabOpacity() { return ar ? "عتامة المحراب" : "Mihrab opacity"; }
     String mihrabOpacityHelp() { return ar ? "موصى به: 85%" : "Recommended: 85%"; }
-    String themeRow() { return ar ? "السمة" : "Theme"; }
+    String themeRow() { return ar ? "الألوان" : "Colours"; }
+    String lookRow() { return ar ? "فاتح أو داكن" : "Light or dark"; }
+    String paletteOwn() { return ar ? "أنشئ ألوانك" : "Make your own"; }
+    String paletteAccent() { return ar ? "اللون المميز" : "Accent colour"; }
+    String palettePage() { return ar ? "لون الصفحة" : "Page colour"; }
+    String[] lookModes() { return ar ? new String[] {"داكن", "فاتح", "تلقائي"} : new String[] {"Dark", "Light", "Automatic"}; }
+    String[] accentNames() { return ar ? new String[] {"ذهبي", "خوخي", "وردي", "ليلكي", "أزرق", "أزرق مخضر", "أخضر", "عاجي"} : new String[] {"Gold", "Peach", "Rose", "Lilac", "Blue", "Teal", "Green", "Ivory"}; }
+    String[] pageNames() { return ar ? new String[] {"أزرق مخضر", "أزرق", "ليلكي", "وردي", "بني", "أخضر", "رمادي", "أسود"} : new String[] {"Teal", "Blue", "Lilac", "Rose", "Brown", "Green", "Grey", "Black"}; }
     String customizeAppearance() { return ar ? "تخصيص" : "Customize"; }
     String backgroundRow() { return ar ? "الخلفية" : "Background"; }
     String lightingRow() { return ar ? "الإضاءة المحيطية" : "Ambient light"; }
@@ -376,7 +383,7 @@ final class Text {
     String repairHelp() { return ar ? "عند العودة للرئيسية بعد إيقاف التطبيق" : "When Home opens after the app was stopped"; }
     String systemUnavailable() { return ar ? "هذه الصفحة غير متاحة على التلفزيون" : "This settings page is unavailable on this TV"; }
     String applyAppearance() { return ar ? "تطبيق السمة" : "Apply theme"; }
-    String appearancePresets() { return ar ? "الإعدادات المسبقة" : "Presets"; }
+    String appearancePresets() { return ar ? "السمات" : "Themes"; }
     String appearanceDraftHelp() { return ar ? "معاينة السمة والخلفية" : "Theme and background preview"; }
     String appearancePreview() { return ar ? "معاينة الرئيسية" : "Home preview"; }
     String sectionAppearance() { return ar ? "الرئيسية والمظهر" : "Home & appearance"; }

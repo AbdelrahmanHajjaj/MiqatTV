@@ -10,7 +10,7 @@ export const tvGapFiles = {
 };
 
 const rowFields = ['id', 'section', 'screen', 'component', 'choices', 'default', 'defaultSource', 'by', 'cases',
-  'when', 'choiceSource', 'choiceCondition'];
+  'when', 'choiceSource'];
 const namedDefaults = {
   choice: ['page-language', 'language-digits', 'city-method'],
   number: ['unset-bearing', 'active-preset-lighting'],
@@ -118,11 +118,6 @@ function effectiveRow(control, row, missing) {
   check(missing.every(value => intended.has(value)), 'choice gap outside intended choices for ' + id);
   check(row.choiceSource === undefined || control.kind === 'choice' && row.choiceSource === 'available-inputs',
     'choice source for ' + id);
-  if (row.choiceCondition !== undefined) {
-    check(record(row.choiceCondition) && Object.entries(row.choiceCondition).length &&
-      Object.entries(row.choiceCondition).every(([value, condition]) =>
-        row.choices?.includes(value) && condition === 'imported-palette'), 'choice condition for ' + id);
-  }
   return row;
 }
 

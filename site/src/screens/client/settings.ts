@@ -1,18 +1,19 @@
 import { onScreen, navigate } from '../../scripts/lifecycle';
-import { homePreview } from '../../lib/home-layout';
-import { appearance, BACKGROUNDS, THEMES }  from '../../scripts/appearance';
+import { appearance, backgroundOf, BACKGROUNDS, THEMES } from '../../scripts/appearance';
 import { armCycle } from '../../lib/appearance-cycle';
+import { homePreview } from '../../lib/home-layout';
 import { live } from '../../scripts/live';
 import { href } from '../../lib/site';
 import { CITIES, METHODS, cityOf, stationOf } from '../../lib/data';
 import { APPS } from '../apps';
 import type { Ctx } from '../../lib/ctx';
+import type { Prefs } from '../../lib/data';
 import type { Lang } from '../../lib/text';
 import {pairingDemo, pairingHtml, pairingStep, type PairingAction} from '../pairing';
 import {fetchComparison, onlineRequest} from '../../lib/online-prayer';
 import {
   APPEARANCE, DEVICE, DOCK_MODES, REMIND, VOICES, chooserHtml, citiesOf, commit, countries, methodItems, regionOf, moveDraft, pick, rowsFor, rowsHtml,
-  savedDraft, sectionName, stationChoice, stationsOf, onlineHtml, openAppearance, changeAppearance, type SPrefs,
+  savedDraft, sectionName, stationChoice, stationsOf, onlineHtml, openAppearance, changeAppearance, changePalette, ownPalette, SETTINGS_FOCUS, type Row, type SPrefs,
 } from '../settings';
 
 onScreen('settings', (stage, signal) => {
@@ -25,16 +26,19 @@ onScreen('settings', (stage, signal) => {
   const navs = [...root.querySelectorAll<HTMLElement>('[data-nav]')];
   const lang = document.documentElement.lang as Lang;
   const rtl = document.documentElement.dir === 'rtl';
-  const FOCUS = 'miqat-settings-focus';
 
   let section = 0;
   let offsetsPage = false;
   let offsetsParentRow = 0;
   let appearanceDraft: ReturnType<typeof openAppearance> | null = null;
   let advanced = false;
-  const rowCtx = () => appearanceDraft ? { ...ctx, prefs: {
-    ...ctx.prefs, appearancePreset: appearanceDraft.preset, theme: appearanceDraft.theme, background: appearanceDraft.background,
-  } } : ctx;
+  let paletteDraft: Prefs['customPalette'];
+  let draftRow = '';
+  const bar = $('[data-appearance-bar]'), cancelButton = $('[data-appearance-cancel]'), applyButton = $('[data-appearance-apply]');
+  // While a choice is pending the whole page wears it.
+  const look = (p: Prefs): Prefs => appearanceDraft ? { ...p, appearancePreset: appearanceDraft.preset,
+    theme: appearanceDraft.theme, background: appearanceDraft.background, customPalette: paletteDraft ?? p.customPalette } : p;
+  const rowCtx = () => ({ ...ctx, prefs: look(ctx.prefs) });
   const currentRows = () => rowsFor(rowCtx(), section, radioOn, offsetsPage, advanced);
   let lastRows = rowsEl.innerHTML;
   let radioOn = false;
@@ -86,16 +90,11 @@ onScreen('settings', (stage, signal) => {
 
   // The rows are re-rendered only when their HTML changes (a pref, the date), keeping focus on the same row.
   const rerender = () => {
-    $('[data-appearance-preview]').hidden = section !== APPEARANCE;
     root.classList.toggle('live-appearance', section === APPEARANCE);
-    $('[data-theme-name]').textContent = ctx.t.list('themeNames')[Math.max(0, THEMES.indexOf(rowCtx().prefs.theme ?? 'mihrab'))];
     rowsEl.classList.toggle('scrolling', true);
     rowsEl.classList.toggle('appearance', section === APPEARANCE);
-    if (section === APPEARANCE) {
-      const look = rowCtx().prefs;
-      appearance($('[data-appearance-preview]'), look);
-      $('[data-home-plan]').innerHTML = homePreview(look, rtl);
-    }
+    bar.hidden = !appearanceDraft;
+    appearance(stage, look(ctx.prefs), ctx.day.nextIndex);
     $('[data-label]').textContent = offsetsPage ? ctx.t.s('prayerOffsets') : sectionName(ctx.t, section);
     const h = rowsHtml(rowCtx(), section, radioOn, null, offsetsPage, advanced);
     if (h === lastRows) return;
@@ -104,13 +103,15 @@ onScreen('settings', (stage, signal) => {
     rowsEl.querySelectorAll<HTMLElement>('[data-appearance-art]').forEach(art => {
       const index = Number(art.parentElement!.dataset.seg);
       const kind = art.dataset.appearanceArt;
-      appearance(art, { ...rowCtx().prefs, theme: kind === 'background' ? rowCtx().prefs.theme : THEMES[index],
-        background: kind === 'theme' ? 'solid' : kind === 'preset' ? 'theme' : BACKGROUNDS[index] });
+      const shown = { ...rowCtx().prefs, theme: kind === 'background' ? rowCtx().prefs.theme : THEMES[index],
+        background: kind === 'theme' ? 'solid' : kind === 'preset' ? 'theme' : BACKGROUNDS[index] };
+      appearance(art, shown, ctx.day.nextIndex);
+      if (kind === 'preset') art.innerHTML = homePreview(shown, rtl, backgroundOf(shown) === 'miqat_signature');
     });
     lastRows = h;
     if (fi >= 0) focusRow(fi);
   };
-  const update = live(stage, signal, () => ({ html: {} }), (c) => { ctx = c; rerender(); });
+  const update = live(stage, signal, () => ({ html: {} }), (c) => { ctx = c; rerender(); }, look);
   // ✓ Saved at the end of the hint line after every save, as long as motion.saved-lifetime.
   const savedEl = $('[data-saved]');
   const lifetime = parseFloat(getComputedStyle(savedEl).getPropertyValue('--motion-saved-lifetime')) * 1000 || 2000;
@@ -127,13 +128,30 @@ onScreen('settings', (stage, signal) => {
   };
   const browse = (id: string, index: number) => {
     appearanceDraft = changeAppearance(appearanceDraft ?? openAppearance(ctx.prefs), id, index, rowCtx().prefs);
+    draftRow = id;
     rerender();
+  };
+  const tryPalette = (customPalette: Prefs['customPalette'], row: string) => {
+    const shown = rowCtx().prefs, draft = appearanceDraft ?? openAppearance(ctx.prefs);
+    paletteDraft = customPalette;
+    appearanceDraft = draft.pickTheme('custom', backgroundOf(shown));
+    draftRow = row;
+    rerender();
+    focusRow(Math.max(0, currentRows().findIndex(r => r.id === row)));
+  };
+  const pickColor = (row: Row, value: number) => tryPalette(changePalette(rowCtx().prefs, row, value).customPalette, row.id);
+  const endDraft = (keep: boolean) => {
+    const next = rowCtx().prefs;
+    appearanceDraft = null; paletteDraft = undefined;
+    if (keep) save(next); else rerender();
+    const rows = currentRows(), row = rows.findIndex(r => r.id === draftRow);
+    focusRow(row < 0 ? rows.findIndex(r => r.id === 'palette') : row);
   };
 
   const setSection = (n: number) => {
     if (n === section && !offsetsPage) return;
     offsetsPage = false;
-    appearanceDraft = null;
+    appearanceDraft = null; paletteDraft = undefined;
     advanced = false;
     rowsEl.scrollTop = 0;
     section = n;
@@ -228,7 +246,7 @@ onScreen('settings', (stage, signal) => {
     if (chooser === before) close(false); // picking may open the next step instead
   };
 
-  const p = () => ({ ...(rowCtx().prefs as SPrefs) });
+  const p = () => ({ ...(ctx.prefs as SPrefs) }); // never the look being tried
   // Region, then country, then city, as on the TV.
   const openRegions = () => {
     const t = ctx.t, mine = regionOf(cityOf(ctx.prefs));
@@ -297,7 +315,7 @@ onScreen('settings', (stage, signal) => {
   const goLang = (i: number) => {
     const to: Lang = i === 0 ? (navigator.language.toLowerCase().startsWith('ar') ? 'ar' : 'en') : i === 1 ? 'ar' : 'en';
     if (to === lang) return;
-    try { sessionStorage.setItem(FOCUS, JSON.stringify({ section, row: focusedRow() })); } catch { /* fine */ }
+    try { sessionStorage.setItem(SETTINGS_FOCUS, JSON.stringify({ section, row: focusedRow() })); } catch { /* fine */ }
     navigate(href('settings', to) + '#tv');
   };
   const adjust = (i: number, direction: number) => {
@@ -320,15 +338,12 @@ onScreen('settings', (stage, signal) => {
       return;
     }
     if (r.id === 'prayer.online') { void checkOnline(i); return; }
-    if (r.id === 'homeReset') save({ ...ctx.prefs, homeCountdown: 0, homeSide: 0, homeBar: 0, homePrayers: 0, homeLayout: 'two_rows' });
+    if (r.id === 'homeReset') save({ ...ctx.prefs, homeCountdown: 0, homeSide: 0, homeBar: 0, homePrayers: 0, homeLayout: 'two_rows', mode: 'dark' });
     else if (r.id === 'customize') { advanced = !advanced; rerender(); }
-    else if (r.id === 'applyTheme') {
-      if (!appearanceDraft) return;
-      const next = rowCtx().prefs;
-      appearanceDraft = null;
-      save(next);
-    }
-    else if (r.kind === 'carousel') { if (r.id === 'preset' && r.presetMatches === false) browse(r.id, r.selected!); }
+    else if (r.id === 'palette') tryPalette(ownPalette(rowCtx().prefs), 'accent');
+    else if (appearanceDraft && (r.kind === 'carousel' || r.palette)) applyButton.focus({ preventScroll: true });
+    else if (r.kind === 'carousel') { if (r.presetMatches === false) browse(r.id, r.selected!); }
+    else if (r.palette) return;
     else if (r.kind === 'seg' || r.kind === 'step') return;
     else if (r.id === 'radio') setRadio(!radioOn);
     else if (r.id === 'resume') save({ ...p(), radioResume: p().radioResume === false });
@@ -412,12 +427,22 @@ onScreen('settings', (stage, signal) => {
       else if (ok || toEnd > 0) focusRow(0);
       return;
     }
+    if (bar.contains(a)) {
+      handled();
+      if (back) endDraft(false);
+      else if (vert > 0) focusRow(0);
+      else if (toEnd) (toEnd > 0 ? applyButton : cancelButton).focus({ preventScroll: true });
+      else if (ok) endDraft(a === applyButton);
+      return;
+    }
     const row = a?.dataset.row;
     if (row == null) return;
     handled();
     // Carousels consume Left/Right; other rows return to sections toward the start.
     if (back && offsetsPage) { offsetsPage = false; rerender(); focusRow(offsetsParentRow); }
+    else if (back && appearanceDraft) endDraft(false);
     else if (back) focusNav();
+    else if (vert < 0 && +row === 0 && appearanceDraft) applyButton.focus({ preventScroll: true });
     else if (vert) focusRow(+row + vert);
     else if (horiz) {
       const r = currentRows()[+row];
@@ -425,6 +450,7 @@ onScreen('settings', (stage, signal) => {
         const next = Math.max(0, Math.min(r.segs!.length - 1, r.selected! + toEnd));
         if (next !== r.selected) browse(r.id, next);
       }
+      else if (r.palette) pickColor(r, r.selected! + toEnd * (r.kind === 'hue' ? 10 : 1));
       else if (r.kind === 'seg' || r.kind === 'step') adjust(+row, toEnd);
       else if (toEnd < 0) focusNav();
     }
@@ -469,13 +495,20 @@ onScreen('settings', (stage, signal) => {
     }
     const nav = el.closest<HTMLElement>('[data-nav]');
     if (nav) { setSection(+nav.dataset.nav!); focusRow(0); return; }
+    if (bar.contains(el)) { if (el.closest('button')) endDraft(applyButton.contains(el)); return; }
     const rowEl = el.closest<HTMLElement>('[data-row]');
     if (!rowEl) return;
     const i = +rowEl.dataset.row!;
     const seg = el.closest<HTMLElement>('[data-seg]');
     const step = el.closest<HTMLElement>('[data-step]');
     const r = currentRows()[i];
-    if (seg && (r.kind === 'seg' || r.kind === 'carousel')) {
+    const hue = el.closest<HTMLElement>('[data-hue]');
+    if (r.palette && (seg || hue)) {
+      const track = hue?.getBoundingClientRect();
+      const along = track ? (e.clientX - track.left) / track.width : 0;
+      pickColor(r, seg ? +seg.dataset.seg! : Math.round((rtl ? 1 - along : along) * 359));
+    }
+    else if (seg && (r.kind === 'seg' || r.kind === 'carousel')) {
       if (r.id === 'lang') goLang(+seg.dataset.seg!);
       else if (r.kind === 'carousel') browse(r.id, +seg.dataset.seg!);
       else save(pick(ctx, r.id, +seg.dataset.seg!));
@@ -483,11 +516,11 @@ onScreen('settings', (stage, signal) => {
     else act(i);
   });
 
-  // Back from the other language's page (Language row): the same section and row.
+  // Back from the other language's page (Language row), or from Home's city: that section and row.
   try {
-    const f = JSON.parse(sessionStorage.getItem(FOCUS) ?? 'null');
-    sessionStorage.removeItem(FOCUS);
-    if (f) requestAnimationFrame(() => { if (signal.aborted) return; setSection(f.section); if (f.row >= 0) focusRow(f.row); else focusNav(); });
+    const f = JSON.parse(sessionStorage.getItem(SETTINGS_FOCUS) ?? 'null');
+    sessionStorage.removeItem(SETTINGS_FOCUS);
+    if (f) requestAnimationFrame(() => { if (signal.aborted) return; setSection(f.section); if (f.row >= 0) focusRow(f.row); else focusNav(); if (f.open) act(f.row); });
   } catch { /* fine */ }
   signal.addEventListener('abort', () => { clearTimeout(savedTimer); clearTimeout(toastTimer); closeOnline(false); closePairing(false); audio.pause(); audio.removeAttribute('src'); audio.load(); }, {once: true});
 });

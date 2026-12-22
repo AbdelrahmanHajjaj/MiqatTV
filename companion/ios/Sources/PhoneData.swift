@@ -140,6 +140,9 @@ struct PhonePreferences: Codable, Equatable {
     var customTheme: PhoneCustomTheme?
     var background = PhoneData.defaults["appearance.background"] ?? "miqat_signature"
     var appearancePreset: String?
+    private var savedMode: String?
+    /// The phone's own appearance, set for display and never saved.
+    var systemLight: Bool?
     var displaySize = 100
     var skyMotion = true
     var prayerGlow = true
@@ -220,6 +223,17 @@ struct PhonePreferences: Codable, Equatable {
     static var defaultLighting: Int {
         Int(PhoneData.defaults["appearance.lighting"] ?? "") ?? 35
     }
+    var mode: String {
+        get { savedMode ?? PhoneData.defaults["appearance.mode"] ?? "dark" }
+        set { savedMode = newValue }
+    }
+    var light: Bool { mode == "light" || (mode == "system" && systemLight == true) }
+    /// The same settings in the theme's dark colours.
+    var scenic: Self {
+        var result = self
+        result.mode = "dark"
+        return result
+    }
     var lighting: Int {
         get { savedLighting ?? Self.defaultLighting }
         set { savedLighting = newValue }
@@ -255,6 +269,7 @@ struct PhonePreferences: Codable, Equatable {
     var valid: Bool {
         coordinates.valid && offsets.count == 6 && offsets.allSatisfy { (-30...30).contains($0) }
             && (-2...2).contains(hijriOffset) && ["middle", "seventh", "angle"].contains(highLatitude)
+            && PhoneData.savedChoices["appearance.mode"]?.contains(mode) == true
             && PhoneData.savedChoices["appearance.countdown"]?.contains(rawHomeCountdown) == true
             && PhoneData.savedChoices["appearance.position"]?.contains(homePosition) == true
             && PhoneData.savedChoices["appearance.prayers"]?.contains(rawHomePrayers) == true
@@ -350,6 +365,8 @@ final class PhoneStore: ObservableObject {
     @discardableResult
     func save(_ value: PhonePreferences) -> Bool {
         guard loaded else { saveFailed = true; return false }
+        var value = value
+        value.systemLight = nil
         do {
             try Self.write(value, to: Self.file)
             preferences = value

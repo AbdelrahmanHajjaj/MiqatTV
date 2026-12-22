@@ -28,8 +28,8 @@ public final class PairingActivity extends Screen {
         Object focus=root!=null && root.findFocus()!=null?root.findFocus().getTag():null;
         newRoot();CompanionApplication h=host();rendered=stateKey();
         TextView title=text(displayBold,60,Palette.PLASTER_100);title.setText(t.companionPhones());place(title,Tokens.SPACE_SAFE_INLINE,64,1500/Math.max(1,Ui.factor(this)),100);
-        LinearLayout body=new LinearLayout(this);body.setOrientation(LinearLayout.VERTICAL);body.setPadding(Ui.ipx(12),Ui.ipx(12),Ui.ipx(12),Ui.ipx(12));body.setClipToPadding(false);
-        ScrollView scroll=new ScrollView(this);scroll.setClipToPadding(false);scroll.addView(body);place(scroll,Tokens.SPACE_SAFE_INLINE-12,196,1100/Math.max(1,Ui.factor(this)),690);
+        LinearLayout body=new LinearLayout(this);body.setOrientation(LinearLayout.VERTICAL);body.setPadding(Ui.ipx(44),Ui.ipx(24),Ui.ipx(44),Ui.ipx(24));body.setClipToPadding(false);
+        ScrollView scroll=new ScrollView(this);scroll.setClipToPadding(false);scroll.addView(body);place(scroll,Tokens.SPACE_SAFE_INLINE-44,184,1164/Math.max(1,Ui.factor(this)),690);
         TextView state=text(ui400,28,Palette.MIST_400);body.addView(state);
         Pairing.Pending pending=h.pairing==null?null:h.pairing.pending(SystemClock.elapsedRealtime());
         boolean open=h.pairing!=null && h.pairing.isOpen(SystemClock.elapsedRealtime());

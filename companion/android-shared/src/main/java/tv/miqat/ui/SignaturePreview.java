@@ -18,7 +18,7 @@ public final class SignaturePreview {
         sky.setBounds(0, 0, 640, 360);
         dial = new Stillwater.Dial(ground, gold);
         dial.setBounds(219, 7, 421, 209);
-        dial.progress(.77);
+        dial.remaining(.6);
         paint.setTextAlign(Paint.Align.CENTER);
     }
 

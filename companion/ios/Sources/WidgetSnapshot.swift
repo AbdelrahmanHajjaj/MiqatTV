@@ -26,6 +26,7 @@ struct WidgetSnapshot: Codable {
         let id: String
         let name: String
         let colors: [String: String]
+        var lightColors: [String: String]?
     }
 
     struct Scene: Codable {
@@ -47,6 +48,8 @@ struct WidgetSnapshot: Codable {
     let clock: String
     let timezone: String
     let colors: [String: String]
+    var mode: String?
+    var lightColors: [String: String]?
     var palettes: [Palette]?
     var scenes: [Scene]?
     var phoneScene: String?
@@ -107,9 +110,15 @@ struct WidgetSnapshot: Codable {
         return times[index]
     }
 
-    func colors(for id: String?) -> [String: String] {
-        guard let id, let palette = palettes?.first(where: { $0.id == id }) else { return colors }
-        return colors.merging(palette.colors) { _, selected in selected }
+    /// A widget with a scene keeps the dark colours that read over it.
+    func light(artwork: Bool, systemLight: Bool) -> Bool {
+        !artwork && lightColors != nil && (mode == "light" || (mode == "system" && systemLight))
+    }
+
+    func colors(for id: String?, light: Bool = false) -> [String: String] {
+        let base = light ? lightColors ?? colors : colors
+        guard let id, let palette = palettes?.first(where: { $0.id == id }) else { return base }
+        return base.merging(light ? palette.lightColors ?? palette.colors : palette.colors) { _, selected in selected }
     }
 
     enum Artwork: Equatable {
@@ -149,7 +158,9 @@ struct WidgetSnapshot: Codable {
         return updates
     }
 
-    func contrast(for palette: String?, artwork: Bool) -> Contrast? {
+    func contrast(for palette: String?, artwork: Bool, light: Bool = false) -> Contrast? {
+        // Dark text needs its own page behind it, whatever the Home Screen shows.
+        if light { return .opaque }
         if let palette, palettes?.contains(where: { $0.id == palette }) == true { return nil }
         if let phoneTheme {
             guard phoneTheme == "custom" else { return nil }

@@ -391,8 +391,10 @@ function androidChoiceSetting(contract, id) {
 function phoneText(strings, controls) {
   const sharedLabels = new Set(controls.map(control => control.label));
   const text = {...read('companion/strings.json'), ...Object.fromEntries(Object.entries(strings).filter(([key]) =>
-    sharedLabels.has(key) || key.startsWith('about') || key.startsWith('online') ||
+    sharedLabels.has(key) || key.startsWith('about') || key.startsWith('online') || key.startsWith('palette') ||
     ['jumuah', 'appearancePresets', 'homeLayout', 'cityDefaultMethod'].includes(key)))};
+  for (const key of ['accentNames', 'pageNames'])
+    strings[key].en.forEach((en, i) => { text[key + ':' + i] = {en, ar: strings[key].ar[i]}; });
   for (const label of sharedLabels) {
     const [key, index] = label.split(':');
     if (index !== undefined) text[label] = {ar: strings[key].ar[index], en: strings[key].en[index]};
@@ -420,7 +422,8 @@ export function generate(platforms = ['android','lg'], {wireOnly = false} = {}) 
   const themes = read('shared/design/themes.json');
   const choiceArrays = {...minutePickerLabels, 'prayer.asr':'asrSchools',
     'radio.screen-off':'radioDarkChoices','display.clock':'clocks','display.bar-mode':'dockModes','display.bar-position':'dockPositions',
-    'appearance.countdown':'homeCountdowns','appearance.prayers':'homePrayerModes','appearance.favourites':'homeLayouts'};
+    'appearance.countdown':'homeCountdowns','appearance.prayers':'homePrayerModes','appearance.favourites':'homeLayouts',
+    'appearance.mode':'lookModes'};
   function option(c, value, index) {
     let item;
     if (c.choices === 'cities') { item = cities.find(x => x.id === value); return pair(item.ar + ' · ' + item.countryAr, item.en + ' · ' + item.countryEn); }
@@ -456,7 +459,7 @@ export function generate(platforms = ['android','lg'], {wireOnly = false} = {}) 
     'reminders.before':'15','reminders.close':'0','reminders.voice':'almalki','reminders.fajr-voice':'chebae_fajr','reminders.volume':'60',
     'radio.station':'cairo','radio.screen-off':'0','display.language':'system','display.digits':'western','display.clock':'12',
     'display.size':'100','display.bar-mode':'hidden','display.bar-position':'top','display.bar-timeout':'20',
-    'appearance.countdown':'mihrab','appearance.position':'auto','appearance.prayers':'all','appearance.favourites':'two_rows',
+    'appearance.mode':'dark','appearance.countdown':'mihrab','appearance.position':'auto','appearance.prayers':'all','appearance.favourites':'two_rows',
     'appearance.mihrab-opacity':'85','appearance.theme':'mihrab','appearance.background':'miqat_signature','appearance.lighting':'35','appearance.cycle':'0','tests.prayer':'0'};
   const trueIds = ['reminders.adhan','reminders.announce','radio.resume',...controls.filter(c=>c.section==='prayer-day').map(c=>c.id)];
   const appOptions = [pair('القرآن','Quran'),pair('الفيديو','Video'),pair('الموسيقى','Music'),pair('المتصفح','Browser')].map((x,i)=>({value:['quran','video','music','browser'][i],...x}));

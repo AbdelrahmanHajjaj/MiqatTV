@@ -153,6 +153,7 @@ function generate() {
   const themes = JSON.parse(read('shared/design/themes.json'));
   const prayerIcons = JSON.parse(read('shared/design/prayer-icons.json'));
   const appearance = JSON.parse(read('shared/design/appearance.json'));
+  const light = JSON.parse(read('shared/design/miqat-light.json'));
   const changelog = JSON.parse(read('shared/data/changelog.json'));
   const credits = validateCredits(JSON.parse(read('shared/data/credits.json')));
   const strings = JSON.parse(read('shared/data/strings.json'));
@@ -217,7 +218,8 @@ function generate() {
   const nativeThemes = '// Generated from shared/design/{themes,appearance}.json by tools/catalogs.mjs. Do not edit.\n' +
     'package tv.miqat.home;\n\nfinal class ThemeCatalog {\n    private ThemeCatalog() {}\n\n' +
     '    static final String DEFAULT_BACKGROUND = ' + JSON.stringify(appearance.defaultBackground) + ';\n' +
-    Object.entries({PRESETS: themes, BACKGROUNDS: [...appearance.proceduralBackgrounds, ...appearance.patterns, ...appearance.scenes], SCENES: appearance.scenes, SURFACES: appearance.surfaces, COLORS: appearance.colors})
+    Object.entries({PRESETS: themes, BACKGROUNDS: [...appearance.proceduralBackgrounds, ...appearance.patterns, ...appearance.scenes], SCENES: appearance.scenes, SURFACES: appearance.surfaces, COLORS: appearance.colors,
+      LIGHT: appearance.colors.map(role => light[role])})
       .map(([name, ids]) => '    static final String[] ' + name + ' = {' + ids.map(id => JSON.stringify(id)).join(', ') + '};').join('\n') + '\n}\n';
   const vectors = prayerIcons.prayers.map(({id, path}) => ['platforms/android-tv/src/main/res/drawable/ic_prayer_' + id + '.xml',
     '<?xml version="1.0" encoding="utf-8"?>\n<!-- Generated from shared/design/prayer-icons.json by tools/catalogs.mjs. Do not edit. -->\n' +

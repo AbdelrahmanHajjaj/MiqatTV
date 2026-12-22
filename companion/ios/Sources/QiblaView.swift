@@ -9,6 +9,7 @@ struct QiblaView: View {
     @StateObject private var location = PhoneLocation(compass: true)
     let preferences: PhonePreferences
     @State private var map = false
+    @State private var visible = false
     @State private var camera: MapCameraPosition = .automatic
     @State private var visibleRegion: MKCoordinateRegion?
     private static let kaaba = CLLocationCoordinate2D(latitude: 21.4225241, longitude: 39.8261818)
@@ -31,7 +32,7 @@ struct QiblaView: View {
                     if location.pending { ProgressView(preferences.text("phone_location_working")) }
                     else {
                         Text(preferences.text(location.failed ? "qibla_location_unavailable" : "qibla_location_required"))
-                        Button(preferences.text("qibla_retry_location")) { location.find() }.buttonStyle(.borderedProminent)
+                        Button(preferences.text("qibla_retry_location")) { location.find() }.miqatProminent(preferences)
                         if location.failed {
                             Button(preferences.text("phone_location_settings")) {
                                 if let settings = URL(string: UIApplication.openSettingsURLString) { openURL(settings) }
@@ -43,6 +44,8 @@ struct QiblaView: View {
                 .padding()
             }
         }
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .miqatSettingsSurface(preferences)
         .navigationTitle(preferences.text("phone_qibla"))
         .toolbar {
             if let origin, bearing != nil {
@@ -52,14 +55,20 @@ struct QiblaView: View {
                 }
             }
         }
-        .onAppear { location.find() }
-        .onDisappear { location.cancel() }
+        .onAppear {
+            visible = true
+            location.find()
+        }
+        .onDisappear {
+            visible = false
+            location.cancel()
+        }
         .onChange(of: location.fix) { _, fix in
             if map, let fix { recenter(fix.coordinate) }
         }
         .onChange(of: scenePhase) { _, phase in
             if phase == .background { location.cancel() }
-            else if phase == .active { location.find() }
+            else if phase == .active && visible { location.find() }
         }
     }
 
@@ -132,7 +141,7 @@ struct QiblaView: View {
                     Button { adjustZoom(2) } label: { Image(systemName: "minus.magnifyingglass") }
                         .accessibilityLabel(preferences.text("phone_map_zoom_out"))
                 }
-                .buttonStyle(.borderedProminent)
+                .miqatProminent(preferences)
             }
             .padding()
             .frame(maxWidth: .infinity)

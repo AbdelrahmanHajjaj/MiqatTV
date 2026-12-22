@@ -1,6 +1,6 @@
 // Browser side: prefs saved in this browser, and a once-a-second loop that re-renders the screen model into
 // the page's [data-k] (innerHTML) and [data-a] (attributes) elements.
-import { appearance, mihrabOpacity } from './appearance';
+import { appearance, mihrabOpacity, validPalette } from './appearance';
 import { cycleAppearance } from '../lib/appearance-cycle';
 import { DEFAULT_PREFS, type Prefs } from '../lib/data';
 import { makeCtx, type Ctx, type Model } from '../lib/ctx';
@@ -14,6 +14,8 @@ const KEY = 'miqat-prefs';
 export function loadPrefs(): Prefs {
   try {
     const prefs = { ...DEFAULT_PREFS, ...JSON.parse(localStorage.getItem(KEY) ?? '{}') };
+    if (prefs.mode !== 'light') delete prefs.mode;
+    if (!validPalette(prefs.customPalette)) { delete prefs.customPalette; if (prefs.theme === 'custom') delete prefs.theme; }
     return { ...prefs, ...(prefs.mihrabOpacity === undefined ? {} : {mihrabOpacity: mihrabOpacity(prefs.mihrabOpacity)}), uiScale: uiPercent(prefs.uiScale) };
   } catch {
     return { ...DEFAULT_PREFS, uiScale: uiPercent(undefined) };
@@ -39,9 +41,9 @@ export function bind(root: ParentNode, m: Model) {
 
 /**
  * Runs `model` every second for this page's language and test mode (`data-mode` on the stage), the clock
- * shifted as the app's test intents do. Returns a function that re-renders at once (after a prefs change).
+ * shifted as the app's test intents do. `look` puts an unsaved appearance on the stage. Returns a function that re-renders at once (after a prefs change).
  */
-export function live(stage: HTMLElement, signal: AbortSignal, model: (c: Ctx) => Model, onTick?: (c: Ctx) => void) {
+export function live(stage: HTMLElement, signal: AbortSignal, model: (c: Ctx) => Model, onTick?: (c: Ctx) => void, look = (p: Prefs) => p) {
   const lang = document.documentElement.lang as Lang;
   const mode = stage.dataset.mode || undefined;
   let prefs = loadPrefs();
@@ -54,14 +56,14 @@ export function live(stage: HTMLElement, signal: AbortSignal, model: (c: Ctx) =>
     if (signal.aborted) return;
     const c = makeCtx(lang, prefs, new Date(Date.now() + shift), mode);
     sizeUi(stage, prefs);
-    appearance(stage, prefs);
+    appearance(stage, look(prefs), c.day.nextIndex);
     bind(stage, model(c));
     onTick?.(c);
     fitUi(stage);
     // Keep draft settings, prayer reminders and quick menus steady. No extra timer or reload.
     if (stage.dataset.screen === 'home' && !document.hidden && !stage.querySelector('[data-card]:not([hidden]), [data-radio-card]:not([hidden]), [data-quick]:not([hidden]), [data-screen-off-view]:not([hidden])')) {
       const next = cycleAppearance(prefs, Date.now());
-      if (next !== prefs) { prefs = next; savePrefs(prefs); appearance(stage, prefs); }
+      if (next !== prefs) { prefs = next; savePrefs(prefs); appearance(stage, prefs, c.day.nextIndex); }
     }
   };
   render();

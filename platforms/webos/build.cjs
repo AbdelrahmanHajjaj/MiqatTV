@@ -115,8 +115,9 @@ data.settingsLayout = {sidebarWidth: parseFloat(tokens.layout.settings['sidebar-
 data.homeMihrab = {width: parseFloat(tokens.layout.home['mihrab-width'].$value), minWidth: parseFloat(tokens.layout.home['mihrab-min-width'].$value), gap: parseFloat(tokens.layout.home['panel-gap'].$value)};
 data.homeHeader = {clockShare: tokens.layout.home['header-clock-share'].$value, gap: parseFloat(tokens.layout.home.gap.$value)};
 data.paletteRoles = appearance.colors;
+data.lightColors = json('shared/design/miqat-light.json');
 const companionStrings = json('companion/strings.json');
-for (const key of [...data.paletteRoles, 'phone_theme_edit', 'phone_theme_colors_invalid', 'pairPhoneProtocolUpdate', 'pairProtocolUpdate']) strings[key] = companionStrings[key];
+for (const key of ['pairPhoneProtocolUpdate', 'pairProtocolUpdate']) strings[key] = companionStrings[key];
 const themeTemplate = read('platforms/webos/app/style.css');
 const patternTemplates = Object.fromEntries(appearance.patterns.map(name => [name, read('shared/design/mihrab/patterns/' + name + '.svg')]));
 write(path.join(out, 'app/theme-template.js'), 'var MiqatThemeTemplate = ' + JSON.stringify({tokens, css:themeTemplate, patterns:patternTemplates}) + ';\n');
@@ -146,7 +147,6 @@ data.defaultBackground = appearance.defaultBackground;
 for (const id of data.scenes) {
   write(path.join(out, 'app/backgrounds', id + '.jpg'), fs.readFileSync(path.join(root, 'shared/design/assets/backgrounds', id + '.jpg')));
 }
-fs.copyFileSync(path.join(root, 'shared/design/assets/signature-relief.png'), path.join(out, 'app/signature-relief.png'));
 write(path.join(out, 'app/data.js'), 'var MiqatData = ' + JSON.stringify(data) + ';\n');
 write(path.join(out, 'service/data.json'), JSON.stringify(data));
 for (const part of ['app', 'service']) fs.copyFileSync(path.join(__dirname, 'core.js'), path.join(out, part, 'core.js'));

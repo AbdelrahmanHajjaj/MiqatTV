@@ -64,10 +64,13 @@ final class TvControls extends DeclaredUiGaps {
     @Override public AndroidUiBinding bindAppearancePosition(Choice control) { return control.segments(); }
     @Override public AndroidUiBinding bindAppearancePrayers(Choice control) { return control.segments(); }
     @Override public AndroidUiBinding bindAppearanceFavourites(Choice control) { return control.segments(); }
+    @Override public AndroidUiBinding bindAppearanceMode(Choice control) { return control.segments(); }
     @Override public AndroidUiBinding bindAppearancePresets(Choice control) { return control.carousel(); }
     @Override public AndroidUiBinding bindAppearanceAdvanced(Action control) { return control.disclosure(); }
     @Override public AndroidUiBinding bindAppearanceTheme(Choice control) { return control.carousel(); }
     @Override public AndroidUiBinding bindAppearanceBackground(Choice control) { return control.carousel(); }
+    @Override public AndroidUiBinding bindAppearancePalette(Action control) { return control.disclosure(); }
+    @Override public AndroidUiBinding bindAppearanceCancel(Action control) { return control.button(); }
     @Override public AndroidUiBinding bindAppearanceApply(Action control) { return control.button(); }
     @Override public AndroidUiBinding bindAppearanceMihrabOpacity(NumberControl control) { return control.stepper(); }
     @Override public AndroidUiBinding bindAppearanceLighting(NumberControl control) { return control.stepper(); }

@@ -32,7 +32,7 @@ final class PhoneLookCheck {
             saved(original);
             for (String look : new String[] {"light", "dark"}) for (String lang : new String[] {"en", "ar"}) {
                 Map<String, String> choice = new HashMap<>(Map.of(LOOK, look, "prayer.location", "cairo", "prayer.location-ready", "true",
-                        "prayer.latitude", "30.0444", "prayer.longitude", "31.2357", "appearance.cycle", "0"));
+                        "prayer.latitude", "30.0444", "prayer.longitude", "31.2357", "appearance.cycle", "0", "display.reduce-motion", "true"));
                 choice.putAll(theme("mihrab", "miqat_signature"));
                 original.changed(choice).save(c);
                 c.getSharedPreferences("companion", 0).edit().putString("language", lang).commit();
@@ -148,9 +148,17 @@ final class PhoneLookCheck {
         // Skip the corners: a round button shows the page there.
         box.inset(box.width() / 6, box.height() / 6);
         Map<Integer, Integer> seen = new HashMap<>();
+        int letters = 0, all = 0;
         for (int y = box.top; y < box.bottom; y += 3) for (int x = box.left; x < box.right; x += 3) {
             int pixel = shot.getPixel(x, y) & 0xf8f8f8;
-            seen.merge(pixel, 1, Integer::sum);
+            all++;
+            // Heavy countdown digits can cover more of the box than any one shade of sky.
+            if (tv.miqat.core.ThemeContrast.INSTANCE.ratio(color & 0xffffff, pixel) < 1.2) letters++;
+            else seen.merge(pixel, 1, Integer::sum);
+        }
+        if (letters > all * .6) {
+            failures.add(place + " '" + label.getText() + "' is lost in its background");
+            return;
         }
         int behind = Collections.max(seen.entrySet(), Map.Entry.comparingByValue()).getKey();
         double ratio = tv.miqat.core.ThemeContrast.INSTANCE.ratio(color & 0xffffff, behind);

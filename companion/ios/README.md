@@ -136,8 +136,10 @@ These differ from Android or are not yet verified on iPhone:
   schedules; the queue can run out after long periods away.
 - Significant-change location replaces Android's periodic location job.
 - WidgetKit controls widget refresh and sizes. Android corner shapes and the pin
-  flow are not available. The Circle ring updates every half hour and at prayer
-  times.
+  flow are not available. The countdown rings update every half hour and at prayer
+  times. Widgets follow the app between light and dark. Light ones have a solid
+  page, and a widget with a scene stays dark.
+- The Home sky breathes and its stars glow, without the drifting haze of Android.
 - Text size maps to the nearest Dynamic Type category and never goes below the
   system accessibility size.
 - Qibla uses Apple Maps.

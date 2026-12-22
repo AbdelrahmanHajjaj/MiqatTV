@@ -28,6 +28,8 @@ import tv.miqat.audio.MediaPause;
  */
 public class NowActivity extends Screen {
 
+    @Override boolean alwaysDark() { return true; }
+
     static final String SCHEDULED_CALL = "scheduledCall";
 
     /** A muted TV (or one at 0) still calls the adhan, at this volume on the TV's own 0–100 scale. */

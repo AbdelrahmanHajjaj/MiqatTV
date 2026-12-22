@@ -19,6 +19,8 @@ struct PhoneAppearance: Decodable {
 
     let backgroundArt: BackgroundArt
     let themes: [String: Theme]
+    /// Light palettes drawn by hand. Other themes derive theirs.
+    let lightColors: [String: [String: String]]
     let themeOrder: [String]
     let themeKeys: [String]
     let themeSurfaces: [String]
@@ -27,13 +29,28 @@ struct PhoneAppearance: Decodable {
     static let catalog: Self = PhoneData.load("phone-appearance")
 
     static func color(_ role: String, preferences: PhonePreferences) -> Color {
-        let base = catalog.themes["mihrab"]?.colors[role]
-        let override = preferences.theme == "custom" ? preferences.customTheme?.draft?.colors?[role]
-            : catalog.themes[preferences.theme]?.colors[role]
-        return color(override ?? base) ?? .black
+        color(colors(preferences)[role]) ?? .black
     }
 
+    /// The colours on screen, light or dark.
     static func colors(_ preferences: PhonePreferences) -> [String: String] {
+        let dark = authoredColors(preferences)
+        return preferences.light ? lightColors(dark, theme: preferences.theme) : dark
+    }
+
+    static func lightColors(_ dark: [String: String], theme: String) -> [String: String] {
+        if let designed = catalog.lightColors[theme] { return designed }
+        let key = catalog.themeKeys.map { dark[$0] ?? "" }.joined() as NSString
+        if let saved = derived.object(forKey: key) as? [String: String] { return saved }
+        let light = LightPalette.shared.of(colors: dark)
+        derived.setObject(light as NSDictionary, forKey: key)
+        return light
+    }
+
+    private static let derived = NSCache<NSString, NSDictionary>()
+
+    /// The dark palette a theme is written in.
+    static func authoredColors(_ preferences: PhonePreferences) -> [String: String] {
         let base = catalog.themes["mihrab"]?.colors ?? [:]
         let overrides = preferences.theme == "custom" ? preferences.customTheme?.draft?.colors
             : catalog.themes[preferences.theme]?.colors
@@ -55,32 +72,56 @@ struct PhoneAppearance: Decodable {
         return PhoneCustomTheme(draft: draft, payload: result.payload)
     }
 
+    /// The custom theme, or a new one that starts from the colours on screen.
+    static func editable(_ preferences: PhonePreferences) -> TVThemeDraft {
+        var source = preferences
+        if source.customTheme?.draft != nil { source.theme = "custom" }
+        var theme = source.customTheme?.draft ?? TVThemeDraft(version: 1)
+        theme.colors = authoredColors(source).filter { catalog.themeKeys.contains($0.key) }
+        return theme
+    }
+
+    static func recolored(_ theme: TVThemeDraft, colors: [String: String]) -> PhoneCustomTheme? {
+        var next = theme
+        next.colors = colors
+        if let accepted = acceptTheme(next) { return accepted }
+        // An imported glass surface can be too clear for the new colours.
+        next.surface = nil
+        return acceptTheme(next)
+    }
+
+    /// Text over a landscape keeps the theme's dark colours, even on a light page.
+    static func tone(_ preferences: PhonePreferences, over scene: String) -> PhonePreferences {
+        catalog.resolved(scene, preferences: preferences) == "plain" ? preferences : preferences.scenic
+    }
+
     static func color(_ hex: String?) -> Color? {
         Color(phoneHex: hex)
     }
 
-    private static func rgb(_ hex: String?) -> Int32? {
+    static func rgb(_ hex: String?) -> Int32? {
         guard let hex, hex.hasPrefix("#"), hex.count == 7 else { return nil }
         return Int32(hex.dropFirst(), radix: 16)
     }
 
     static func artworkShade(_ minimum: Double, preferences: PhonePreferences, whiteChrome: Bool) -> Double {
-        guard preferences.theme == "custom" else { return minimum }
+        guard preferences.theme == "custom" || preferences.light else { return minimum }
+        let least = preferences.light ? max(minimum, 240.0 / 255) : minimum
         let colors = Self.colors(preferences)
         guard let ground = rgb(colors["lapis-900"]), let ink = rgb(colors["plaster-100"]),
               let muted = rgb(colors["mist-400"]), let accent = rgb(colors["gold-400"]) else { return 1 }
         let palette = ThemePalette.shared
         var opacity = palette.artworkOpacity(ground: ground, ink: ink, muted: muted, accent: accent,
-                                             minimum: Int32(minimum * 255))
-        if whiteChrome {
+                                             minimum: Int32(least * 255))
+        if whiteChrome && !preferences.light {
             opacity = palette.artworkOpacity(ground: ground, ink: 0xFFFFFF, muted: muted, accent: accent,
                                             minimum: opacity)
         }
-        return max(minimum, Double(opacity) / 255)
+        return max(least, Double(opacity) / 255)
     }
 
     static func secondaryArtworkText(_ preferences: PhonePreferences) -> AnyShapeStyle {
-        preferences.theme == "custom" ? AnyShapeStyle(color("mist-400", preferences: preferences))
+        preferences.theme == "custom" || preferences.light ? AnyShapeStyle(color("mist-400", preferences: preferences))
             : AnyShapeStyle(HierarchicalShapeStyle.secondary)
     }
 
@@ -163,9 +204,10 @@ struct PhoneBackdrop: View {
     var maxPixelSize = 1600
     var whiteChrome = false
     var ambientLighting = false
+    var prayer: Int?
 
     private var lit: Bool {
-        ambientLighting && preferences.lighting != PhonePreferences.defaultLighting
+        ambientLighting && !preferences.light && preferences.lighting != PhonePreferences.defaultLighting
     }
 
     var body: some View {
@@ -189,7 +231,10 @@ struct PhoneBackdrop: View {
         let layers = GeometryReader { frame in
             ZStack {
                 ground
-                if opacity < 1, let image = PhoneBackgroundImage.artwork(resolved, preferences: preferences,
+                if opacity < 1, resolved == "miqat_signature" {
+                    Stillwater(colors: PhoneAppearance.authoredColors(preferences),
+                               prayer: prayer ?? PrayerSchedule.shared.upcomingPrayer(at: date))
+                } else if opacity < 1, let image = PhoneBackgroundImage.artwork(resolved, preferences: preferences,
                         portrait: portrait, maxPixelSize: maxPixelSize, date: date) {
                     Image(uiImage: image).resizable().scaledToFill()
                         .frame(width: frame.size.width, height: frame.size.height).clipped()
@@ -211,7 +256,7 @@ extension PhoneBackgroundImage {
     static func artwork(_ scene: String, preferences: PhonePreferences, portrait: Bool, maxPixelSize: Int,
                         date: Date = .now) -> UIImage? {
         let recipe = PhoneAppearance.catalog.recipeTheme(preferences)
-        let palette = PhoneAppearance.colors(preferences)
+        let palette = PhoneAppearance.authoredColors(preferences)
         if scene == "miqat_signature", let ground = palette["lapis-900"],
            ground != PhoneAppearance.catalog.themes["mihrab"]?.colors["lapis-900"],
            let image = signature(ground: ground, portrait: portrait, maxPixelSize: maxPixelSize) {

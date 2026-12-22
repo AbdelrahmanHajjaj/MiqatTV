@@ -16,7 +16,8 @@ object HomeNavigation {
     const val RADIO = 18
     const val INPUTS = 19
     const val WATCH_INPUT = 20
-    const val NODE_COUNT = 21
+    const val LOCATION = 21
+    const val NODE_COUNT = 22
     const val MAX_APPS = 9
     const val MAX_RECENT = 5
 
@@ -33,8 +34,9 @@ object HomeNavigation {
                  dx: Int, dy: Int): Int {
         val first = initial(apps, recent)
         val last = if (lastApp in FIRST_APP until FIRST_APP + apps) lastApp else first
-        if (from == NETWORK || from == INPUTS) {
-            return if (dy > 0) last else if (dx < 0) INPUTS else if (dx > 0) NETWORK else from
+        val header = intArrayOf(LOCATION, INPUTS, NETWORK)
+        if (from in header) {
+            return if (dy > 0) last else header[(header.indexOf(from) + dx).coerceIn(0, header.lastIndex)]
         }
         val recents = from in FIRST_RECENT until FIRST_RECENT + recent
         if (dy < 0) return if (recents && apps > 0) last else NETWORK

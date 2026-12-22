@@ -486,7 +486,7 @@ public final class MainActivity extends Activity implements tv.miqat.companion.a
         bar.gravity = Gravity.CENTER_HORIZONTAL;
         bar.bottomMargin = views.dp(4);
         shell.addView(nav, bar);
-        Destination active = Destination.of(page);
+        Destination active = Destination.of(page.equals("widgets") && widgetUi.origin() != null ? widgetUi.origin() : page);
         for (Destination destination : Destination.values()) navigationItem(nav, destination, destination == active);
     }
 

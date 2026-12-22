@@ -52,6 +52,22 @@ precondition(withScenes.artwork(for: "miqat_quiet", at: first) == .scene("miqat_
 precondition(withScenes.artwork(for: "retired_scene", at: first) == nil)
 snapshot.phoneScene = "plain"
 precondition(snapshot.artwork(for: "app", at: first) == nil)
+let darkOnly = restored.light(artwork: false, systemLight: true)
+precondition(!darkOnly)
+var bright = snapshot
+bright.lightColors = ["lapis-900": "#F4EFE0", "gold-400": "#6B5200"]
+for (mode, onLightPhone, onDarkPhone) in [("dark", false, false), ("light", true, true), ("system", true, false)] {
+    bright.mode = mode
+    precondition(bright.light(artwork: false, systemLight: true) == onLightPhone)
+    precondition(bright.light(artwork: false, systemLight: false) == onDarkPhone)
+    precondition(!bright.light(artwork: true, systemLight: true))
+}
+bright.palettes?[0].lightColors = ["lapis-900": "#FFFFFF"]
+let brightFile = try JSONDecoder().decode(WidgetSnapshot.self, from: JSONEncoder().encode(bright))
+precondition(brightFile.colors(for: nil) == snapshot.colors)
+precondition(brightFile.colors(for: nil, light: true) == bright.lightColors)
+precondition(brightFile.colors(for: "sand", light: true) == ["lapis-900": "#FFFFFF", "gold-400": "#6B5200"])
+precondition(brightFile.contrast(for: "sand", artwork: false, light: true)?.minimumOpacity == 255)
 print("Widget palette and scene selection, old snapshot compatibility and opacity bounds passed.")
 
 let later = first.addingTimeInterval(6 * 3600)

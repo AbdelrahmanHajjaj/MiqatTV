@@ -55,9 +55,9 @@ final class PaletteEditor {
         Map<String, String> colors = new LinkedHashMap<>();
         JSONObject current = document(preview).getJSONObject("colors");
         for (String key : preview.data.themeKeys) colors.put(key, current.getString(key));
-        picker(parent, "accent", "phone_theme_accent", "gold-400", preview, colors, RULES.getAccents(), ACCENTS,
+        picker(parent, "accent", "paletteAccent", "gold-400", preview, colors, RULES.getAccents(), ACCENTS,
                 RULES::accentOf, value -> RULES.withAccent(colors, value));
-        picker(parent, "page", "phone_theme_page", "lapis-700", preview, colors, RULES.getBackgrounds(), PAGES,
+        picker(parent, "page", "palettePage", "lapis-700", preview, colors, RULES.getBackgrounds(), PAGES,
                 RULES::backgroundOf, value -> RULES.withBackground(colors, value));
         a.views.button(parent, a.t("phone_theme_edit"), () -> codes(preview)).setTag("phone.theme.edit");
     }
@@ -110,7 +110,7 @@ final class PaletteEditor {
             swatch.setBackground(centred);
             swatch.setMinimumHeight(a.views.dp(48));
             swatch.setTag("theme." + id + "." + names[i]);
-            swatch.setContentDescription(a.t(label) + ", " + a.t("colour_" + names[i]));
+            swatch.setContentDescription(a.t(label) + ", " + a.t(id + "Names:" + i));
             swatch.setSelected(selected);
             swatch.setFocusable(true);
             swatch.setOnClickListener(v -> pick.accept(value));

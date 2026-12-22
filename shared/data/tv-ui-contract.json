@@ -218,6 +218,15 @@
       ],
       "appearance": [
         {
+          "id": "appearance.mode",
+          "component": "segments",
+          "choices": [
+            "dark",
+            "light"
+          ],
+          "default": "dark"
+        },
+        {
           "id": "appearance.presets",
           "component": "carousel",
           "screen": "appearance",
@@ -242,6 +251,15 @@
           "screen": "customize",
           "choices": "definition",
           "default": "miqat_signature"
+        },
+        {
+          "id": "appearance.palette",
+          "component": "disclosure",
+          "screen": "customize"
+        },
+        {
+          "id": "appearance.cancel",
+          "screen": "appearance"
         },
         {
           "id": "appearance.apply",
@@ -608,12 +626,6 @@
         "gapFile": "platforms/android-tv/src/androidTest/assets/ui-gaps.json",
         "rows": [
           {
-            "id": "appearance.theme",
-            "choiceCondition": {
-              "custom": "imported-palette"
-            }
-          },
-          {
             "id": "about.check-updates",
             "when": "sideloaded"
           },
@@ -622,7 +634,18 @@
             "when": "sideloaded"
           }
         ],
-        "surfaceOrder": {},
+        "surfaceOrder": {
+          "radio": [
+            "radio.station",
+            "radio.playback",
+            "radio.resume",
+            "radio.screen-off"
+          ],
+          "home-radio": [
+            "radio.play",
+            "radio.stop"
+          ]
+        },
         "excluded": [
           {"id": "files.open", "reason": "Settings files are managed on phones."},
           {"id": "files.import", "reason": "Settings files are managed on phones."},
@@ -702,6 +725,15 @@
           }
         ],
         "surfaceOrder": {
+          "radio": [
+            "radio.station",
+            "radio.playback",
+            "radio.resume"
+          ],
+          "home-radio": [
+            "radio.play",
+            "radio.stop"
+          ],
           "device": [
             "device.startup",
             "device.startup-show-input",

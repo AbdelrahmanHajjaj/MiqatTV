@@ -25,6 +25,7 @@ import java.util.Collections;
 import java.util.Date;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 import java.util.function.IntConsumer;
 
 import tv.miqat.core.AppearanceCarousel;
@@ -46,8 +47,10 @@ import tv.miqat.ui.AndroidUiBinding;
  */
 public class SettingsActivity extends Screen {
 
-    private static final int PRAYER = 0, REMINDERS = 1, RADIO = 2, DISPLAY = 3, APPEARANCE = 4, NETWORK = 5, DEVICE = 6, SECTIONS = 7;
-    private static final int VALUE = 0, SEG = 1, STEP = 2, TOGGLE = 3, CAROUSEL = 4;
+    private static final int PRAYER = 0, REMINDERS = 1, RADIO = 2, APPEARANCE = 3, DISPLAY = 4, NETWORK = 5, DEVICE = 6, SECTIONS = 7;
+    private static final int VALUE = 0, SEG = 1, STEP = 2, TOGGLE = 3, CAROUSEL = 4, SWATCHES = 5, HUE = 6;
+    static final String LOCATION = "location";
+    private static final int HUE_STEP = 10;
     private static final float ROWS_TOP = Tokens.LAYOUT_SETTINGS_ROWS_TOP, ROW_H = Tokens.LAYOUT_SETTINGS_ROW_HEIGHT, ROW_GAP = Tokens.LAYOUT_SETTINGS_ROW_GAP;
     private boolean largeUi;
     private float sideStart, contentStart, contentWidth, headerTop, rowsTop, canvasHeight;
@@ -75,6 +78,12 @@ public class SettingsActivity extends Screen {
                 case CAROUSEL -> CAROUSEL;
                 case HIDDEN -> throw new IllegalStateException(id + " is hidden: " + binding.reason());
             };
+        }
+
+        /** A colour control inside "Make your own"; the shared contract names the whole editor. */
+        Row(String id, int kind) {
+            this.kind = kind;
+            contract = new UiControl(id, "appearance", "colour", "", "apply", "", "", "", new String[0], new int[0]);
         }
 
         abstract String label();
@@ -138,7 +147,12 @@ public class SettingsActivity extends Screen {
     private TextView appearanceName;
     private LinearLayout appearanceSwatches;
     private Appearance.Style previewStyle;
-    private boolean appearanceDirty, appearanceAdvanced;
+    private boolean appearanceDirty, appearanceAdvanced, paletteOpen;
+    /** The custom theme being edited or kept, as a theme document; empty until there is one. */
+    private String customTheme = "";
+    private LinearLayout appearanceBar;
+    private int beforeBar;
+    private final Runnable recolour = this::relaunch;
     private String previewKey;
     private int presetChoice, themeChoice, backgroundChoice, lightChoice, cycleChoice, mihrabOpacityChoice;
     private boolean focusChoice, motionChoice;
@@ -157,6 +171,30 @@ public class SettingsActivity extends Screen {
     /** The voice being previewed in the adhan list. */
     private android.media.MediaPlayer previewPlayer;
     private PrayerDay day;
+
+    @Override
+    protected void onCreate(android.os.Bundle state) {
+        super.onCreate(state);
+        if (state == null) openLocation(getIntent());
+    }
+
+    @Override
+    protected void onNewIntent(Intent intent) {
+        super.onNewIntent(intent);
+        setIntent(intent);
+        openLocation(intent);
+    }
+
+    private void openLocation(Intent intent) {
+        if (!intent.getBooleanExtra(LOCATION, false)) return;
+        intent.removeExtra(LOCATION);
+        section = PRAYER;
+        remindersPage = "";
+        onNav = false;
+        rowIndex = 0;
+        build();
+        rows.get(0).open();
+    }
 
     @Override
     void build() {
@@ -183,7 +221,7 @@ public class SettingsActivity extends Screen {
         LinearLayout head = new LinearLayout(this);
         head.setGravity(Gravity.CENTER_VERTICAL);
         android.widget.ImageView mark = new android.widget.ImageView(this);
-        mark.setImageResource(R.drawable.miqat_mark);
+        Appearance.logo(mark);
         head.addView(mark, new LinearLayout.LayoutParams(Ui.ipx(64), Ui.ipx(64)));
         TextView title = text(displayBold, 52, Palette.PLASTER_100);
         title.setText(t.settings());
@@ -244,7 +282,7 @@ public class SettingsActivity extends Screen {
     }
 
     private static final int[] SECTION_ICONS = {Icon.COMPASS, Icon.BELL, Icon.RADIO,
-            Icon.INPUT, Icon.HOME, Icon.WIFI, Icon.GEAR};
+            Icon.HOME, Icon.INPUT, Icon.WIFI, Icon.GEAR};
     private final Icon[] navIcons = new Icon[SECTIONS];
 
     private FocusTile navItem(int i) {
@@ -271,7 +309,8 @@ public class SettingsActivity extends Screen {
             });
         });
         float height = largeUi ? 64 : NAV_H;
-        placeTile(b, sideStart, (largeUi ? rowsTop : NAV_TOP) + i * (height + NAV_GAP), 424, height);
+        float groups = (i >= APPEARANCE ? 1 : 0) + (i >= NETWORK ? 1 : 0);
+        placeTile(b, sideStart, (largeUi ? rowsTop : NAV_TOP) + i * (height + NAV_GAP) + groups * NAV_GAP, 424, height);
         return b;
     }
 
@@ -298,15 +337,18 @@ public class SettingsActivity extends Screen {
         if (rowScroll != null) root.removeView(rowScroll);
         rowScroll = null;
         if (section == APPEARANCE) {
-            appearanceDirty = false;
             homeChoices[0] = Prefs.homeCountdown(this); homeChoices[1] = Prefs.homeSide(this);
             homeChoices[2] = Prefs.homeBar(this); homeChoices[3] = Prefs.homePrayers(this);
             homeChoices[4] = Prefs.classicHome(this) ? 1 : 0;
-            themeChoice = Math.max(0, Arrays.asList(Appearance.PRESETS).indexOf(prefs().getString("theme", "mihrab")));
-            if ("custom".equals(Appearance.PRESETS[themeChoice]) && !prefs().contains("theme_json")) themeChoice = 0;
-            backgroundChoice = Math.max(0, Arrays.asList(BACKGROUNDS).indexOf(prefs().getString("background", ThemeCatalog.DEFAULT_BACKGROUND)));
-            presetChoice = Arrays.asList(PRESETS).indexOf(prefs().getString("appearance_preset", ""));
-            if (presetChoice < 0) presetChoice = matchesPreset(themeChoice) ? themeChoice : 0;
+            if (!appearanceDirty) {
+                Appearance.Look look = Appearance.saved(this);
+                customTheme = look.custom();
+                themeChoice = Math.max(0, Arrays.asList(Appearance.PRESETS).indexOf(look.theme()));
+                if (custom() && customTheme.isEmpty()) themeChoice = 0;
+                backgroundChoice = Math.max(0, Arrays.asList(BACKGROUNDS).indexOf(look.background()));
+                presetChoice = Arrays.asList(PRESETS).indexOf(prefs().getString("appearance_preset", ""));
+                if (presetChoice < 0) presetChoice = matchesPreset(themeChoice) ? themeChoice : 0;
+            }
             lightChoice = prefs().getInt("lighting", -1);
             mihrabOpacityChoice = Prefs.mihrabOpacity(this);
             cycleChoice = 0;
@@ -345,6 +387,7 @@ public class SettingsActivity extends Screen {
 
     private void buildRows() {
         rowList.removeAllViews();
+        if (appearanceBar != null) appearanceBar.removeAllViews();
         rows.clear();
         rows.addAll(switch (remindersPage) {
             case "adhan-screen" -> adhanScreenRows();
@@ -439,7 +482,7 @@ public class SettingsActivity extends Screen {
                 }
             }
             @Override protected void onDraw(Canvas c) {
-                boolean dial = "miqat_signature".equals(previewStyle.mode) && !"custom".equals(Appearance.PRESETS[themeChoice])
+                boolean dial = "miqat_signature".equals(previewStyle.mode)
                         && homeChoices[0] == HomeLayout.MIHRAB && Ui.factor(SettingsActivity.this) <= 1.1f;
                 if (dial && homeChoices[1] == 0 && homeChoices[4] == 0) {
                     if (drawnStyle != previewStyle) {
@@ -662,14 +705,6 @@ public class SettingsActivity extends Screen {
                     boolean on() { return Radio.on(); }
                     void set(boolean active) { if (active) Radio.start(c); else Radio.stop(); }
                 },
-                new Row("radio.play") {
-                    String label() { return t.radioPlay(); }
-                    void open() { Radio.start(c); refresh(); }
-                },
-                new Row("radio.stop") {
-                    String label() { return t.radioStop(); }
-                    void open() { Radio.stop(); refresh(); }
-                },
                 new Row("radio.resume") {
                     String label() { return t.afterAdhanRow(); }
                     String help() { return t.afterAdhanHelp(); }
@@ -765,6 +800,17 @@ public class SettingsActivity extends Screen {
                 });
             case APPEARANCE: {
                 List<Row> appearance = new ArrayList<>();
+                appearance.add(new Row("appearance.mode") {
+                    String[] keys() { return new String[] {"dark", "light"}; }
+                    String label() { return t.lookRow(); }
+                    String[] segs() { return Arrays.copyOf(t.lookModes(), keys().length); }
+                    int selected() { return Appearance.light(c) ? 1 : 0; }
+                    void select(int i) {
+                        prefs().edit().putString(Appearance.MODE, keys()[i]).apply();
+                        if (appearanceDirty) Appearance.tryOn(look());
+                        relaunch();
+                    }
+                });
                 appearance.add(new Row("appearance.presets") {
                     String label() { return t.appearancePresets(); }
                     String[] keys() { return PRESETS.clone(); }
@@ -780,18 +826,17 @@ public class SettingsActivity extends Screen {
                     String value() { return appearanceAdvanced ? "−" : "+"; }
                     void open() {
                         appearanceAdvanced = !appearanceAdvanced;
-                        buildRows();
-                        refresh();
-                        focusRow(Arrays.asList(UiContract.INSTANCE.appearanceRows(appearanceAdvanced)).indexOf(contract.getId()));
+                        rebuildRows(contract.getId());
                     }
                 });
                 appearance.addAll(Arrays.asList(
                 new Row("appearance.theme") {
-                    String[] keys() { return Arrays.copyOf(Appearance.PRESETS, segs().length); }
+                    String[] keys() { return Appearance.PRESETS.clone(); }
                     String label() { return t.themeRow(); }
-                    String[] segs() { return Arrays.copyOf(t.themeNames(), Appearance.PRESETS.length - (prefs().contains("theme_json") ? 0 : 1)); }
+                    String[] segs() { return t.themeNames(); }
                     int selected() { return themeChoice; }
                     void select(int i) {
+                        if ("custom".equals(Appearance.PRESETS[i])) startPalette();
                         selectAppearance(appearanceDraft().pickTheme(Appearance.PRESETS[i], previewStyle.mode));
                     }
                 },
@@ -805,21 +850,46 @@ public class SettingsActivity extends Screen {
                     int selected() { return backgroundChoice; }
                     void select(int i) { selectAppearance(appearanceDraft().pickBackground(BACKGROUNDS[i])); }
                 }));
+                appearance.add(new Row("appearance.palette") {
+                    String label() { return t.paletteOwn(); }
+                    String value() { return paletteOpen ? "−" : "+"; }
+                    void open() {
+                        paletteOpen = !paletteOpen;
+                        if (paletteOpen && !custom()) {
+                            startPalette();
+                            selectAppearance(appearanceDraft().pickTheme("custom", previewStyle.mode));
+                            stage();
+                        }
+                        rebuildRows(contract.getId());
+                    }
+                });
+                appearance.add(new Row("appearance.cancel") {
+                    String label() { return t.cancel(); }
+                    void open() {
+                        dropDraft();
+                        relaunch();
+                    }
+                });
                 appearance.add(new Row("appearance.apply") {
                     String label() { return t.applyAppearance(); }
                     void open() {
                         if (!appearanceDirty) return;
-                        prefs().edit().putString("theme", Appearance.PRESETS[themeChoice])
+                        android.content.SharedPreferences.Editor save = prefs().edit()
+                            .putString("theme", Appearance.PRESETS[themeChoice])
                             .putString("background", BACKGROUNDS[backgroundChoice])
-                            .putString("appearance_preset", PRESETS[presetChoice]).apply();
+                            .putString("appearance_preset", PRESETS[presetChoice]);
+                        if (custom()) save.putString("theme_json", customTheme);
+                        save.apply();
+                        dropDraft();
                         relaunch();
                         showSaved();
                     }
                 });
-                List<Row> editor = new ArrayList<>();
+                List<Row> editor = new ArrayList<>(List.of(appearance.get(0)));
                 for (String id : UiContract.INSTANCE.appearanceRows(appearanceAdvanced)) {
                     editor.add(appearance.stream().filter(row -> row.contract.getId().equals(id)).findFirst().orElseThrow(
                         () -> new IllegalArgumentException("Missing appearance row: " + id)));
+                    if (id.equals("appearance.palette") && paletteOpen) editor.addAll(paletteRows());
                 }
                 appearance = editor;
                 appearance.addAll(homeRows());
@@ -1006,6 +1076,8 @@ public class SettingsActivity extends Screen {
         Radio.unlisten(onRadio);
         stopPreview();
         Announce.cancelPreview(this);
+        // The next screen shows the saved look; coming back rebuilds this one in it.
+        dropDraft();
         super.onPause();
     }
 
@@ -1032,6 +1104,85 @@ public class SettingsActivity extends Screen {
         return new AppearanceDraft(PRESETS[presetChoice], Appearance.PRESETS[themeChoice], BACKGROUNDS[backgroundChoice]);
     }
 
+    private boolean custom() { return "custom".equals(Appearance.PRESETS[themeChoice]); }
+
+    private Appearance.Look look() {
+        return new Appearance.Look(Appearance.PRESETS[themeChoice], BACKGROUNDS[backgroundChoice], customTheme, Appearance.light(this));
+    }
+
+    /** Colours the whole page from the choice. Waits a moment so that a held key can run along the cards. */
+    private void stage() {
+        appearanceDirty = true;
+        Appearance.tryOn(look());
+        root.removeCallbacks(recolour);
+        root.postDelayed(recolour, 180);
+    }
+
+    private void dropDraft() {
+        root.removeCallbacks(recolour);
+        if (inBar()) rowIndex = beforeBar;
+        appearanceDirty = false;
+        paletteOpen = false;
+        Appearance.tryOn(null);
+    }
+
+    /** Custom colours start from the theme on screen. */
+    private void startPalette() {
+        if (customTheme.isEmpty()) customTheme = PaletteEditor.from(this, look());
+    }
+
+    private Map<String, String> paletteColors() {
+        try {
+            return Appearance.colors(this, look());
+        } catch (java.io.IOException unreadable) {
+            throw new IllegalStateException(unreadable);
+        }
+    }
+
+    private void setPalette(Map<String, String> colors) {
+        customTheme = PaletteEditor.recolour(customTheme, colors);
+        selectAppearance(appearanceDraft().pickTheme("custom", previewStyle.mode));
+    }
+
+    private List<Row> paletteRows() {
+        List<Row> result = new ArrayList<>();
+        for (PaletteEditor.Part part : PaletteEditor.Part.values()) {
+            boolean accent = part == PaletteEditor.Part.ACCENT;
+            String title = accent ? t.paletteAccent() : t.palettePage();
+            result.add(new Row("palette." + (accent ? "accent" : "page"), SWATCHES) {
+                String label() { return title; }
+                String[] segs() { return accent ? t.accentNames() : t.pageNames(); }
+                int selected() { return part.selected(paletteColors()); }
+                void select(int i) { setPalette(part.pick(paletteColors(), i)); }
+            });
+            result.add(new Row("palette." + (accent ? "accent" : "page") + "-hue", HUE) {
+                String label() { return title; }
+                int amount() { return part.hue(paletteColors()); }
+                void setAmount(int n) { setPalette(part.atHue(paletteColors(), n)); }
+            });
+        }
+        return result;
+    }
+
+    private void rebuildRows(String focus) {
+        buildRows();
+        refresh();
+        for (int i = 0; i < rows.size(); i++) if (rows.get(i).contract.getId().equals(focus)) focusRow(i);
+    }
+
+    /** Cancel and Apply sit beside the preview, outside the list. */
+    private static boolean pinned(Row row) {
+        String id = row.contract.getId();
+        return id.equals("appearance.cancel") || id.equals("appearance.apply");
+    }
+
+    private boolean inBar() { return rowIndex < rows.size() && pinned(rows.get(rowIndex)); }
+
+    private void focusApply() {
+        beforeBar = rowIndex;
+        for (int i = 0; i < rows.size(); i++) if (rows.get(i).contract.getId().equals("appearance.apply")) focusRow(i);
+    }
+
     private void selectAppearance(AppearanceDraft draft) {
         presetChoice = Arrays.asList(PRESETS).indexOf(draft.getPreset());
         themeChoice = Arrays.asList(Appearance.PRESETS).indexOf(draft.getTheme());
@@ -1048,7 +1199,28 @@ public class SettingsActivity extends Screen {
 
     // ---------------------------------------------------------------- rows
 
+    private void addPinned(Row r) {
+        FocusTile tile = r.tile = new FocusTile(this, 36).setFocusScale(1f);
+        tile.setTag(r);
+        boolean apply = r.contract.getId().equals("appearance.apply");
+        tile.setRest(apply ? Palette.LAPIS_700 : 0, apply ? Palette.GOLD_400 : Palette.LINE_SOFT, 2);
+        r.label = text(ui500, Tokens.FONT_SIZE_LABEL, Palette.PLASTER_100);
+        r.label.setText(r.label());
+        r.label.setGravity(Gravity.CENTER);
+        r.label.setSingleLine(true);
+        r.label.setPadding(Ui.ipx(30), 0, Ui.ipx(30), 0);
+        tile.addView(r.label, new FrameLayout.LayoutParams(-2, -1));
+        tile.setLook(focused -> r.label.setTextColor(focused ? Palette.LAPIS_900 : Palette.PLASTER_100));
+        tile.setOnClickListener(v -> r.open());
+        LinearLayout.LayoutParams size = new LinearLayout.LayoutParams(-2, Ui.ipx(64 + 2 * FocusTile.REACH));
+        appearanceBar.addView(tile, size);
+    }
+
     private void addRow(Row r, int i) {
+        if (pinned(r)) {
+            addPinned(r);
+            return;
+        }
         if (r.contract.getKind().equals("choice")) {
             String[] keys = r.keys();
             String editor = UiContract.INSTANCE.choiceEditor(r.contract.getId());
@@ -1073,7 +1245,7 @@ public class SettingsActivity extends Screen {
             final Paint divider = new Paint();
             @Override protected void onDraw(Canvas canvas) {
                 super.onDraw(canvas);
-                if (!isFocused() && i + 1 < rows.size() && r.kind != CAROUSEL) {
+                if (!isFocused() && i + 1 < rows.size() && r.kind != CAROUSEL && r.kind != SWATCHES) {
                     divider.setColor(Palette.LINE_SOFT);
                     divider.setStrokeWidth(Math.max(1, Ui.px(1)));
                     canvas.drawLine(Ui.px(38), getHeight() - 1, getWidth() - Ui.px(38), getHeight() - 1, divider);
@@ -1090,7 +1262,8 @@ public class SettingsActivity extends Screen {
                 && !r.contract.getId().equals("appearance.position");
         boolean trailingAction = r.kind == VALUE && r.value().isEmpty();
         boolean stacked = (largeUi && r.kind != TOGGLE && !trailingAction)
-                || (r.kind == SEG && !inlineChoice) || r.kind == CAROUSEL;
+                || (r.kind == SEG && !inlineChoice) || r.kind == CAROUSEL
+                || r.kind == SWATCHES || r.kind == HUE;
         boolean flexible = stacked || largeUi || inlineChoice;
         if (stacked) line.setOrientation(LinearLayout.VERTICAL);
         line.setPadding(Ui.ipx(28), flexible ? Ui.ipx(12) : 0, Ui.ipx(28), flexible ? Ui.ipx(12) : 0);
@@ -1110,7 +1283,8 @@ public class SettingsActivity extends Screen {
         r.control.setGravity(Gravity.CENTER_VERTICAL);
         LinearLayout.LayoutParams clp = new LinearLayout.LayoutParams(stacked ? -1 : -2, -2);
         if (inlineChoice) clp.width = Ui.ipx(contentWidth * .59f);
-        if (stacked) clp.topMargin = Ui.ipx(12); else clp.setMarginStart(Ui.ipx(24));
+        if (r.kind == HUE) words.setVisibility(View.GONE);
+        else if (stacked) clp.topMargin = Ui.ipx(12); else clp.setMarginStart(Ui.ipx(24));
         line.addView(r.control, clp);
         r.tile.addView(line, new FrameLayout.LayoutParams(-1, flexible ? -2 : -1));
         if (flexible) r.tile.setMinimumHeight(Ui.ipx(ROW_H + 2 * FocusTile.REACH));
@@ -1144,7 +1318,7 @@ public class SettingsActivity extends Screen {
     }
 
     private void render(Row r, boolean focused) {
-        if (day == null) return;
+        if (day == null || pinned(r)) return;
         boolean highlight = focused && r.kind != CAROUSEL;
         r.tile.setRest(highlight ? Palette.LAPIS_800 : 0, Palette.GOLD_400, highlight ? Tokens.FOCUS_RING_WIDTH : 0);
         int ink = Palette.PLASTER_100;
@@ -1158,7 +1332,7 @@ public class SettingsActivity extends Screen {
         r.help.setAlpha(r.prayer() >= 0 ? 1f : 0.75f);
         if (r.kind == CAROUSEL) {
             int artworkTheme = r.contract.getId().equals("appearance.background") ? themeChoice : -1;
-            String key = r.selected() + ":" + artworkTheme + ":" + r.hasSelection();
+            String key = r.selected() + ":" + artworkTheme + ":" + r.hasSelection() + ":" + (custom() ? customTheme : "");
             if (key.equals(r.artworkKey)) {
                 styleCarouselCard(r.carouselSelection, r.hasSelection(), focused);
                 return;
@@ -1195,8 +1369,8 @@ public class SettingsActivity extends Screen {
                     card.setBackground(fill);
                     String theme = Appearance.PRESETS[themePicker || presetPicker ? i : themeChoice];
                     String background = themePicker ? "solid" : presetPicker ? "theme" : BACKGROUNDS[i];
-                    Appearance.Style candidate = Appearance.style(this, theme, background, -1);
-                    LinearLayout.LayoutParams previewSize = new LinearLayout.LayoutParams(-1, Ui.ipx(92));
+                    Appearance.Style candidate = Appearance.style(this, new Appearance.Look(theme, background, customTheme.isEmpty() ? PaletteEditor.EMPTY : customTheme, Appearance.light(this)), -1);
+                    LinearLayout.LayoutParams previewSize = new LinearLayout.LayoutParams(-1, Ui.ipx(presetPicker ? 132 : 92));
                     if (themePicker) {
                         LinearLayout colours = new LinearLayout(this);
                         for (int colour : APPEARANCE_SWATCHES) {
@@ -1225,6 +1399,15 @@ public class SettingsActivity extends Screen {
                 }
                 break;
             }
+            case SWATCHES:
+                r.control.addView(PaletteEditor.swatches(this, partOf(r), look(), paletteColors(), r.segs(),
+                    i -> adjust(r, i - r.selected())), new LinearLayout.LayoutParams(-1, Ui.ipx(60)));
+                break;
+            case HUE:
+                r.control.addView(PaletteEditor.spectrum(this, partOf(r), look(), paletteColors()),
+                    new LinearLayout.LayoutParams(-1, Ui.ipx(44)));
+                r.tile.setContentDescription(r.label());
+                break;
             case VALUE: {
                 TextView v = text(ui500, 24, Palette.GOLD_200);
                 v.setText(r.value());
@@ -1282,6 +1465,10 @@ public class SettingsActivity extends Screen {
         }
     }
 
+    private static PaletteEditor.Part partOf(Row row) {
+        return row.contract.getId().startsWith("palette.accent") ? PaletteEditor.Part.ACCENT : PaletteEditor.Part.PAGE;
+    }
+
     private static void styleCarouselCard(GradientDrawable card, boolean selected, boolean focused) {
         card.setStroke(Ui.ipx(focused ? 5 : selected ? 3 : 0), focused ? Palette.PLASTER_100 : Palette.GOLD_400);
     }
@@ -1332,12 +1519,18 @@ public class SettingsActivity extends Screen {
     }
 
     private void adjust(Row r, int direction) {
+        if (r.kind == HUE) {
+            r.setAmount(Math.floorMod(r.amount() + direction * HUE_STEP, 360));
+            stage();
+            refresh();
+            return;
+        }
         int current = r.kind == STEP ? r.amount() : r.selected();
         int next = r.kind == STEP ? UiContract.INSTANCE.adjustNumber(r.contract.getId(), current, direction)
             : Math.max(0, Math.min(r.segs().length - 1, current + direction));
         if (next == current && (direction != 0 || r.hasSelection())) return;
         if (r.kind == STEP) r.setAmount(next); else r.select(next);
-        if (r.kind == CAROUSEL) appearanceDirty = true;
+        if (r.kind == CAROUSEL || r.kind == SWATCHES) stage();
         else showSaved();
         refresh();
     }
@@ -1362,12 +1555,17 @@ public class SettingsActivity extends Screen {
 
     private void navTo(int i) {
         if (i < 0 || i >= SECTIONS || i == section) return;
+        boolean draft = appearanceDirty;
+        dropDraft();
         section = i;
         appearanceAdvanced = false;
         remindersPage = "";
         onNav = true;
-        showSection();
-        focusNav();
+        if (draft) relaunch();
+        else {
+            showSection();
+            focusNav();
+        }
     }
 
     @Override
@@ -1394,6 +1592,11 @@ public class SettingsActivity extends Screen {
                     focusRow(remindersParentRow);
                 }
                 else if (onNav) finish();
+                else if (appearanceDirty) {
+                    dropDraft();
+                    onNav = true;
+                    relaunch();
+                }
                 else focusNav();
             }
             return true;
@@ -1417,19 +1620,33 @@ public class SettingsActivity extends Screen {
         }
 
         Row r = rows.get(rowIndex);
+        if (pinned(r)) {
+            if (horizontal) focusRow(rowIndex + (r.contract.getId().equals("appearance.cancel") ? toEnd ? 1 : 0 : toEnd ? 0 : -1));
+            else if (ok) r.open();
+            else if (up > 0) focusRow(beforeBar);
+            return true;
+        }
         if (vertical) {
+            if (up < 0 && rowIndex == 0 && appearanceDirty) {
+                focusApply();
+                return true;
+            }
             int to = rowIndex + up;
+            while (to >= 0 && to < rows.size() && pinned(rows.get(to))) to += up;
             if (to >= 0 && to < rows.size()) focusRow(to);
             return true;
         }
         if (horizontal) {
-            if (r.kind == CAROUSEL || r.kind == SEG || r.kind == STEP) adjust(r, toEnd ? 1 : -1);
+            if (r.kind != VALUE && r.kind != TOGGLE) adjust(r, toEnd ? 1 : -1);
             else if (!toEnd) focusNav();
             return true;
         }
         switch (r.kind) {
             case CAROUSEL:
-                adjust(r, 0);
+            case SWATCHES:
+            case HUE:
+                if (appearanceDirty) focusApply();
+                else adjust(r, 0);
                 return true;
             case SEG:
             case STEP: return true;
@@ -1625,7 +1842,7 @@ public class SettingsActivity extends Screen {
     private void showAppearancePreview() {
         appearancePreview = new FrameLayout(this);
         previewKey = null;
-        previewStyle = Appearance.style(this, Appearance.PRESETS[themeChoice], BACKGROUNDS[backgroundChoice], lightChoice);
+        previewStyle = Appearance.style(this, look(), lightChoice);
         View home = homeLayoutPreview();
         home.setContentDescription(t.appearancePreview());
         float previewWidth = largeUi ? contentWidth * .45f : Tokens.LAYOUT_SETTINGS_PREVIEW_WIDTH;
@@ -1638,16 +1855,23 @@ public class SettingsActivity extends Screen {
         caption.addView(appearanceName);
         appearanceSwatches = new LinearLayout(this);
         caption.addView(appearanceSwatches);
+        appearanceBar = new LinearLayout(this);
+        appearanceBar.setClipChildren(false);
+        LinearLayout.LayoutParams bar = new LinearLayout.LayoutParams(-2, -2);
+        bar.topMargin = Ui.ipx(16);
+        bar.setMarginStart(-Ui.ipx(FocusTile.REACH));
+        caption.addView(appearanceBar, bar);
         appearancePreview.addView(caption, new FrameLayout.LayoutParams(Ui.ipx(largeUi ? contentWidth - previewWidth - 24 : Tokens.LAYOUT_SETTINGS_APPEARANCE_CAPTION_WIDTH), -2, Gravity.END | Gravity.CENTER_VERTICAL));
         place(appearancePreview, contentStart, rowsTop, contentWidth, largeUi ? 200 : Tokens.LAYOUT_SETTINGS_PREVIEW_HEIGHT);
         updateAppearancePreview();
     }
 
     private void updateAppearancePreview() {
-        String key = themeChoice + ":" + backgroundChoice + ":" + lightChoice;
+        appearanceBar.setVisibility(appearanceDirty ? View.VISIBLE : View.INVISIBLE);
+        String key = look() + ":" + lightChoice;
         if (key.equals(previewKey)) return;
         previewKey = key;
-        previewStyle = Appearance.style(this, Appearance.PRESETS[themeChoice], BACKGROUNDS[backgroundChoice], lightChoice);
+        previewStyle = Appearance.style(this, look(), lightChoice);
         View home = appearancePreview.getChildAt(0);
         home.setBackground(Appearance.preview(this, previewStyle));
         home.invalidate();

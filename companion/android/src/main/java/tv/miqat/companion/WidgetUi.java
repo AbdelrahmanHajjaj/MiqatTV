@@ -261,7 +261,7 @@ final class WidgetUi {
     }
 
     private void appearance(LinearLayout parent, android.view.View preview) {
-        parent.addView(a.views.text(a.t("phone_mode_look"), 13, a.muted));
+        parent.addView(a.views.text(a.t("lookRow"), 13, a.muted));
         a.views.segmentedChoices(parent, "widget.look", Arrays.asList(
                 new Choices.Option("app", a.t("widget_match_app")),
                 new Choices.Option("light", a.t("phone_look_light")),

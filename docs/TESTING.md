@@ -107,7 +107,9 @@ adb -s SERIAL shell am instrument -w -e suite SUITE tv.miqat.companion.test/tv.m
 ```
 
 `-e capture true` saves native screenshots where a suite supports it. A pass
-prints `INSTRUMENTATION_CODE: -1` and a `PASS:` line.
+prints `INSTRUMENTATION_CODE: -1` and a `PASS:` line. The moving Home sky can keep a
+slow emulator from going idle; turn system animations off there first with
+`settings put global animator_duration_scale 0`.
 
 ### Miqat Phone and TV companion mode
 

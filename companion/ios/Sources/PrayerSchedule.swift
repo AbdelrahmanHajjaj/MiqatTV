@@ -63,10 +63,16 @@ final class PrayerSchedule {
         }
         let today = day(at: date, prefs: prefs)
         let tomorrow = calendar.date(byAdding: .day, value: 1, to: date).flatMap { day(at: $0, prefs: prefs) }
-        let result = DisplayDay(start: calendar.startOfDay(for: date), today: today, tomorrow: tomorrow)
+        let yesterday = calendar.date(byAdding: .day, value: -1, to: date).flatMap { day(at: $0, prefs: prefs) }
+        let result = DisplayDay(start: calendar.startOfDay(for: date), today: today, tomorrow: tomorrow, yesterday: yesterday)
         displayDay = result
         displayPreferences = prefs
         return result
+    }
+
+    /// The next prayer on the day last shown, without another calculation.
+    func upcomingPrayer(at date: Date) -> Int? {
+        displayDay?.selection(at: date).next.map { Int($0.next) }
     }
 
     private var displayDay: DisplayDay?
@@ -96,9 +102,10 @@ final class PrayerSchedule {
         let names = PhoneAppearance.themeNames(preferences)
         let palettes = appearance.themeOrder.enumerated().compactMap { index, id -> WidgetSnapshot.Palette? in
             guard let theme = appearance.themes[id] else { return nil }
-            return .init(id: id, name: names.indices.contains(index) ? names[index] : id, colors: theme.colors)
+            return .init(id: id, name: names.indices.contains(index) ? names[index] : id, colors: theme.colors,
+                         lightColors: PhoneAppearance.lightColors(theme.colors, theme: id))
         }
-        let colors = PhoneAppearance.colors(preferences)
+        let colors = PhoneAppearance.authoredColors(preferences)
         func widgetContrast(_ minimumShade: Int32) -> WidgetSnapshot.Contrast? {
             guard preferences.theme == "custom" else { return nil }
             func value(_ role: String) -> Int32? { colors[role].flatMap { Int32($0.dropFirst(), radix: 16) } }
@@ -124,7 +131,8 @@ final class PrayerSchedule {
         }
         let snapshot = WidgetSnapshot(days: days, names: preferences.prayerNames(), arabic: preferences.arabic,
             eastern: preferences.digits == "eastern" || (preferences.digits == "auto" && preferences.arabic),
-            clock: preferences.clock, timezone: preferences.zone.identifier, colors: colors, palettes: palettes,
+            clock: preferences.clock, timezone: preferences.zone.identifier, colors: colors,
+            mode: preferences.mode, lightColors: PhoneAppearance.lightColors(colors, theme: preferences.theme), palettes: palettes,
             scenes: scenes, phoneScene: phoneScene, phoneTheme: preferences.theme, phoneRecipe: recipe,
             plainContrast: widgetContrast(255), sceneContrast: widgetContrast(153), phoneArtwork: phoneArtwork,
             locationConfirmed: preferences.locationConfirmed,
@@ -147,6 +155,7 @@ final class PrayerSchedule {
         let start: Date
         let today: [Date]?
         let tomorrow: [Date]?
+        var yesterday: [Date]?
 
         func selection(at date: Date) -> PhonePrayerSelection {
             PhonePrayerRules.shared.selection(
@@ -155,6 +164,14 @@ final class PrayerSchedule {
             )
         }
 
+        /// How much of the interval before the next prayer has passed.
+        func progress(to next: PrayerSelection, at date: Date) -> Double {
+            let beforeFajr = next.next == 0 && today?.first.map { $0.timeIntervalSince1970 * 1000 == next.nextTime } == true
+            let index = Int(PrayerRules.shared.previousPrayer(index: next.next))
+            guard let times = beforeFajr ? yesterday : today, times.indices.contains(index) else { return 0 }
+            return PrayerRules.shared.intervalProgress(previous: times[index].timeIntervalSince1970 * 1000,
+                                                       target: next.nextTime, now: date.timeIntervalSince1970 * 1000)
+        }
     }
 
     static func kotlinTimes(_ dates: [Date]) -> KotlinDoubleArray {

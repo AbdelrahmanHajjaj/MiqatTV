@@ -23,7 +23,7 @@ class AndroidUiRenderers {
             check.sections.put(entry[0], entry[2]);
         }
         boolean tv = args[0].equals("tv");
-        check.read(Path.of(args[1]), tv ? List.of("SettingsActivity", "AboutActivity", "AllAppsActivity", "PrayerDayActivity", "PairingActivity") :
+        check.read(Path.of(args[1]), tv ? List.of("SettingsActivity", "AboutActivity", "AllAppsActivity", "PrayerDayActivity", "PairingActivity", "MainActivity") :
                 List.of("PhoneUi", "PhoneSettingsFiles", "PhoneStore", "PhoneAppearance", "PhoneCalendar", "PhoneRadioUi", "PhoneTestUi", "PhoneLocationUi", "MainActivity"));
         if (tv) check.tv(); else check.phone();
         Set<String> missing = new TreeSet<>(check.storage.keySet());
@@ -193,6 +193,12 @@ class AndroidUiRenderers {
                     strings(access.getExpression()).forEach(name -> rendered.add("offsets." + name));
             }
         }
+        if (method("MainActivity.showRadioCard").uses("buttons.addView", "cardPlay"))
+            for (var call : method("MainActivity.styleRadio").calls("TvControls.INSTANCE.binding"))
+                if (call.getArguments().get(0) instanceof ConditionalExpressionTree action) {
+                    rendered.add(string(action.getTrueExpression()));
+                    rendered.add(string(action.getFalseExpression()));
+                }
         var menu = method("AllAppsActivity.openMenu");
         if (menu.uses("choices.addView", "item")) for (var call : menu.calls("menuActions.add"))
             if (call.getArguments().get(0) instanceof NewClassTree item && item.getIdentifier().toString().equals("MenuAction"))
@@ -269,7 +275,7 @@ class AndroidUiRenderers {
     }
 
     private static boolean factory(Tree tree) {
-        return tree instanceof MethodInvocationTree call && Set.of("a.views.button", "a.views.navigationRow", "a.views.iconButton", "a.views.toggle", "a.views.primaryAction",
+        return tree instanceof MethodInvocationTree call && Set.of("a.views.button", "a.views.navigationRow", "a.views.iconButton", "a.views.toggle", "a.views.primaryAction", "a.views.secondaryAction",
                 "fieldRow").contains(call.getMethodSelect().toString());
     }
 
@@ -296,6 +302,9 @@ class AndroidUiRenderers {
         }
         if (settings.has("about")) nativePhone("PhoneUi.about");
         if (settings.has("appearance.editor")) nativePhone("PhoneAppearance.editor");
+        for (var call : settings.calls("control"))
+            if (call.getArguments().get(0) instanceof MethodInvocationTree get && get.getMethodSelect().toString().equals("data.controls.get"))
+                storageRow(string(get.getArguments().get(0)));
         if (settings.has("appearance.layout")) nativePhone("PhoneAppearance.layout");
         if (settings.has("appearance.editor") && method("MainActivity.renderActions").has("phoneUi.appearance.footer"))
             nativePhone("PhoneAppearance.footer");

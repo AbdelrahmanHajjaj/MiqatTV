@@ -44,7 +44,7 @@ final class CompanionSettings implements PairingRoutes.Settings {
         map(strings,"prayer.location","city","prayer.method","method","prayer.asr","madhab","prayer.zone",Prefs.PRAYER_ZONE,"reminders.voice","voice","reminders.fajr-voice","voice_fajr",
             "radio.station","station","display.language","locale","display.digits","digits","display.clock","clock","display.bar-mode","dock_mode",
             "display.bar-position","dock_position","display.bar-timeout",Prefs.DOCK_TIMEOUT,"appearance.favourites","home_layout","appearance.theme","theme","appearance.background","background",
-            "appearance.custom-theme","theme_json","device.redirects","redirects");
+            "appearance.custom-theme","theme_json","appearance.mode",Appearance.MODE,"device.redirects","redirects");
         map(numbers,"prayer.hijri","hijri_offset","prayer.facing","facing","reminders.before","remind","reminders.close","call_close","reminders.volume",Prefs.ADHAN_VOLUME,
             "radio.screen-off","radio_dark","display.size","ui_scale","appearance.mihrab-opacity","mihrab_opacity","appearance.lighting","lighting","appearance.cycle","appearance_cycle");
         map(toggles,"reminders.enabled",Prefs.SCHEDULED_ALERTS,"reminders.large-card","large_reminder_card","reminders.spoken","remind_voice","reminders.adhan","adhan","reminders.announce","announce","radio.resume","radio_resume",
@@ -215,7 +215,7 @@ final class CompanionSettings implements PairingRoutes.Settings {
         if(remote.containsKey(id))return mappings.getOrDefault(remote.get(id),"@default");
         String[] positions=positions(id);
         if(positions!=null)return positions[Math.max(0,Math.min(positions.length-1,p.getInt(positionKey(id),0)))];
-        if(id.equals("appearance.lighting"))return String.valueOf(Appearance.style(app,p.getString("theme","mihrab"),p.getString("background","theme"),p.getInt("lighting",-1)).lighting);
+        if(id.equals("appearance.lighting"))return String.valueOf(Appearance.style(app,Appearance.saved(app),p.getInt("lighting",-1)).lighting);
         if(id.equals("prayer.facing"))return String.valueOf(p.getInt("facing",-1));
         if(strings.containsKey(id))return p.getString(strings.get(id),c.optString("default"));
         if(numbers.containsKey(id))return String.valueOf(p.getInt(numbers.get(id),Integer.parseInt(c.optString("default","0"))));

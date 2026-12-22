@@ -171,7 +171,6 @@ public final class Stillwater extends Drawable {
         private final int tint, accent;
         private int degrees = -1;
         private int glow;
-        private boolean left;
         // Use the host's visible countdown tick. No frame loop, timer or wallpaper invalidation.
         public void tick(long now, boolean motion) {
             int next = motion ? 42 + (int) (22 * Math.cos(now % 16000L * Math.PI / 8000)) : 0;
@@ -192,17 +191,13 @@ public final class Stillwater extends Drawable {
         }
         /** The bright arc is the time left: it shrinks behind the dot as a countdown falls. */
         public void remaining(double fraction) {
-            left = true;
-            progress(1 - fraction);
-        }
-        public void progress(double fraction) {
-            int next = (int) Math.round(fraction * 260);
+            int next = (int) Math.round((1 - fraction) * 260);
             if (next == degrees) return;
             degrees = next;
             invalidateSelf();
         }
         @Override protected void onBoundsChange(Rect b) {
-            float radius = Math.min(b.width(), b.height()) * (left ? .44f : .48f);
+            float radius = Math.min(b.width(), b.height()) * .44f;
             circle.set(b.exactCenterX() - radius, b.exactCenterY() - radius,
                     b.exactCenterX() + radius, b.exactCenterY() + radius);
             pen.setStrokeWidth(Math.max(1, radius / 58));
@@ -216,7 +211,7 @@ public final class Stillwater extends Drawable {
             canvas.drawArc(circle, 140, 260, false, pen);
             if (degrees < 0) return;
             pen.setColor(accent);
-            canvas.drawArc(circle, left ? 140 + degrees : 140, left ? 260 - degrees : degrees, false, pen);
+            canvas.drawArc(circle, 140 + degrees, 260 - degrees, false, pen);
             double angle = Math.toRadians(140 + degrees);
             float r = circle.width() / 2;
             pen.setStyle(Paint.Style.FILL);
@@ -225,7 +220,7 @@ public final class Stillwater extends Drawable {
             canvas.drawCircle(x, y, r * .043f, pen);
             if (glow > 0) {
                 pen.setAlpha(glow);
-                canvas.drawCircle(x, y, r * (left ? .11f : .088f), pen);
+                canvas.drawCircle(x, y, r * .11f, pen);
             }
         }
         @Override public void setAlpha(int alpha) { pen.setAlpha(alpha); }

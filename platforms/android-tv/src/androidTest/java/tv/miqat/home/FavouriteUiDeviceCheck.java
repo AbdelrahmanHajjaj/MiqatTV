@@ -22,6 +22,28 @@ import static tv.miqat.home.UiContractDeviceCheck.waitFocus;
 
 /** Exercises actual arrange menus and replacement mode without launching or uninstalling an app. */
 final class FavouriteUiDeviceCheck {
+    /** Home has one radio button: Play while off, Stop while on. */
+    private static void radioCard(Instrumentation test, MainActivity home, Set<String> bound) throws Exception {
+        java.lang.reflect.Field wanted = Radio.class.getDeclaredField("wanted");
+        wanted.setAccessible(true);
+        try {
+            for (boolean on : new boolean[] {false, true}) {
+                wanted.setBoolean(null, on);
+                onMain(test, () -> {
+                    if (!on) ((View[]) field(home, "nodes"))[FavouriteChoice.RADIO].performClick();
+                    else home.styleRadio();
+                    View button = (View) field(home, "cardPlay");
+                    String id = ((UiControl) button.getTag()).getId();
+                    check(id.equals(on ? "radio.stop" : "radio.play") && button.isShown() && button.isClickable(), "One radio button: " + id);
+                    bound.add(id);
+                });
+            }
+        } finally {
+            wanted.setBoolean(null, false);
+        }
+        key(test, home, KeyEvent.KEYCODE_BACK);
+    }
+
     static Set<String> run(Instrumentation test) throws Exception {
         SharedPreferences prefs = Prefs.of(test.getTargetContext());
         Map<String, ?> before = prefs.getAll();
@@ -92,6 +114,7 @@ final class FavouriteUiDeviceCheck {
             check(Apps.favourites(test.getTargetContext()).equals(original), "Back cancels replacement without saving");
             onMain(test, () -> check(field(home[0], "replacementPackage") == null, "Cancel leaves replacement mode"));
             checkFocusedSlot(test, home[0], original.get(1));
+            radioCard(test, home[0], bound);
             test.runOnMainSync(home[0]::finish); test.waitForIdleSync(); home[0] = null;
 
             apps[0] = start(test);

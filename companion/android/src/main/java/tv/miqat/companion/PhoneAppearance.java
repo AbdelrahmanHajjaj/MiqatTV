@@ -234,7 +234,7 @@ final class PhoneAppearance {
             switch (id) {
                 case "appearance.presets":
                     binding.require(Widget.CAROUSEL);
-                    parent.addView(a.views.text(a.t("phone_themes"), 18, a.ink));
+                    parent.addView(a.views.text(label, 18, a.ink));
                     picker.row(parent, "appearance.preset", current.getPreset(),
                             current.matchesPreset(presetBackground(preview.data, current.getPreset())), preview,
                             (option, background) -> stage(current.pickPreset(option, background)));
@@ -245,15 +245,17 @@ final class PhoneAppearance {
                     customize.setTag("phone." + binding.require(Widget.DISCLOSURE).getId());
                     break;
                 case "appearance.theme":
-                    parent.addView(a.views.text(a.t("phone_theme_colours"), 18, a.ink));
+                    parent.addView(a.views.text(label, 18, a.ink));
                     BiConsumer<String, String> pick = (option, background) -> {
-                        if (option.equals("custom") && preview.value(PhoneTheme.STORAGE).isEmpty()) startPalette(preview);
+                        if (option.equals("custom")) pickCustom(preview);
                         else stage(current.pickTheme(option, current.getBackground()));
                     };
-                    if (current.getTheme().equals("custom")) palette.add(parent, preview);
-                    else a.views.button(parent, a.t("phone_theme_own"), () -> pick.accept("custom", null))
-                            .setTag("phone.theme.own");
                     picker.row(parent, binding.require(Widget.CAROUSEL).getId(), current.getTheme(), true, preview, pick);
+                    break;
+                case "appearance.palette":
+                    String own = binding.require(Widget.DISCLOSURE).getId();
+                    if (current.getTheme().equals("custom")) palette.add(parent, preview);
+                    else a.views.button(parent, label, () -> pickCustom(preview)).setTag("phone." + own);
                     a.views.button(parent, a.t("phone_theme_import"), this::choosePalette)
                             .setTag("phone.theme.import");
                     break;
@@ -262,6 +264,7 @@ final class PhoneAppearance {
                     picker.row(parent, binding.require(Widget.CAROUSEL).getId(), current.getBackground(), true, preview,
                             (option, background) -> stage(current.pickBackground(option)));
                     break;
+                case "appearance.cancel":
                 case "appearance.apply":
                     binding.require(Widget.BUTTON);
                     break;
@@ -270,16 +273,25 @@ final class PhoneAppearance {
         }
     }
 
+    private void pickCustom(PhoneStore preview) {
+        if (preview.value(PhoneTheme.STORAGE).isEmpty()) startPalette(preview);
+        else {
+            AppearanceDraft current = selection(a.phoneUi.settings);
+            stage(current.pickTheme("custom", current.getBackground()));
+        }
+    }
+
     /** Stays in reach under the page while a choice is being tried on. */
     void footer(LinearLayout shell) {
         LinearLayout bar = a.views.actionBar(shell);
         bar.setOrientation(LinearLayout.HORIZONTAL);
-        a.views.secondaryAction(bar, a.t("cancel"), () -> {
+        String cancel = PhoneControls.id("appearance.cancel", Widget.BUTTON);
+        a.views.secondaryAction(bar, a.t(a.phoneUi.data.actionLabel(cancel)), () -> {
             importRevision++;
             draft = null;
             paletteDraft = null;
             a.render();
-        }).setTag("phone.appearance.cancel");
+        }).setTag("phone." + cancel);
         String apply = PhoneControls.id("appearance.apply", Widget.BUTTON);
         a.views.primaryAction(bar, a.t(a.phoneUi.data.actionLabel(apply)), this::apply).setTag("phone." + apply);
     }

@@ -90,6 +90,11 @@
       "since": 17
     },
     {
+      "id": "appearance.mode",
+      "default": "dark",
+      "since": 20
+    },
+    {
       "id": "appearance.presets",
       "default": "mihrab",
       "since": 12,
@@ -435,6 +440,13 @@
       ],
       "appearance": [
         {
+          "id": "appearance.mode",
+          "component": "segments",
+          "choices": "definition",
+          "choiceLabels": {"dark": "phone_look_dark", "light": "phone_look_light", "system": "phone_look_system"},
+          "defaultSource": "storage"
+        },
+        {
           "id": "appearance.presets",
           "component": "carousel",
           "screen": "appearance",
@@ -459,6 +471,16 @@
           "screen": "customize",
           "choices": "definition",
           "defaultSource": "storage"
+        },
+        {
+          "id": "appearance.palette",
+          "component": "disclosure",
+          "screen": "customize"
+        },
+        {
+          "id": "appearance.cancel",
+          "component": "button",
+          "screen": "appearance"
         },
         {
           "id": "appearance.apply",
@@ -819,6 +841,7 @@
       },
       "iphone": {
         "excluded": [
+          {"id": "radio.playback", "reason": "Play and Stop already control the phone stream."},
           {"id": "reminders.screen", "reason": "TV playback screen settings are local to the TV."},
           {"id": "reminders.adhan-circle", "reason": "The iPhone player uses its own layout."},
           {"id": "reminders.adhan-background", "reason": "Phone Adhan playback always has a full background."},
@@ -1018,7 +1041,6 @@
     {"id":"reminders.full-screen","section":"audio","kind":"toggle","label":"phone_full_screen","default":"false","since":3},
     {"id":"reminders.volume-keys","section":"audio","kind":"toggle","label":"phone_volume_keys","default":"false","since":3},
     {"id":"reminders.duration","section":"audio","kind":"number","label":"phone_duration","minimum":0,"maximum":600,"step":30,"default":"0"},
-    {"id":"appearance.mode","section":"appearance","kind":"choice","label":"phone_mode_look","choices":["dark","light","system"],"choiceLabels":{"dark":"phone_look_dark","light":"phone_look_light","system":"phone_look_system"},"default":"dark","since":20},
     {"id":"appearance.home-background","section":"appearance","kind":"toggle","label":"phone_home_background","default":"true","since":5},
     {"id":"prayer.background-location","section":"calculation","kind":"toggle","label":"phone_automatic_location","default":"false","since":6},
     {"id":"prayer.travel-refresh","section":"calculation","kind":"toggle","label":"phone_travel_refresh","default":"false","since":2},

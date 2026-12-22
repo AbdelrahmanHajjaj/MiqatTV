@@ -2,7 +2,7 @@
 // code renders the page at build time and re-renders it in the browser after every change.
 import { homeChoice } from '../lib/home-layout';
 import { CYCLE_MINUTES, cycleMinutes } from '../lib/appearance-cycle';
-import { THEMES, BACKGROUNDS, backgroundOf, mihrabOpacity } from '../scripts/appearance';
+import { THEMES, BACKGROUNDS, PALETTE, authoredColors, backgroundOf, hueColor, mihrabOpacity, paletteChoice, paletteHue, paletteWith, shownColors, type PaletteKind } from '../scripts/appearance';
 import design from '../../../shared/design/appearance.json';
 import voicesJson from '../../../shared/data/voices.json';
 import F from '../../../shared/data/format-text.json';
@@ -32,8 +32,21 @@ export const changeAppearance = (draft: ReturnType<typeof openAppearance>, id: s
   id === 'preset' ? draft.pickPreset(THEMES[index], 'theme') :
     id === 'theme' ? draft.pickTheme(THEMES[index], backgroundOf(p)) : draft.pickBackground(BACKGROUNDS[index]);
 
-export const PRAYER = 0, REMINDERS = 1, RADIO = 2, DISPLAY = 3, APPEARANCE = 4, NETWORK = 5, DEVICE = 6, SECTIONS = 7;
-export type Kind = 'value' | 'seg' | 'step' | 'toggle' | 'carousel';
+/** The prefs with one custom colour moved: a swatch by its index, a hue by its degrees. */
+export const changePalette = (p: Prefs, row: Row, value: number): Prefs => {
+  const kind = row.palette!, { choices } = PALETTE[kind];
+  const color = row.kind === 'hue' ? hueColor(kind, value) : choices[Math.max(0, Math.min(choices.length - 1, value))];
+  return { ...p, theme: 'custom', customPalette: paletteWith(p, kind, color) };
+};
+/** Make your own starts from the saved custom colours, or from the theme on show. */
+export const ownPalette = (p: Prefs) => p.customPalette ?? authoredColors(p);
+
+export const PRAYER = 0, REMINDERS = 1, RADIO = 2, APPEARANCE = 3, DISPLAY = 4, NETWORK = 5, DEVICE = 6, SECTIONS = 7;
+/** A small gap opens each group: prayer things, app things, support. */
+const GROUP_STARTS = [APPEARANCE, NETWORK];
+/** Where Settings opens: the section and row, and whether to open that row. Kept for the next visit only. */
+export const SETTINGS_FOCUS = 'miqat-settings-focus';
+export type Kind = 'value' | 'seg' | 'step' | 'toggle' | 'carousel' | 'swatches' | 'hue';
 export const VOICES = voicesJson;
 
 /** Every saved setting is in Prefs; the room direction is the Prayer Day screen's (loadFacing). */
@@ -43,6 +56,7 @@ export type Row = {
   id: string; kind: Kind; label: string; help: string;
   prayer?: number;
   value?: string; segs?: string[]; selected?: number; on?: boolean; presetMatches?: boolean;
+  palette?: PaletteKind; colors?: string[];
 };
 
 const esc = (s: string) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
@@ -51,7 +65,7 @@ const trim = (v: number) => String(+v.toFixed(2));
 // ---------------------------------------------------------------- Text.java methods with logic, ported
 
 export const sectionName = (t: Text, i: number) =>
-  [t.s('sectionPrayer'), t.s('sectionReminders'), t.s('sectionRadio'), t.s('sectionDisplay'), t.s('sectionAppearance'), F[t.lang].networkLabel, t.s('sectionDevice')][i];
+  [t.s('sectionPrayer'), t.s('sectionReminders'), t.s('sectionRadio'), t.s('sectionAppearance'), t.s('sectionDisplay'), F[t.lang].networkLabel, t.s('sectionDevice')][i];
 
 function locationHelp(t: Text, lat: number, lng: number) {
   const copy = F[t.lang];
@@ -99,6 +113,15 @@ export function rowsFor(c: Ctx, section: number, radioOn = false, offsetsPage = 
   const city = cityOf(p);
   const st = stationOf(p);
   const mode = homeChoice(p.homeCountdown, 2);
+  const paletteRow = (id: string, kind: PaletteKind): Row[] => {
+    const { label, names, role, choices } = PALETTE[kind];
+    const shown = (value: string) => shownColors(p, paletteWith(p, kind, value))[role];
+    return [
+      { id, kind: 'swatches', palette: kind, label: t.s(label), help: '', segs: t.list(names), selected: paletteChoice(p, kind), colors: choices.map(shown) },
+      { id: id + 'Hue', kind: 'hue', palette: kind, label: t.s('paletteColour'), help: '', selected: paletteHue(p, kind),
+        colors: [...Array.from({ length: 13 }, (_, i) => shown(hueColor(kind, i * 30))), shownColors(p)[role]] },
+    ];
+  };
   switch (section) {
     case PRAYER: return [
       { id: 'city', kind: 'value', label: t.s('location'), help: locationHelp(t, city.lat, city.lng), value: placeOf(t, city) },
@@ -141,16 +164,18 @@ export function rowsFor(c: Ctx, section: number, radioOn = false, offsetsPage = 
       'appearance.advanced':
       { id: 'customize', kind: 'value', label: t.s('customizeAppearance'), help: '', value: advanced ? '−' : '+' },
       'appearance.theme':
-      { id: 'theme', kind: 'carousel', label: t.s('themeRow'), help: '', segs: t.list('themeNames').slice(0, THEMES.length), selected: Math.max(0, THEMES.indexOf(p.theme ?? 'mihrab')) },
+      { id: 'theme', kind: 'carousel', label: t.s('themeRow'), help: '', segs: t.list('themeNames').slice(0, THEMES.length), selected: Math.max(0, THEMES.indexOf(p.theme ?? 'mihrab')), presetMatches: p.theme !== 'custom' },
+      'appearance.palette':
+      { id: 'palette', kind: 'value', label: '', help: '' },
       'appearance.background':
       { id: 'background', kind: 'carousel', label: t.s('backgroundRow'), help: '', segs: BACKGROUNDS.map(id => t.list('backgroundNames')[['theme', ...design.proceduralBackgrounds, ...design.patterns, ...design.scenes].indexOf(id)]), selected: Math.max(0, BACKGROUNDS.indexOf(p.background ?? 'theme')) },
-      'appearance.apply':
-      { id: 'applyTheme', kind: 'value', label: t.s('applyAppearance'), help: '' },
       };
       return [
-      ...uiContract.appearanceRows(advanced).map((id: string) => ({
-        ...appearance[id], label: t.s(uiContract.control(id).labelKey),
-      })),
+      { id: 'mode', kind: 'seg', label: t.s('lookRow'), help: '', segs: t.list('lookModes').slice(0, 2), selected: p.mode === 'light' ? 1 : 0 },
+      // Cancel and Apply are pinned above the rows.
+      ...uiContract.appearanceRows(advanced).filter((id: string) => !['appearance.cancel', 'appearance.apply'].includes(id)).flatMap((id: string) =>
+        id === 'appearance.palette' && p.theme === 'custom' ? [...paletteRow('accent', 'accent'), ...paletteRow('page', 'page')]
+          : [{ ...appearance[id], label: t.s(uiContract.control(id).labelKey) }]),
       { id: 'homeCountdown', kind: 'seg', label: t.s('homeCountdown'), help: '', segs: t.list('homeCountdowns'), selected: mode },
       { id: 'homePosition', kind: 'seg', label: t.s('homePosition'), help: '', segs: mode === 2 ? ['—'] : t.list(mode === 1 ? 'homeBars' : 'homeSides'), selected: mode === 2 ? 0 : homeChoice(mode === 1 ? p.homeBar : p.homeSide, mode === 1 ? 1 : 2) },
       { id: 'homePrayers', kind: 'seg', label: t.s('homePrayers'), help: '', segs: t.list('homePrayerModes'), selected: homeChoice(p.homePrayers, 4) },
@@ -211,6 +236,7 @@ export function commit(c: Ctx, row: Row, draft: number): SPrefs | null {
 export function pick(c: Ctx, id: string, i: number): SPrefs | null {
   const p = { ...(c.prefs as SPrefs) };
   switch (id) {
+    case 'mode': return { ...p, mode: i === 1 ? 'light' : 'dark' };
     case 'homeCountdown': return { ...p, homeCountdown: homeChoice(i, 2) };
     case 'homePosition': return p.homeCountdown === 2 ? p : p.homeCountdown === 1 ? { ...p, homeBar: homeChoice(i, 1) } : { ...p, homeSide: homeChoice(i, 2) };
     case 'homePrayers': return { ...p, homePrayers: homeChoice(i, 4) };
@@ -232,11 +258,11 @@ export function pick(c: Ctx, id: string, i: number): SPrefs | null {
 const chevron = '<svg class="chev" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg>';
 
 export function rowHtml(t: Text, r: Row, i: number, editing = false, top = 'var(--layout-settings-rows-top)') {
-  const choiceId = ({ preset: 'appearance.presets', theme: 'appearance.theme', background: 'appearance.background',
+  const choiceId = ({ mode: 'appearance.mode', preset: 'appearance.presets', theme: 'appearance.theme', background: 'appearance.background',
     school: 'prayer.asr', dark: 'radio.screen-off', lang: 'display.language',
     digits: 'display.digits', clock: 'display.clock', dockPosition: 'display.bar-position',
     homeCountdown: 'appearance.countdown', homePosition: 'appearance.position', homePrayers: 'appearance.prayers', homeFavourites: 'appearance.favourites', appearanceCycle: 'appearance.cycle' } as Record<string, string>)[r.id];
-  const appearanceAction = r.id === 'customize' ? 'appearance.advanced' : r.id === 'applyTheme' ? 'appearance.apply' : null;
+  const appearanceAction = r.id === 'customize' ? 'appearance.advanced' : r.id === 'palette' || r.palette ? 'appearance.palette' : null;
   const contract = appearanceAction ? uiContract.bind(appearanceAction, 'action') : r.id === 'mihrabOpacity' ? uiContract.bind('appearance.mihrab-opacity','number') : r.id === 'offsets' ? offsetsControl : r.id === onlineControl.id ? onlineControl : r.id === sizeControl.id ? sizeControl : r.id === companionControl.id ? companionControl : r.id === aboutControl.id ? aboutControl : choiceId ? uiContract.bind(choiceId, 'choice') : null;
   if (choiceId && uiContract.choiceEditor(choiceId) !== (r.kind === 'seg' ? 'segments' : r.kind)) throw new Error('Wrong choice editor: ' + choiceId);
   const binding = contract ? ` data-ui="${contract.id}" data-ui-kind="${contract.kind}"` : '';
@@ -248,6 +274,12 @@ export function rowHtml(t: Text, r: Row, i: number, editing = false, top = 'var(
       const k = start + index, current = k === r.selected, selected = current && r.presetMatches !== false;
       return `<span class="slide${current ? ' current' : ''}${selected ? ' on' : ''} home-choice" data-seg="${k}"><span data-appearance-art="${r.id}"></span>${selected ? '✓ ' : ''}${esc(label)}</span>`;
     }).join('');
+  }
+  else if (r.kind === 'swatches')
+    control = r.colors!.map((color, k) => `<span class="swatch${k === r.selected ? ' on' : ''}" data-seg="${k}" title="${esc(r.segs![k])}" style="background:${color}"></span>`).join('');
+  else if (r.kind === 'hue') {
+    const stops = r.colors!.slice(0, -1).join(',');
+    control = `<span class="hue-track" data-hue style="background:linear-gradient(to ${t.ar ? 'left' : 'right'},${stops})"><span class="hue-thumb" style="inset-inline-start:${r.selected! / 3.59}%;background:${r.colors!.at(-1)}"></span></span>`;
   }
   else if (r.kind === 'seg')
     control = `<span class="track">${r.segs!.map((s, k) => `<span class="seg${k === r.selected ? ' on' : ''}" data-seg="${k}">${esc(s)}</span>`).join('')}</span>`;
@@ -261,8 +293,10 @@ export function rowHtml(t: Text, r: Row, i: number, editing = false, top = 'var(
 }
 
 export function navHtml(t: Text, section: number) {
-  return Array.from({ length: SECTIONS }, (_, i) =>
-    `<button class="ft row nav${i === section ? ' open' : ''}" data-nav="${i}"${i === section ? ' data-focus-start' : ''} style="--nav-index:${i};top:${152 + i * 86}px">${esc(sectionName(t, i))}</button>`).join('');
+  return Array.from({ length: SECTIONS }, (_, i) => {
+    const gaps = GROUP_STARTS.filter(start => i >= start).length;
+    return `<button class="ft row nav${i === section ? ' open' : ''}" data-nav="${i}"${i === section ? ' data-focus-start' : ''} style="--nav-index:${i};--nav-gaps:${gaps};top:${152 + i * 86 + gaps * 28}px">${esc(sectionName(t, i))}</button>`;
+  }).join('');
 }
 
 /** The rows; the one being edited shows its draft. */

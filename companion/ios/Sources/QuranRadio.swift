@@ -248,26 +248,16 @@ struct RadioSettings: View {
         Form {
             Section {
                 LabeledContent(station.title(preferences), value: station.place(preferences))
-                PhoneUi.bindRadioPlayback().toggle(preferences, value: Binding(
-                    get: { radio.requested },
-                    set: { enabled in
-                        if enabled { play(station) }
-                        else { radio.stop() }
-                    }))
-                    .disabled(audio.prayer != nil && !radio.requested)
                 if let status = radio.status {
                     Text(preferences.text(status)).foregroundStyle(.secondary)
                         .accessibilityIdentifier("radio.status")
                 }
-                Group {
-                    if radio.wantsPlay {
-                        Button(preferences.text("phone_pause")) { radio.pause() }.accessibilityIdentifier("radio.pause")
-                    } else {
-                        PhoneUi.bindRadioPlay().button(preferences) { play(station) }
-                    }
+                if radio.requested {
+                    PhoneUi.bindRadioStop().button(preferences) { radio.stop() }
+                } else {
+                    PhoneUi.bindRadioPlay().button(preferences) { play(station) }
+                        .disabled(audio.prayer != nil)
                 }
-                .disabled(audio.prayer != nil)
-                if radio.hasSession { PhoneUi.bindRadioStop().button(preferences) { radio.stop() } }
             }
             Section {
                 PhoneUi.bindRadioResume().toggle($preferences)
@@ -292,6 +282,7 @@ struct RadioSettings: View {
                 Text(stationPicker.title(preferences))
             }
         }
+        .miqatSettingsSurface(preferences)
         .navigationTitle(preferences.text("phone_radio"))
         .searchable(text: $query, prompt: preferences.text("phone_search"))
     }

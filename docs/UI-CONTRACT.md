@@ -53,8 +53,10 @@ policy. Its control catalog describes changes the phone can send to the TV.
   1. The room bearing
   (0–359°) uses its compass card with a 5° horizontal step; clockwise stays physical
   Right in either language and an unset bearing stays unset until confirmed.
-- Appearance starts with Presets. Customize reveals Theme and Background carousels;
-  Apply theme saves the previewed pair and leaving discards an unapplied preview.
+- Appearance starts with Dark or Light, then Themes. Customize reveals the Colours and
+  Background carousels and **Make your own**. A choice recolours the whole page; Cancel
+  and Apply theme appear while it is unsaved, and leaving discards it. On a TV, OK on a
+  choice or Up from the first row moves to Apply theme.
   Other appearance and Home layout controls save immediately.
 - Prayer time offsets belong to Reminders & adhan on TVs and the preview, and to
   Prayer alerts on the phone. They stay available when alerts are off.

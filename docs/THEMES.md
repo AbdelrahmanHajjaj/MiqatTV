@@ -1,10 +1,10 @@
 # Themes and backgrounds
 
-Appearance settings start with complete presets. **Miqat** is the first theme and
-**Miqat signature** the default background. Customize reveals separate Theme and
-Background choices; Apply theme saves the previewed pair. Android phones try
-a choice on the whole page, with Cancel and Apply theme pinned
-below it. Choosing a background
+Appearance settings start with Dark or Light, then complete themes. **Miqat** is the first theme and
+**Miqat signature** the default background. Customize reveals separate Colours and
+Background choices and **Make your own**. Each row moves sideways through its choices.
+A choice colours the whole page at once; Cancel restores the saved look and Apply theme
+keeps the new one. Choosing a background
 is independent of the theme, and **Theme** uses the preset's own background. Saved
 choices are kept on upgrade. Phone backgrounds are composed for portrait; TV
 scenes fill the landscape screen. Platform differences are listed in the
@@ -63,10 +63,11 @@ APK is under 25,000,000 bytes.
 
 ## Light and dark
 
-On Android phones, every theme also has a light version. Miqat's is designed in
+Every theme also has a light version. Miqat's is designed in
 `shared/design/miqat-light.json`; `LightPalette` in `shared/core` derives the others,
 including custom themes, keeping the hue and at least 4.5:1 text contrast. Theme files
-always hold the dark palette. Televisions use the dark version.
+always hold the dark palette. Phones can also follow the device. On televisions the
+Adhan and clock screens stay dark.
 
 ## Android TV extras
 
@@ -81,11 +82,11 @@ always hold the dark palette. Televisions use the dark version.
 ## Custom themes
 
 Miqat Phone edits or imports a custom palette under **Appearance → Customize**.
-On Android phones, Custom starts as a copy of the theme on show. Swatches and hue
+**Make your own** starts as a copy of the theme on show. Swatches and hue
 sliders set its accent and page colours, and the text colours follow to keep at least
-4.5:1 contrast. **Edit custom colours** takes exact codes for all eight.
-The phone keeps its separate background choice. Android TV imports a local JSON
-theme over ADB. Copy a preset from `shared/design/assets/themes/`, edit it and run:
+4.5:1 contrast. On Android phones, **Edit custom colours** takes exact codes for all eight.
+The phone keeps its separate background choice. Android TV has the same swatches and
+hue bars, and can also import a local JSON theme over ADB. Copy a preset from `shared/design/assets/themes/`, edit it and run:
 
 ```powershell
 python -S -B tools/device.py --tv 192.168.1.50:5555 theme my-theme.json

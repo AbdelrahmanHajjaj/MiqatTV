@@ -220,9 +220,6 @@ enum PhoneUi: SharedPhoneUiContract {
     static func bindRemindersFajrVoice() -> PhoneChoiceBinding { PhoneChoiceBinding(SharedPhoneUiDefinition.remindersFajrVoice) }
     static func bindRemindersVolume() -> PhoneNumberBinding { PhoneNumberBinding(definition: SharedPhoneUiDefinition.remindersVolume) }
     static func bindRadioStation() -> PhoneChoiceBinding { PhoneChoiceBinding(SharedPhoneUiDefinition.radioStation) }
-    static func bindRadioPlayback() -> PhoneLiveToggleBinding {
-        PhoneLiveToggleBinding(definition: SharedPhoneUiDefinition.radioPlayback)
-    }
     static func bindRadioPlay() -> PhoneActionBinding { PhoneActionBinding(SharedPhoneUiDefinition.radioPlay) }
     static func bindRadioStop() -> PhoneActionBinding { PhoneActionBinding(SharedPhoneUiDefinition.radioStop) }
     static func bindRadioResume() -> PhoneToggleBinding {
@@ -234,6 +231,7 @@ enum PhoneUi: SharedPhoneUiContract {
     static func bindDisplayClock() -> PhoneChoiceBinding { PhoneChoiceBinding(SharedPhoneUiDefinition.displayClock) }
     static func bindDisplaySize() -> PhoneNumberBinding { PhoneNumberBinding(definition: SharedPhoneUiDefinition.displaySize) }
     static func bindDisplayOpenClock() -> PhoneActionBinding { PhoneActionBinding(SharedPhoneUiDefinition.displayOpenClock) }
+    static func bindAppearanceMode() -> PhoneChoiceBinding { PhoneChoiceBinding(SharedPhoneUiDefinition.appearanceMode) }
     static func bindAppearancePresets() -> PhoneChoiceBinding { PhoneChoiceBinding(SharedPhoneUiDefinition.appearancePresets) }
     static func bindAppearanceAdvanced() -> PhoneActionBinding {
         PhoneActionBinding(SharedPhoneUiDefinition.appearanceAdvanced, identifier: "appearance.customize")
@@ -241,6 +239,8 @@ enum PhoneUi: SharedPhoneUiContract {
 
     static func bindAppearanceTheme() -> PhoneChoiceBinding { PhoneChoiceBinding(SharedPhoneUiDefinition.appearanceTheme) }
     static func bindAppearanceBackground() -> PhoneChoiceBinding { PhoneChoiceBinding(SharedPhoneUiDefinition.appearanceBackground) }
+    static func bindAppearancePalette() -> PhoneActionBinding { PhoneActionBinding(SharedPhoneUiDefinition.appearancePalette) }
+    static func bindAppearanceCancel() -> PhoneActionBinding { PhoneActionBinding(SharedPhoneUiDefinition.appearanceCancel) }
     static func bindAppearanceApply() -> PhoneActionBinding { PhoneActionBinding(SharedPhoneUiDefinition.appearanceApply) }
     static func bindAppearanceCountdown() -> PhoneChoiceBinding { PhoneChoiceBinding(SharedPhoneUiDefinition.appearanceCountdown) }
     static func bindAppearancePrayers() -> PhoneChoiceBinding { PhoneChoiceBinding(SharedPhoneUiDefinition.appearancePrayers) }

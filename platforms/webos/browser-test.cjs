@@ -402,7 +402,7 @@ const server = http.createServer((req, res) => {
         if (variant.background === 'miqat_signature') {
           await page.locator('[data-action=settings]').click();
           await page.locator('.settings-nav [data-value=appearance]').click();
-          const circle = page.locator('.appearance-model svg circle');
+          const circle = page.locator('[data-ui="appearance.presets"] .current svg circle');
           assert.equal(await circle.count(), variant.homeLayout === 'mihrab' ? 1 : 0, label + ' preview matches Home');
           if (await circle.count()) {
             const x = Number(await circle.getAttribute('cx'));
@@ -432,7 +432,7 @@ const server = http.createServer((req, res) => {
         await page.reload(); await inputRestored(); await page.keyboard.press('Enter');
         await page.locator('[data-action=home]').click(); await page.locator('[data-action=settings]').click();
         await page.locator('[data-action=section][data-value=appearance]').focus();
-        await page.keyboard.press(lang === 'ar' ? 'ArrowLeft' : 'ArrowRight');
+        await page.keyboard.press('Enter'); assert.equal(await focused(), 'mode', 'OK enters the first row'); await down('carousel');
         if (presetKey) await page.keyboard.press(presetKey);
         await down('appearance-customize'); await page.keyboard.press('Enter'); await down('carousel');
       }
@@ -446,13 +446,14 @@ const server = http.createServer((req, res) => {
         assert.equal(await page.locator(':focus .current').getAttribute('data-card'), 'custom');
         const chooser = await chooseBackground('theme', lang);
         const woven = await page.evaluate(() => window.MiqatThemeStyle.pattern(window.MiqatThemeTemplate.patterns.mashrabiya,
-          window.MiqatData.palettes.mihrab['gold-400'], 35, window.MiqatThemeTemplate.tokens));
+          window.MiqatData.palettes.mosaic['gold-400'], 35, window.MiqatThemeTemplate.tokens));
         const showsWoven = locator => locator.evaluate((el, svg) => decodeURIComponent(getComputedStyle(el).backgroundImage).includes(svg), woven);
         assert.ok(await showsWoven(chooser.locator('.current .carousel-art')), 'Theme card paints Mosaic artwork with Custom colours');
-        assert.ok(await showsWoven(page.locator('.appearance-model svg')), 'draft preview uses the new Mosaic preset');
+        assert.ok(await showsWoven(page.locator('.page-landscape')), 'the whole page tries the new Mosaic preset');
         assert.equal((await saved()).preset, 'brass');
         if (capture) await page.screenshot({path: path.join(shots, 'browser-lg-palette-mosaic-' + lang + '-preview.png')});
-        await down('appearance-apply'); await page.keyboard.press('Enter');
+        await page.keyboard.press('Enter'); assert.equal(await focused(), 'appearance-apply', 'OK on a card moves to Apply');
+        await page.keyboard.press('Enter');
         const applied = await saved();
         assert.deepEqual([applied.preset, applied.theme, applied.background], ['mosaic', 'custom', 'theme']);
         await page.keyboard.press('Escape'); await page.keyboard.press('Escape');
@@ -467,80 +468,70 @@ const server = http.createServer((req, res) => {
         const next = lang === 'ar' ? 'ArrowLeft' : 'ArrowRight', previous = lang === 'ar' ? 'ArrowRight' : 'ArrowLeft';
         await page.evaluate(({lang,uiScale}) => localStorage.setItem('fixture', JSON.stringify({input:'HDMI_1',
           prefs:window.Miqat.prefs({lang,uiScale,theme:'mosaic',background:'plain'})})), {lang,uiScale});
-        await open(lang); await page.keyboard.press(next);
-        const themeControl = page.locator('[data-ui="appearance.theme"]');
-        assert.equal(await themeControl.count(), 1);
-        assert.equal(await themeControl.getAttribute('data-ui-kind'), 'choice');
-        const palette = page.locator('[data-ui-parent="appearance.theme"]');
-        const paletteActions = () => palette.evaluateAll(items => items.map(item => item.getAttribute('data-action')));
-        assert.deepEqual(await paletteActions(), ['palette-edit']);
-        await down('palette-edit'); await page.keyboard.press('Enter'); await down('palette-role');
-        assert.deepEqual(await paletteActions(),
-          ['palette-edit', 'palette-role', 'palette-channel-0', 'palette-channel-1', 'palette-channel-2']);
-        assert.equal(await page.locator('[data-ui-parent="appearance.theme"][data-ui]').count(), 0);
-        assert.equal(await themeControl.count(), 1);
-        assert.deepEqual(await palette.locator('.row-label').allTextContents(),
-          ['paletteColour', 'paletteRed', 'paletteGreen', 'paletteBlue'].map(key => strings[key][lang]));
-        const roles = await page.evaluate(() => window.MiqatData.paletteRoles);
-        for (const [i,role] of roles.entries()) {
-          if (i) await page.keyboard.press(next);
-          assert.equal(await page.locator(':focus strong').innerText(), await page.evaluate(r => window.MiqatData.strings[r][document.documentElement.lang], role));
-        }
-        for (let i=1;i<roles.length;i++) await page.keyboard.press(previous);
-        await down('palette-channel-0'); await page.keyboard.press(next);
-        const edited = await page.locator('.palette-sample').innerText();
-        assert.equal(edited, '#071F25');
-        assert.equal((await saved()).customPalette,null);
-        const bounds = await page.locator(':focus').boundingBox();
-        assert.ok(bounds.x >= 0 && bounds.x + bounds.width <= 1921 && bounds.y >= 0 && bounds.y + bounds.height <= 1081, JSON.stringify(bounds));
-        if (capture) await page.screenshot({path:path.join(shots,'browser-lg-palette-'+lang+'-'+uiScale+'.png')});
-        await page.keyboard.press('Escape'); assert.equal(await focused(),'palette-edit');
-        await down('carousel');
-        const preview = page.locator('.appearance-model svg');
-        for (const id of ['panorama', 'daylight', 'mountains', 'dunes', 'halo', 'night_sky', 'arches', 'eight_point_stars']) {
+        await open(lang); await down('carousel'); await down('palette-own'); await page.keyboard.press('Enter');
+        assert.equal(await focused(), 'palette-accent', 'Make your own opens on the accent colours');
+        assert.equal(await page.locator('[data-ui="appearance.palette"]').count(), 0, 'the pickers replace their opener');
+        assert.deepEqual(await page.locator('[data-ui-parent="appearance.palette"]').evaluateAll(items => items.map(item => item.getAttribute('data-action'))),
+          ['palette-accent', 'palette-accent-hue', 'palette-page', 'palette-page-hue']);
+        const paint = selector => page.locator(selector).evaluate(el => getComputedStyle(el).backgroundColor);
+        const mosaic = await page.evaluate(() => window.MiqatData.palettes.mosaic);
+        for (const [id, label, painted] of [['accent', 'paletteAccent', '[data-action=appearance-apply]'], ['page', 'palettePage', '.settings-nav .selected']]) {
+          if (id === 'page') await down('palette-page');
+          const swatches = page.locator(':focus .swatch');
+          assert.equal(await page.locator(':focus .row-label').textContent(), strings[label][lang]);
+          assert.equal(await swatches.count(), 8);
+          for (let i = 0; i < 9; i++) await page.keyboard.press(previous);
+          for (let i = 0; i < 9; i++) {
+            const at = Math.min(i, 7);
+            assert.equal(await page.locator(':focus .swatch.selected').getAttribute('data-swatch'), String(at), 'swatches move one at a time and clamp');
+            if (id === 'accent') assert.equal(await paint(':focus .swatch.selected'), await paint(painted), 'a swatch shows the colour the page uses');
+            await page.keyboard.press(next);
+          }
+          await swatches.nth(2).click();
+          assert.equal(await page.locator(':focus .swatch.selected').getAttribute('data-swatch'), '2', 'the pointer picks a swatch');
+          await down('palette-' + id + '-hue');
+          const before = await paint(':focus .hue-thumb');
           await page.keyboard.press(next);
-          assert.equal(await page.locator(':focus .carousel-card.current').getAttribute('data-card'), id);
-          assert.match(await preview.evaluate(el => getComputedStyle(el).backgroundImage), /url\("data:image\/svg\+xml,/);
+          assert.notEqual(await paint(':focus .hue-thumb'), before, 'the hue slider moves with Left and Right');
+          assert.equal(await page.locator(':focus').getAttribute('data-action'), 'palette-' + id + '-hue');
+          const bounds = await page.locator(':focus').boundingBox();
+          assert.ok(bounds.x >= 0 && bounds.x + bounds.width <= 1921 && bounds.y >= 0 && bounds.y + bounds.height <= 1081, JSON.stringify(bounds));
+          await fits('.appearance-bar button');
+          await page.locator('[data-action=palette-' + id + '-hue]').focus();
         }
-        assert.equal(await preview.locator('image, pattern').count(), 0, 'legacy WebKit preview keeps pattern paint out of the SVG tree');
-        assert.match(await preview.evaluate(el => getComputedStyle(el).backgroundImage), /url\("data:image\/svg\+xml,/);
-        await down('appearance-apply'); await page.keyboard.press('Enter');
-        assert.equal((await saved()).theme,'custom'); assert.equal((await saved()).customPalette['lapis-950'],edited);
-        assert.equal((await saved()).background,'eight_point_stars');
-        assert.equal(await page.locator('.settings-sidebar').evaluate(el => getComputedStyle(el).backgroundColor), 'rgb(7, 31, 37)');
+        if (capture) await page.screenshot({path:path.join(shots,'browser-lg-palette-'+lang+'-'+uiScale+'.png')});
+        assert.equal((await saved()).customPalette, null, 'trying colours saves nothing');
+        await page.keyboard.press('Enter'); assert.equal(await focused(), 'appearance-apply');
+        await page.keyboard.press(previous); assert.equal(await focused(), 'appearance-cancel');
+        await page.keyboard.press('ArrowDown'); assert.equal(await focused(), 'mode', 'Down leaves the bar for the first row');
+        await page.keyboard.press('ArrowUp'); assert.equal(await focused(), 'appearance-apply', 'Up from the first row reaches Apply');
+        await page.keyboard.press('Enter');
+        const custom = await saved();
+        assert.equal(custom.theme, 'custom');
+        assert.ok(await page.evaluate(colors => window.Miqat.validPalette(colors), custom.customPalette), 'picked colours stay readable');
+        assert.notEqual(custom.customPalette['lapis-900'], mosaic['lapis-900']);
+        assert.equal(await page.locator('.appearance-bar').isVisible(), false, 'Apply closes the bar');
+        await page.locator('[data-action=palette-accent]').focus(); await page.keyboard.press(next);
+        assert.equal(await page.locator('.appearance-bar').isVisible(), true);
+        await page.keyboard.press('Escape');
+        assert.equal(await page.locator('.appearance-bar').isVisible(), false, 'Back drops the draft');
+        assert.equal(await focused(), 'palette-accent', 'Back keeps the row in focus');
+        assert.deepEqual(await saved(), custom);
+        await page.keyboard.press(next); await page.locator('[data-action=appearance-cancel]').click();
+        assert.deepEqual(await saved(), custom, 'Cancel saves nothing');
+        await chooseBackground('eight_point_stars', lang);
+        assert.match(await page.locator('.page-landscape').evaluate(el => getComputedStyle(el).backgroundImage), /url\("data:image\/svg\+xml,/);
+        await page.keyboard.press('Enter'); await page.keyboard.press('Enter');
+        assert.equal((await saved()).background, 'eight_point_stars');
         await page.keyboard.press('Escape'); await page.keyboard.press('Escape');
         const artwork = await page.locator('.home').evaluate(async home => {
           const css = getComputedStyle(home).backgroundImage, image = new Image();
           image.src = css.match(/url\(["']?([^)"']+)/)[1];
           await image.decode();
-          return [getComputedStyle(home).backgroundColor, decodeURIComponent(image.src), image.naturalWidth];
+          return [decodeURIComponent(image.src), image.naturalWidth];
         });
-        assert.equal(artwork[0], 'rgb(10, 45, 51)'); assert.match(artwork[1], /#E3C07D/i); assert.ok(artwork[2] > 0);
-        await open(lang); await down('palette-edit'); await page.keyboard.press('Enter'); await down('palette-role');
-        await down('palette-channel-0'); await page.keyboard.press(next);
-        assert.equal(await page.locator('.palette-sample').innerText(),'#081F25');
-        await page.keyboard.press('Escape'); await page.keyboard.press('Escape'); await page.keyboard.press('ArrowUp');
-        assert.equal((await saved()).customPalette['lapis-950'], edited);
-        await open(lang); await down('palette-edit'); await page.keyboard.press('Enter');
-        assert.equal(await page.locator('.palette-sample').innerText(),edited);
+        assert.ok(artwork[0].includes(custom.customPalette['gold-400']) && artwork[1] > 0, 'Home artwork uses the picked accent');
       }
-      await page.evaluate(() => {
-        const prefs = JSON.parse(localStorage.getItem('fixture')).prefs;
-        let red = 0;
-        while(red < 255) {
-          const next = {...prefs.customPalette, 'lapis-950':'#'+(red+1).toString(16).padStart(2,'0')+'1F25'};
-          if (!window.Miqat.validPalette(next)) break;
-          prefs.customPalette = next; red++;
-        }
-        if (red === 255) throw Error('No contrast boundary');
-        localStorage.setItem('fixture', JSON.stringify({input:'HDMI_1',prefs}));
-      });
-      await open('en'); await down('palette-edit'); await page.keyboard.press('Enter'); await down('palette-role');
-      await down('palette-channel-0'); await page.keyboard.press('ArrowRight');
-      const baseline = await saved();
-      await page.keyboard.press('Escape'); await down('carousel'); await down('appearance-apply'); await page.keyboard.press('Enter');
-      assert.match(await page.locator('#notice').innerText(), /contrast/);
-      assert.deepEqual(await saved(), baseline);
       async function showPalette(lang, colors, settings) {
         await page.evaluate(({lang, colors, settings}) => {
           const customPalette = Object.fromEntries(window.MiqatData.paletteRoles.map(role =>
@@ -599,6 +590,18 @@ const server = http.createServer((req, res) => {
         contrast.push([lang + ' 50% mihrab', await contrastAt(page.locator('.home .arch .eyebrow'), .5)]);
         contrast.push([lang + ' next prayer', await contrastAt(page.locator('.home-prayers .prayer.next .prayer-label'), .5)]);
 
+        for (const [theme, background] of [['mihrab', 'miqat_signature'], ['neon', 'theme'], ['rose', 'golden_coast'], ['custom', 'miqat_signature']]) {
+          await showPalette(lang, {ground: '#000000', ink: '#FFFFFF'}, {mode: 'light', theme, background});
+          const name = [lang, 'light', theme, background].join(' ');
+          assert.equal(await page.locator('#stage').getAttribute('data-light'), 'true');
+          assert.ok(await page.locator('.home').evaluate(el => /^rgb\((2\d\d), (2\d\d), (2\d\d)\)$/.test(el.style.backgroundColor)), name + ' has a light ground');
+          for (const label of ['.home-clock .muted', '.home .countdown', '.home-prayers .prayer.next .prayer-label', '.home-prayers .prayer:not(.next) .prayer-label'])
+            contrast.push([name + ' ' + label, await contrastAt(page.locator(label).first(), .02, .1)]);
+          await page.locator('[data-action=apps]').click();
+          contrast.push([name + ' All apps', await contrastAt(page.locator('.apps-count'), .02, .1)]);
+          assert.equal(await page.locator('#stage').getAttribute('data-light'), 'true');
+          await page.keyboard.press('Escape');
+        }
         await showPalette(lang, {ground: '#000000', ink: '#757575'}, {
           uiScale: 150, background: 'golden_coast', mihrabOpacity: 50, lighting: 100, focusLighting: false,
         });
@@ -616,7 +619,7 @@ const server = http.createServer((req, res) => {
         contrast.push([lang + ' scrolled 150% countdown', await contrastAt(countdown, .5, visiblePart.relative)]);
       }
       assert.deepEqual(contrast.filter(([, ratio]) => ratio < 4.5), [], 'Custom surface text must keep a 4.5:1 ratio');
-      console.log('PASS: LG TV local palette remote editing, readable colours, apply/reload/cancel, English and Arabic at 80/100/150%.');
+      console.log('PASS: LG TV colour pickers, pending bar, readable custom and light colours, English and Arabic at 80/100/150%.');
     }
     const radioPlaybackOnly = process.argv.includes('--radio-playback');
     async function checkRadioPlayback(lang, size, hasInput = true) {
@@ -634,7 +637,7 @@ const server = http.createServer((req, res) => {
       const radioStatus = page.locator('[data-radio-status]');
       for (const [surface, outcome] of [
         ['settings', 'stop'], ['settings', 'error'], ['settings', 'ended'],
-        ['radio', 'error'], ['radio', 'ended']
+        ['radio', 'stop'], ['radio', 'error'], ['radio', 'ended']
       ]) {
         await page.keyboard.press('Enter');
         await page.waitForFunction(() => {
@@ -650,6 +653,7 @@ const server = http.createServer((req, res) => {
         }
         if (outcome === 'stop') {
           if (capture && hasInput && [80,100,150].includes(size)) await page.screenshot({path:path.join(shots,'browser-radio-playback-' + lang + '-' + size + '.png')});
+          if (surface === 'radio') await page.locator('[data-action=radio-stop]').focus();
           await page.keyboard.press('Enter');
         } else {
           await audio.evaluate((el, event) => {
@@ -669,6 +673,9 @@ const server = http.createServer((req, res) => {
           assert.equal(await radioStatus.isVisible(), true, 'Radio stays open after ' + outcome);
           assert.equal(await radioStatus.textContent(), lang === 'ar' ? 'متوقفة' : 'Stopped',
             'Radio shows Stopped after ' + outcome);
+          assert.equal(await page.locator('[data-radio-toggle] button').getAttribute('data-action'), 'radio-play', 'one button plays and stops');
+          assert.equal(await page.locator('[data-action=radio-stop]').count(), 0);
+          if (outcome === 'stop') assert.equal(await page.locator(':focus').getAttribute('data-action'), 'radio-play', 'the button keeps focus');
           await page.keyboard.press('Escape');
           await page.locator('.home-quick [data-action=settings]').click();
           await page.locator('[data-action=section][data-value=radio]').click();
@@ -967,18 +974,17 @@ const server = http.createServer((req, res) => {
       });
       await display();
       assert.equal(initial.lighting, -1);
-      const preview = page.locator('.appearance-model svg');
-      const previewLight = preview.locator('rect[width="1920"][height="1080"]');
+      const preview = page.locator('.page-landscape');
+      const previewLight = page.locator('[data-ui="appearance.presets"] .current svg > rect[width="1920"][height="1080"]');
       const image = locator => locator.evaluate(el => getComputedStyle(el).backgroundImage);
       const initialPaint = await image(preview);
       if (initial.background === 'theme') assert.equal(await previewLight.getAttribute('fill-opacity'), '0');
-      else assert.equal(await previewLight.count(), 0);
       await fits('[data-ui="appearance.lighting"], [data-ui="appearance.cycle"]');
       await row('lighting').focus(); await page.keyboard.press(end);
       assert.equal((await stored()).lighting, 36);
       assert.equal(await page.locator(':focus').getAttribute('data-ui'), 'appearance.lighting');
       if (initial.background === 'theme') assert.ok(Number(await previewLight.getAttribute('fill-opacity')) > 0);
-      else assert.notEqual(await image(preview), initialPaint, 'changing Ambient lighting repaints Halo in the preview');
+      else assert.notEqual(await image(preview), initialPaint, 'changing Ambient lighting repaints Halo on the page');
       const editedPaint = await image(preview);
       assert.deepEqual(JSON.parse(await row('cycle').getAttribute('data-ui-values')), ['0','15','30']);
       await row('cycle').focus(); await page.keyboard.press(end);
@@ -997,9 +1003,11 @@ const server = http.createServer((req, res) => {
         assert.equal(await ambient.count(), 0, 'Halo receives its light only from the artwork');
       }
       await settings(); await display();
-      const beforeDraft = await page.locator('.appearance-caption h2').textContent();
+      const shownTheme = () => page.locator('[data-ui="appearance.presets"] .current').getAttribute('data-card');
+      const beforeDraft = await shownTheme();
       await page.locator('[data-ui="appearance.presets"]').focus(); await page.keyboard.press(end);
-      assert.notEqual(await page.locator('.appearance-caption h2').textContent(), beforeDraft);
+      assert.notEqual(await shownTheme(), beforeDraft);
+      assert.notEqual(await page.locator('#custom-theme-style').textContent(), '', 'the tried theme recolours the whole page');
       const modes = [...appearance.proceduralBackgrounds.map(id => id === 'solid' ? 'plain' : id), ...appearance.patterns, ...appearance.scenes];
       async function nextRotation(draw) {
         await page.evaluate(draw => {
@@ -1047,9 +1055,25 @@ const server = http.createServer((req, res) => {
       assert.equal((await stored()).theme, initial.theme);
       assert.equal((await stored()).background, initial.background);
       await settings(); await display();
-      assert.equal(await page.locator('.appearance-caption h2').textContent(), beforeDraft, 'leaving discarded the unapplied draft');
+      assert.equal(await shownTheme(), beforeDraft, 'leaving discarded the unapplied draft');
       await row('cycle').focus(); await page.keyboard.press(start);
       assert.equal((await stored()).appearanceCycle, 0);
+      const ground = () => page.locator('.settings-rows').evaluate(el => getComputedStyle(el).backgroundColor);
+      const dark = await ground();
+      await row('mode').focus(); await page.keyboard.press(end);
+      assert.equal((await stored()).mode, 'light', 'Light saves at once');
+      assert.notEqual(await ground(), dark, 'Settings turns light at once');
+      await page.locator('.settings-nav [data-value=display]').click(); await page.locator('[data-action=clock-view]').click();
+      assert.equal(await page.locator('#stage').getAttribute('data-light'), 'false', 'the clock stays dark');
+      await page.keyboard.press('Escape'); await inputRestored(); await page.keyboard.press('Enter');
+      assert.equal(await page.locator('#stage').getAttribute('data-light'), 'true');
+      await page.locator('[data-action=settings]').click(); await page.locator('.settings-nav [data-value=tests]').click(); await page.locator('[data-action=test-adhan]').click();
+      await page.locator('.adhan-overlay').waitFor();
+      assert.equal(await page.locator('#stage').getAttribute('data-light'), 'false', 'the Adhan screen stays dark');
+      await page.keyboard.press('Escape'); await inputRestored();
+      assert.equal(await page.locator('#stage').getAttribute('data-light'), 'true', 'the page returns to light after the Adhan');
+      await display(); await row('mode').focus(); await page.keyboard.press(start);
+      assert.equal((await stored()).mode, 'dark'); assert.equal(await ground(), dark);
       await goHome();
       assert.equal(await sheet(), theme);
       assert.equal(await pattern(), background);
@@ -1119,7 +1143,7 @@ const server = http.createServer((req, res) => {
       const labels = require('../../shared/data/strings.json').backgroundNames;
       const values = [appearance.defaultBackground, ...order.filter(id => id !== appearance.defaultBackground)];
       const saved = () => page.evaluate(() => JSON.parse(localStorage.getItem('fixture')).prefs);
-      const preview = page.locator('.appearance-model svg');
+      const preview = page.locator('.page-landscape');
       const home = page.locator('.home');
       const customize = async () => {
         await page.locator('.home-quick [data-action=settings]').click();
@@ -1165,9 +1189,10 @@ const server = http.createServer((req, res) => {
           artByMode[id] = art;
           if (capture && id === 'night_sky')
             await page.screenshot({path:path.join(shots, 'browser-background-' + lang + '-' + uiScale + '.png')});
-          await page.keyboard.press('ArrowDown');
-          assert.equal(await page.locator(':focus').getAttribute('data-action'), 'appearance-apply',
-            'Down reaches Apply from the Background chooser');
+          // The saved background needs no Apply.
+          if (id === (before.background === 'plain' ? 'solid' : before.background)) continue;
+          await page.keyboard.press('Enter');
+          assert.equal(await page.locator(':focus').getAttribute('data-action'), 'appearance-apply', 'OK on a background moves to Apply');
           await page.keyboard.press('Enter');
           assert.equal((await saved()).background, id);
           await page.keyboard.press('Escape');
@@ -1179,7 +1204,7 @@ const server = http.createServer((req, res) => {
             await page.locator('[data-ui="appearance.theme"]').focus();
             await page.keyboard.press(lang === 'ar' ? 'ArrowLeft' : 'ArrowRight');
             assert.equal(await page.locator('[data-ui="appearance.background"] .current').getAttribute('data-card'), 'dunes', 'editing the theme retains the resolved background in its draft');
-            await page.keyboard.press('Escape'); await page.keyboard.press('Escape');
+            for (let i = 0; i < 3; i++) await page.keyboard.press('Escape');
             assert.equal((await saved()).theme, 'ember');
             assert.equal((await saved()).background, 'theme');
             assert.equal((await artwork(home)).svg, art.svg, 'Back discards the draft');
@@ -1645,7 +1670,7 @@ const server = http.createServer((req, res) => {
       await page.keyboard.press('Escape');
       await page.keyboard.press('ArrowUp');
       assert.equal(await page.locator('.settings-nav .selected').getAttribute('data-value'),'prayer','Up previews the previous section without OK');
-      await page.locator('[data-action=section][data-value=display]').focus();
+      await page.locator('[data-action=section][data-value=radio]').focus();
       await page.keyboard.down('ArrowDown');
       try {
         await page.keyboard.down('ArrowDown');
@@ -1669,7 +1694,7 @@ const server = http.createServer((req, res) => {
       assert.ok(spacing.width<=561, 'sidebar stays slim when interface size increases');
       assert.ok(spacing.navLeft>=48 && spacing.navRight<=1872, 'navigation keeps padding from the TV edges');
       if(uiScale===110) if(capture)await page.screenshot({path:path.join(shots,'settings-spacing-'+lang+'-110.png')});
-      await page.locator('[data-action=section][data-value=appearance]').focus();
+      await page.locator('[data-action=section][data-value=display]').focus();
       await page.keyboard.press('ArrowDown');
       assert.equal(await page.locator(':focus').getAttribute('data-value'), 'network');
       await page.keyboard.press(lang==='ar'?'ArrowLeft':'ArrowRight');
@@ -1759,10 +1784,10 @@ const server = http.createServer((req, res) => {
         }
       }
       await page.locator('[data-action=section][data-value=appearance]').click();
-      assert.ok(await page.locator('.appearance-preview').evaluate(el => {
-        const preview=el.getBoundingClientRect(), rows=document.querySelector('.settings-rows').getBoundingClientRect();
-        return preview.left>=rows.left-1 && preview.right<=rows.right+1;
-      }), 'appearance preview stays within the content column');
+      assert.ok(await page.locator('.appearance-head').evaluate(el => {
+        const head=el.getBoundingClientRect(), rows=document.querySelector('.settings-rows').getBoundingClientRect();
+        return head.left>=rows.left-1 && head.right<=rows.right+1 && head.bottom<=rows.top+1;
+      }), 'the Appearance bar stays above its rows');
       if (uiScale === 100) {
         await checkAppearanceControls(lang);
         if (!aboutUpdatesOnly) {
@@ -1832,10 +1857,9 @@ const server = http.createServer((req, res) => {
           }, theme);
           await page.reload(); await inputRestored(); await page.keyboard.press('Enter');
           await page.locator('[data-action=home]').click();
-          const signature = await page.locator('.home').evaluate(el => {
-            const style = getComputedStyle(el);
-            return [style.backgroundImage.includes('signature-relief.png'), style.backgroundColor];
-          });
+          const signature = await page.locator('.home').evaluate(el =>
+            [el.querySelector('.water-sky').style.backgroundImage.includes('data:image/svg+xml'), getComputedStyle(el).backgroundColor]);
+          assert.equal(await page.locator('.home-shade').count(), theme === 'custom' ? 1 : 0, 'only custom colours shade the skyline');
           assert.deepEqual(signature, [true, expected], 'Signature on Home follows the saved ' + theme + ' ground');
         }
       }
@@ -1900,9 +1924,9 @@ const server = http.createServer((req, res) => {
         assert.equal(JSON.parse(await page.locator('[data-ui="appearance.theme"]').getAttribute('data-ui-values'))[0],'mihrab');
         assert.equal(JSON.parse(await page.locator('[data-ui="appearance.background"]').getAttribute('data-ui-values'))[0],'miqat_signature');
         assert.equal(await page.locator('[data-action=appearance-apply]').count(),1);
-        const editorRows = await page.locator('[data-ui="appearance.presets"],[data-ui="appearance.advanced"],[data-ui="appearance.theme"],[data-ui="appearance.background"],[data-ui="appearance.apply"]')
+        const editorRows = await page.locator('[data-ui="appearance.presets"],[data-ui="appearance.advanced"],[data-ui="appearance.theme"],[data-ui="appearance.background"],[data-ui="appearance.palette"]')
           .evaluateAll(rows => rows.map(row => row.getAttribute('data-ui')));
-        assert.deepEqual(editorRows, ['appearance.presets','appearance.advanced','appearance.theme','appearance.background','appearance.apply']);
+        assert.deepEqual(editorRows, ['appearance.presets','appearance.advanced','appearance.theme','appearance.background','appearance.palette']);
         const preset = page.locator('[data-ui="appearance.presets"]');
         const theme = page.locator('[data-ui="appearance.theme"]');
         await preset.locator('[data-card=aurora]').click();
@@ -2223,6 +2247,41 @@ const server = http.createServer((req, res) => {
     assert.equal(await page.locator('.arch-shape path').first().getAttribute('d'), JSON.parse(fs.readFileSync(path.join(__dirname, '../../shared/design/mihrab.json'))).outer, 'Home uses the canonical Miqat crown and shoulders');
     const arCount = await page.locator('.prayer').count(); assert.equal(arCount, 6);
     await page.locator('[data-action=settings]').click();
+    async function checkHomeCity() {
+      const rtl = await page.locator('html').getAttribute('dir') === 'rtl';
+      const start = rtl ? 'ArrowRight' : 'ArrowLeft', end = rtl ? 'ArrowLeft' : 'ArrowRight';
+      const focused = () => page.locator(':focus').getAttribute('data-action');
+      const centered = await page.locator('#stage').getAttribute('data-centered') === 'true';
+      await page.locator('.home-quick [data-action=' + (centered ? 'inputs' : 'prayer-day') + ']').focus();
+      await page.keyboard.press(start);
+      assert.equal(await focused(), 'home-city', 'the city is one step past the first header control');
+      await page.keyboard.press(start);
+      assert.equal(await focused(), 'home-city');
+      await page.keyboard.press(end);
+      assert.equal(await focused(), centered ? 'inputs' : 'native-app');
+      await page.locator('[data-action=home-city]').focus(); await page.keyboard.press('ArrowDown');
+      assert.equal(await focused(), 'native-app', 'Down returns to the apps');
+      await page.locator('[data-action=home-city]').focus(); await page.keyboard.press('Enter');
+      await page.locator('.picker').waitFor();
+      assert.ok(await page.locator('.picker [data-action=choose]').count(), 'the city opens the Location choices');
+      await page.keyboard.press('Escape');
+      assert.equal(await page.locator('.settings-nav .selected').getAttribute('data-value'), 'prayer');
+      assert.ok(await page.locator('[data-ui="prayer.location"]').evaluate(el => {
+        el.focus(); return getComputedStyle(el.querySelector('.value')).color === getComputedStyle(el).color;
+      }), 'a focused row keeps its value readable');
+      while (!(await page.locator('.home-quick').count())) await page.keyboard.press('Escape');
+      if (centered) {
+        const ring = await page.evaluate(() => {
+          const now = new Date(), prefs = window.Miqat.prefs(JSON.parse(localStorage.getItem('fixture')).prefs);
+          const day = window.Miqat.day(now, prefs), gone = window.Miqat.progress(day, window.Miqat.next(day, now), now);
+          const arc = parseFloat(document.querySelector('[data-progress]').getAttribute('stroke-dasharray'));
+          const turn = parseFloat(document.querySelector('[data-marker]').getAttribute('transform').slice(7));
+          return {gone, arc, turn};
+        });
+        assert.ok(Math.abs(ring.arc - 1298 * (1 - ring.gone)) < 8, 'the ring drains as the prayer nears: ' + JSON.stringify(ring));
+        assert.ok(Math.abs(ring.turn - 260 * ring.gone) < 2, 'the marker leads the remaining time');
+      }
+    }
     async function settingsCoverage() {
       const screens = [];
       async function capture(name, selector) {
@@ -2232,7 +2291,8 @@ const server = http.createServer((req, res) => {
         return bindings;
       }
       async function collect(section) {
-        const {bound, ...state} = await page.locator('.settings-rows button:not([data-action=carousel-step])').evaluateAll(items => ({
+        // The contract lists the pinned Cancel and Apply after the choices they save.
+        const {bound, ...state} = await page.locator('.settings-rows button:not([data-action=carousel-step]), .appearance-bar button').evaluateAll(items => ({
           bound: items.map(el => ({
             id: el.getAttribute('data-ui'), kind: el.getAttribute('data-ui-kind'), label: el.firstChild.textContent,
             editor: el.querySelector('.segments') ? 'segments' : el.querySelector('.carousel-cards') ? 'carousel' : 'list',
@@ -2245,6 +2305,7 @@ const server = http.createServer((req, res) => {
           showInput: window.Miqat.prefs(JSON.parse(localStorage.getItem('fixture')).prefs).bootToInput,
           inputs: window.reportedInputs
         }));
+        if (section === 'appearance') bound.splice(bound.findIndex(item => item.id === 'appearance.countdown') - 2, 0, ...bound.splice(0, 2));
         screens.push({name: 'settings/' + section, bindings: bound, ...state});
         assert.ok(bound.length);
         assert.equal(new Set(bound.map(item => item.id)).size, bound.length, 'no duplicate control in an actual section');
@@ -2271,7 +2332,7 @@ const server = http.createServer((req, res) => {
           }
         }
       }
-      for (const section of ['prayer', 'reminders', 'radio', 'display', 'appearance', 'network', 'device', 'tests']) {
+      for (const section of ['prayer', 'reminders', 'radio', 'appearance', 'display', 'network', 'device', 'tests']) {
         await page.locator('[data-action=section][data-value=' + section + ']').click();
         await collect(section);
         if (section === 'device') {
@@ -2349,6 +2410,14 @@ const server = http.createServer((req, res) => {
         await page.keyboard.press('Escape');
       }
       await page.keyboard.press('Escape');
+      await page.locator('.home-quick [data-action=radio]').click();
+      for (const [name, action] of [['home-radio', 'radio-play'], ['home-radio/playing', 'radio-stop']]) {
+        await capture(name, '[data-radio-toggle] button');
+        await page.locator('[data-action=' + action + ']').click();
+      }
+      await page.locator('[data-action=radio-play]').waitFor(); await inputRestored();
+      await page.keyboard.press('Escape');
+      await checkHomeCity();
       await page.locator('.home-quick [data-action=settings]').click();
       validateUi(contract, screens);
       await page.locator('[data-action=section][data-value=prayer]').click();
@@ -2742,8 +2811,8 @@ const server = http.createServer((req, res) => {
     await tests();
     await page.locator('[data-action=section][data-value=appearance]').click();
     await page.waitForSelector('#notice', {state: 'hidden'});
-    assert.equal(await page.locator('.appearance-preview svg').count(), 1);
-    assert.equal((await page.locator('.appearance-preview svg').boundingBox()).height, 270, 'preview leaves room for the first settings controls');
+    assert.equal(await page.locator('[data-ui="appearance.presets"] .carousel-card svg').count(), 3, 'themes are one row of small Homes');
+    assert.equal(await page.locator('.appearance-bar').isVisible(), false, 'nothing is pending');
     const carousel = key => page.locator(['theme','background','preset'].includes(key) ? '[data-action=carousel][data-value=' + key + ']' : '[data-action=' + key + ']');
     const currentCard = key => carousel(key).locator('.carousel-card.current');
     await page.locator('[data-action=appearance-customize]').click();
@@ -2751,13 +2820,15 @@ const server = http.createServer((req, res) => {
     for (let i = 0; i < 19; i++) await page.keyboard.press('ArrowRight');
     assert.equal(await currentCard('theme').getAttribute('data-card'), 'mosaic', 'remote reaches all 20 themes inline');
     assert.equal(await currentCard('preset').getAttribute('data-card'), 'mihrab', 'Theme keeps Presets in place');
-    assert.match(await page.locator('.appearance-preview').innerText(), /Mosaic/);
+    assert.equal(await page.locator('.appearance-bar').isVisible(), true);
     await page.keyboard.press('ArrowRight');
     assert.equal(await currentCard('theme').getAttribute('data-card'), 'custom', 'the local editor follows the built-in themes');
     await page.keyboard.press('ArrowRight');
     assert.equal(await currentCard('theme').getAttribute('data-card'), 'custom', 'carousel clamps at the end');
     await page.keyboard.press('ArrowLeft');
-    assert.equal(await page.locator('#theme-style').getAttribute('href'), 'style.css', 'preview does not recolour Settings');
+    assert.equal(await page.locator('#theme-style').getAttribute('href'), 'style.css', 'the saved theme file stays loaded while trying');
+    assert.equal(await page.locator('.settings-rows').evaluate(el => getComputedStyle(el).backgroundColor),
+      await page.evaluate(() => 'rgb(' + window.MiqatData.palettes.mosaic['lapis-900'].slice(1).match(/../g).map(hex => parseInt(hex, 16)).join(', ') + ')'), 'the tried theme recolours Settings');
     await page.locator('[data-action=appearance-apply]').click();
     await page.waitForFunction(() => document.querySelector('#theme-style').getAttribute('href') === 'theme-mosaic.css');
     await carousel('theme').focus();
@@ -2775,14 +2846,14 @@ const server = http.createServer((req, res) => {
     const forestIndex = await page.evaluate(() => window.MiqatData.themes.indexOf('forest'));
     await carousel('preset').focus();
     for (let i = 0; i < forestIndex; i++) await page.keyboard.press('ArrowRight');
-    assert.match(await page.locator('.appearance-model svg').evaluate(el => getComputedStyle(el).backgroundImage), /backgrounds\/tea_hills.jpg/, 'scenic theme chooses its paired landscape in the draft');
+    assert.match(await page.locator('.page-landscape').evaluate(el => getComputedStyle(el).backgroundImage), /backgrounds\/tea_hills.jpg/, 'scenic theme chooses its paired landscape in the draft');
     assert.equal(await page.evaluate(() => JSON.parse(localStorage.getItem('fixture')).prefs.background), backgroundBeforePreset, 'preset browsing leaves the saved background alone');
     await chooseBackground('eight_point_stars', 'en');
     for (const layout of ['mihrab', 'compact', 'hidden']) {
-      const svg = page.locator('.appearance-model svg');
+      const svg = page.locator('[data-ui="appearance.presets"] .current svg'), landscape = page.locator('.page-landscape');
       assert.equal(await svg.locator('pattern, image').count(), 0, 'old WebKit preview must not clip controls through an SVG image paint server');
-      assert.match(await svg.evaluate(el => getComputedStyle(el).backgroundImage), /eight_point_stars/, 'preview retains the selected CSS pattern');
-      assert.match(await svg.evaluate(el => getComputedStyle(el).backgroundImage), /forest-eight_point_stars/, 'draft theme chooses the matching tinted mask');
+      assert.match(await landscape.evaluate(el => getComputedStyle(el).backgroundImage), /eight_point_stars/, 'preview retains the selected CSS pattern');
+      assert.match(await landscape.evaluate(el => getComputedStyle(el).backgroundImage), /forest-eight_point_stars/, 'draft theme chooses the matching tinted mask');
       assert.equal(await svg.evaluate(el => getComputedStyle(el).backgroundSize), '100% 100%', 'preview shows the complete composition');
       assert.deepEqual(await svg.locator('rect').evaluateAll(nodes => nodes.flatMap(el => {
         const box = el.getBBox();
@@ -2793,7 +2864,7 @@ const server = http.createServer((req, res) => {
     await carousel('homeLayout').focus(); await page.keyboard.press('ArrowLeft'); await page.keyboard.press('ArrowLeft');
     assert.ok(await page.evaluate(() => new Promise(resolve => {
       const pattern = new Image(); pattern.onload = () => resolve(pattern.naturalWidth > 0); pattern.onerror = () => resolve(false);
-      pattern.src = /url\(["']?([^"')]+)["']?\)/.exec(getComputedStyle(document.querySelector('.appearance-model svg')).backgroundImage)[1];
+      pattern.src = /url\(["']?([^"')]+)["']?\)/.exec(getComputedStyle(document.querySelector('.page-landscape')).backgroundImage)[1];
     })), 'preview pattern asset decodes');
     await carousel('homeLayout').focus(); await page.keyboard.press('ArrowRight');
     await carousel('homeBar').focus(); await page.keyboard.press('ArrowRight');
@@ -2816,7 +2887,7 @@ const server = http.createServer((req, res) => {
     if (await page.locator('.home-prayers .prayer.current').count()) {
       assert.match(await page.locator('.home-prayers .prayer').first().getAttribute('class'), /current/, 'current prayer precedes next, including after Isha');
     }
-    for (const button of await page.locator('#screen button').all()) {
+    for (const button of await page.locator('#screen button:visible').all()) {
       const b = await button.boundingBox(); assert.ok(b.x >= 0 && b.y >= 0 && b.x + b.width <= 1920 && b.y + b.height <= 1080, 'compact Home controls fit');
     }
     await page.locator('[data-action=radio]').click(); await page.locator('[data-action=radio-play]').click();
@@ -2870,7 +2941,7 @@ const server = http.createServer((req, res) => {
             assert.ok(await label.isVisible(), 'quick labels stay visible without focus');
             assert.ok(await label.evaluate(el => { const a = el.getBoundingClientRect(), b = el.parentNode.getBoundingClientRect(); return a.left >= b.left && a.right <= b.right && a.top >= b.top && a.bottom <= b.bottom; }), 'quick label fits its button');
           }
-          for (const control of await page.locator('.home button').all()) {
+          for (const control of await page.locator('.home button:visible').all()) {
             const b = await control.boundingBox(); assert.ok(b.y >= 0 && b.y + b.height <= 1080, 'labeled Home fits the screen');
           }
           const prayer = await page.locator('.home-prayers').boundingBox(), quick = await page.locator('.home-quick button').first().boundingBox();
@@ -3171,7 +3242,7 @@ const server = http.createServer((req, res) => {
       await fits('.online-check .header,.online-check table,.online-note,[data-action=online-retry]');
       await page.locator('[data-action=online-back]').click();
       await page.locator('[data-action=section][data-value=appearance]').click();
-      await fits('.appearance-preview,.settings-rows,.carousel-main,.carousel-arrow');
+      await fits('.appearance-head,.settings-rows,.carousel-main,.carousel-arrow');
       await page.locator('[data-action=section][data-value=reminders]').click();
       await page.locator('[data-action=voice]').click(); await fits('.voice-list,.voice-footer button');
       await page.keyboard.press('Escape');
@@ -3322,12 +3393,9 @@ const server = http.createServer((req, res) => {
       for (const scene of scenes) {
         await choice.focus(); for(let i=0;i<values.length;i++) await page.keyboard.press(back);
         for(let i=0;i<values.indexOf(scene);i++) await page.keyboard.press(forward);
-        const image = await page.locator('.appearance-model svg').evaluate(el => getComputedStyle(el).backgroundImage);
-        const tinted = scene === 'miqat_signature' && lang === 'en';
-        const asset = tinted ? 'signature-relief.png' : 'backgrounds/' + scene + '.jpg';
-        assert.ok(image.includes(asset), 'scenic selection follows its ID: ' + lang + ' ' + scene);
-        if (tinted) assert.equal(await page.locator('.appearance-model svg').evaluate(el => getComputedStyle(el).backgroundColor),
-          'rgb(52, 29, 23)', 'Signature shows the Ember ground through the relief');
+        const image = await page.locator('.page-landscape').evaluate(el => getComputedStyle(el).backgroundImage);
+        const asset = 'backgrounds/' + scene + '.jpg';
+        assert.ok(image.includes(scene === 'miqat_signature' ? 'data:image/svg+xml' : asset), 'scenic selection follows its ID: ' + lang + ' ' + scene);
         assert.ok(await page.evaluate(asset => new Promise(resolve => {
           const image = new Image(); image.onload = () => resolve(image.naturalWidth === 1920 && image.naturalHeight === 1080);
           image.onerror = () => resolve(false); image.src = asset;
@@ -3350,7 +3418,7 @@ const server = http.createServer((req, res) => {
       await page.locator('[data-action=settings]').click();await page.locator('[data-action=section][data-value=appearance]').click();
       const opacity=page.locator('[data-ui="appearance.mihrab-opacity"]');
       const next=lang==='ar'?'ArrowLeft':'ArrowRight',previous=lang==='ar'?'ArrowRight':'ArrowLeft';
-      const alpha=()=>page.locator('.appearance-model svg > path').first().getAttribute('fill-opacity');
+      const alpha=()=>page.locator('[data-ui="appearance.presets"] svg > path').first().getAttribute('fill-opacity');
       assert.equal(await alpha(),'0.85');
       await opacity.focus();await page.keyboard.press('Enter');for(let i=0;i<20;i++)await page.keyboard.press(previous);
       assert.equal(await alpha(),'0.5','draft reaches and clamps at 50%');

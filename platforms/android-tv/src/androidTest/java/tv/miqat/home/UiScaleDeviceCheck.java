@@ -53,7 +53,7 @@ final class UiScaleDeviceCheck {
                     .putInt("ui_scale", 100).putInt("appearance_cycle", 0).putBoolean("reduce_motion", false)
                     .putBoolean("adhan", false).putBoolean("announce", false).putBoolean("remind_voice", false).putInt("remind", 0).commit();
                 SettingsActivity settings = launch(test, SettingsActivity.class); active[0] = settings;
-                for (int i = 0; i < 3; i++) key(test, settings, KeyEvent.KEYCODE_DPAD_DOWN);
+                for (int i = 0; i < 4; i++) key(test, settings, KeyEvent.KEYCODE_DPAD_DOWN);
                 key(test, settings, KeyEvent.KEYCODE_DPAD_CENTER);
                 View bound = binding(settings.root, "display.size");
                 check(bound != null, "Actual display.size binding exists");
@@ -77,7 +77,7 @@ final class UiScaleDeviceCheck {
                 check(settings.getCurrentFocus() == binding(settings.root, "display.size"), "Saving restores the new size row");
                 scene(test, settings, language, size, false);
                 key(test, settings, KeyEvent.KEYCODE_BACK);
-                for (int i = 0; i < 3; i++) key(test, settings, KeyEvent.KEYCODE_DPAD_UP);
+                for (int i = 0; i < 4; i++) key(test, settings, KeyEvent.KEYCODE_DPAD_UP);
                 // Center on Network launches Android Wi-Fi settings. Move into Miqat's rows instead.
                 int enterRows = language.equals("ar") ? KeyEvent.KEYCODE_DPAD_LEFT : KeyEvent.KEYCODE_DPAD_RIGHT;
                 for (int section = 0; section < 7; section++) {

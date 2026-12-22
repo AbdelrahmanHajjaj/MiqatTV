@@ -91,6 +91,7 @@ final class PhoneOnboarding {
             a.body.setGravity(android.view.Gravity.CENTER);
             ImageView mark = new ImageView(a);
             mark.setImageResource(R.drawable.miqat_mark);
+            if (tv.miqat.core.LightPalette.INSTANCE.isLight(a.ground)) mark.setColorFilter(a.accent);
             mark.setContentDescription(a.ar ? "ميقات" : "Miqat");
             a.body.addView(mark, new LinearLayout.LayoutParams(-1, a.views.dp(150)));
             TextView title = a.views.heading(a.t("setup_welcome"));

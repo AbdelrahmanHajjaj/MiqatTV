@@ -156,7 +156,7 @@ assert.deepEqual(phoneControl('display.clock').choices, ['system', '12', '24']);
 assert.ok(phoneControl('appearance.background').choices.includes('plain'));
 assert.deepEqual(phoneControl('appearance.background').choices, uiChoices(controls.find(c => c.id === 'appearance.background'))
   .map(id => id === 'solid' ? 'plain' : id));
-assert.deepEqual(projected.appearanceRows.map(row => row.component), ['carousel', 'disclosure', 'carousel', 'carousel', 'button']);
+assert.deepEqual(projected.appearanceRows.map(row => row.component), ['carousel', 'disclosure', 'carousel', 'carousel', 'disclosure', 'button', 'button']);
 for (const [id, source] of [['prayer.location', 'cities'], ['reminders.voice', 'voices'], ['radio.station', 'stations']]) {
   assert.deepEqual(uiChoices(controls.find(c => c.id === id)), json('shared/data/' + source + '.json').map(c => c.id));
 }
