@@ -114,6 +114,6 @@ node tools/prepare-adhans.mjs --check
   are public screenshots in `docs/screenshots/`. Label each as browser, emulator or physical TV.
 
 ## Delivery
-Global `deliver` skill. The owner approves releases, store uploads, website deployments and any
+Follow the Agentic Governance kit. The owner approves releases, store uploads, website deployments and any
 operation on a physical device separately.
 
