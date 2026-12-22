@@ -53,7 +53,7 @@ final class PhoneUiCoverage {
             Map.entry("files.open", Set.of("phone-settings")),
             Map.entry("device.about", Set.of("phone-settings")),
             Map.entry("device.health", Set.of("phone-settings")),
-            Map.entry("display.language", Set.of("phone-settings")),
+            Map.entry("display.language", Set.of("appearance")),
             Map.entry("reminders.enabled", Set.of("permissions", "health")),
             Map.entry("reminders.voice", Set.of("default-audio")),
             Map.entry("reminders.volume", Set.of("default-audio")),
@@ -463,6 +463,7 @@ final class PhoneUiCoverage {
         check(editor instanceof RadioGroup && editor.getTag() instanceof String,
                 "Missing native phone segmented editor " + id);
         RadioGroup group = (RadioGroup) editor;
+        check(group.getOrientation() == RadioGroup.HORIZONTAL, "Single-row choice group " + id);
         String prefix = storageTag((String) group.getTag()) + ".";
         var choices = new ArrayList<View>();
         for (int i = 0; i < group.getChildCount(); i++) {

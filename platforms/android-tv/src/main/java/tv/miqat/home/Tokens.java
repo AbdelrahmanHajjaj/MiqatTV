@@ -299,7 +299,7 @@ final class Tokens {
     /** layout.settings.row-height */
     static final float LAYOUT_SETTINGS_ROW_HEIGHT = 88f;
     /** layout.settings.row-gap */
-    static final float LAYOUT_SETTINGS_ROW_GAP = 10f;
+    static final float LAYOUT_SETTINGS_ROW_GAP = 22f;
     /** layout.settings.row-padding */
     static final float LAYOUT_SETTINGS_ROW_PADDING = 28f;
     /** layout.settings.toggle-width */

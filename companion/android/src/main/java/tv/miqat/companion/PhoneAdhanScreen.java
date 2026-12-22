@@ -143,14 +143,26 @@ public final class PhoneAdhanScreen extends Activity {
                             ? View.LAYOUT_DIRECTION_RTL
                             : View.LAYOUT_DIRECTION_LTR);
             scroll.addView(content);
-            label(
+            boolean arabic = PhoneAlarms.arabic(this);
+            double prayerTime = PhonePlayback.currentPrayerTime(eventId);
+            TextView title = label(
                     content,
                     eventId != null && eventId.startsWith("phone:test:")
                             ? PhoneAlarms.text(this, "phone_test_adhan")
-                            : settings.prayerName(prayer, System.currentTimeMillis(), PhoneAlarms.arabic(this)),
-                    32,
-                    accent);
-            playbackStatus = label(content, PhoneAlarms.text(this, "phone_swipe_stop"), 14, ink);
+                            : settings.prayerName(prayer, prayerTime > 0 ? prayerTime : System.currentTimeMillis(), arabic),
+                    34,
+                    ink);
+            title.setTag("adhan.prayer");
+            title.setPadding(0, 0, 0, 0);
+            if (prayerTime > 0 && !eventId.startsWith("phone:test:")) {
+                TextView when = label(content, PhoneTime.at(this, settings, prayerTime, arabic), 20, ink);
+                when.setPadding(0, 0, 0, padding / 2);
+            }
+            TextView call = label(content, settings.data.source.getString("adhanCall"), 28, accent);
+            call.setTypeface(getResources().getFont(R.font.amiri_bold));
+            call.setTextDirection(View.TEXT_DIRECTION_RTL);
+            call.setPadding(0, 0, 0, 0);
+            playbackStatus = label(content, PhoneAlarms.text(this, "phone_playing"), 14, ink);
             playbackStatus.setTag("adhan.playback-status");
             LinearLayout footer = new LinearLayout(this);
             footer.setOrientation(LinearLayout.VERTICAL);
@@ -158,20 +170,47 @@ public final class PhoneAdhanScreen extends Activity {
             footer.setPadding(padding, 0, padding, padding / 2);
             footer.setTag("adhan.actions");
             shell.addView(footer, new LinearLayout.LayoutParams(-1, -2));
-            SwipeStop stop =
-                    new SwipeStop(
-                            this,
-                            accent,
-                            ground,
-                            !settings.value("display.reduce-motion").equals("true"));
+            android.content.SharedPreferences player = getSharedPreferences("adhan-player", MODE_PRIVATE);
+            TextView shape = label(footer, "", 14, accent);
+            shape.setTag("adhan.shape");
+            shape.setMinHeight(padding * 2);
+            shape.setGravity(Gravity.CENTER);
+            shape.setPadding(padding, 0, padding, 0);
+            LinearLayout.LayoutParams shapeSize = new LinearLayout.LayoutParams(-2, -2);
+            shapeSize.bottomMargin = padding / 2;
+            shape.setLayoutParams(shapeSize);
+            android.graphics.drawable.GradientDrawable chip = new android.graphics.drawable.GradientDrawable();
+            chip.setCornerRadius(padding);
+            chip.setColor((ground & 0xffffff) | 0xaa000000);
+            chip.setStroke(Math.max(1, padding / 22), (accent & 0xffffff) | 0x66000000);
+            shape.setBackground(new android.graphics.drawable.RippleDrawable(
+                    android.content.res.ColorStateList.valueOf((accent & 0xffffff) | 0x34000000), chip, null));
+            Runnable updateFrame = () -> {
+                boolean circle = player.getBoolean("circle", false);
+                content.setBackground(PhoneMediaArtwork.frame(ground, accent, circle));
+                shape.setText(circle ? (arabic ? "عرض المحراب" : "Show mihrab") : (arabic ? "عرض الدائرة" : "Show circle"));
+            };
+            shape.setOnClickListener(v -> {
+                player.edit().putBoolean("circle", !player.getBoolean("circle", false)).apply();
+                updateFrame.run();
+            });
+            updateFrame.run();
+            Button stop = new Button(this);
             stop.setTag("adhan.stop-close");
-            stop.setContentDescription(PhoneAlarms.text(this, "phone_stop_close"));
+            stop.setAllCaps(false);
+            stop.setText(PhoneAlarms.text(this, "phone_stop_close"));
+            stop.setTextColor(ground);
+            stop.setTextSize(17);
+            stop.setTypeface(getResources().getFont(R.font.alexandria_regular));
+            stop.setPadding(padding, padding / 2, padding, padding / 2);
+            stop.setMinHeight(Math.round(padding * 2.4f));
+            android.graphics.drawable.GradientDrawable pill = new android.graphics.drawable.GradientDrawable();
+            pill.setCornerRadius(padding * 2f);
+            pill.setColor(accent);
+            stop.setBackground(new android.graphics.drawable.RippleDrawable(
+                    android.content.res.ColorStateList.valueOf((ground & 0xffffff) | 0x34000000), pill, null));
             stop.setOnClickListener(v -> stopAndClose());
-            float density = getResources().getDisplayMetrics().density;
-            footer.addView(
-                    stop,
-                    new LinearLayout.LayoutParams(
-                            Math.round(80 * density), Math.round(136 * density)));
+            footer.addView(stop, new LinearLayout.LayoutParams(-1, -2));
             setContentView(shell);
         } catch (Exception unavailable) {
             Log.w(TAG, "Adhan screen unavailable", unavailable);

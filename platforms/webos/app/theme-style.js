@@ -38,8 +38,8 @@
       }
       return value.$value;
     });
-    var accent = palette['gold-400'], styled = ['.settings-rows button,.app-tile,.prayer,.day-row { background:' + treatment.fill + ';border:' + treatment.stroke + 'px solid ' + treatment.edge + '; }'];
-    [['.settings-rows button', 'row'], ['.app-tile', 'tile'], ['.prayer', 'cell'], ['.day-row', 'row']].forEach(function (pair) {
+    var accent = palette['gold-400'], styled = ['.app-tile,.prayer,.day-row { background:' + treatment.fill + ';border:' + treatment.stroke + 'px solid ' + treatment.edge + '; }'];
+    [['.app-tile', 'tile'], ['.prayer', 'cell'], ['.day-row', 'row']].forEach(function (pair) {
       var radius = pair[0] === '.prayer' ? treatment.prayerRadius + 'px' : treatment.radius === null ? tokens.radius[pair[1]].$value : treatment.radius + 'px';
       styled.push(pair[0] + ' { border-radius:' + radius + '; }');
     });
@@ -47,14 +47,10 @@
     styled.push('.home-prayers .prayer.current,.day-row.current { background:' + treatment.fill + ';color:' + palette['mist-400'] + '; }',
       '.home-prayers .prayer.next { background:rgba(' + rgb(treatment.archFill).join(',') + ',' + nextPrayerOpacity + ');color:' + accent + '; }',
       '.prayer.next,.day-row.next { border:' + tokens.border['next-prayer'].width.$value + ' solid ' + accent + '; }',
-      '.settings-rows button:focus,.app-tile:focus { background:' + accent + ';color:' + palette['lapis-900'] + ';border-color:transparent; }',
+      '.app-tile:focus { background:' + accent + ';color:' + palette['lapis-900'] + ';border-color:transparent; }',
       '.arch-shape { fill:' + treatment.fill + ';stroke:' + treatment.archEdge + ';stroke-width:' + treatment.archStroke + '; }',
       '.arch-shape .inner { display:' + (treatment.name === 'classic' || treatment.name === 'frame' ? 'block' : 'none') + '; }');
-    if (custom) {
-      styled.push('.settings-rows button:focus .segments { background:' + accent + '; }',
-        '.settings-rows .carousel-main:focus .row-label { color:' + palette['plaster-100'] + '; }');
-    }
-    if (treatment.name === 'blocks') { styled.push('.settings-rows button,.app-tile,.prayer,.day-row { border-bottom:' + tokens.surface.blocks.stripe.$value + ' solid ' + accent + '; }'); }
+    if (treatment.name === 'blocks') { styled.push('.app-tile,.prayer,.day-row { border-bottom:' + tokens.surface.blocks.stripe.$value + ' solid ' + accent + '; }'); }
     if (treatment.name !== 'classic' && treatment.name !== 'frame') { styled.push('.home .prayer-name,.home .countdown { font-family:Alexandria,sans-serif;font-weight:600; }[data-layout=mihrab] .home .countdown { font-size:' + 102 * tokens.surface['modern-countdown-scale'].$value + 'px; }'); }
     return css + '\n' + styled.join('\n');
   }

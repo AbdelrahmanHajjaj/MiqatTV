@@ -8,20 +8,16 @@ final class MiqatShape {
         if (inner) {
         path.reset();
         path.moveTo(22f * x, 896f * y);
-        path.lineTo(22f * x, 328f * y);
-        path.cubicTo(22f * x, 278f * y, 54f * x, 242f * y, 110f * x, 236f * y);
-        path.cubicTo(114f * x, 126f * y, 240f * x, 132f * y, 300f * x, 34f * y);
-        path.cubicTo(360f * x, 132f * y, 486f * x, 126f * y, 490f * x, 236f * y);
-        path.cubicTo(546f * x, 242f * y, 578f * x, 278f * y, 578f * x, 328f * y);
+        path.lineTo(22f * x, 377f * y);
+        path.cubicTo(22f * x, 207f * y, 192f * x, 165f * y, 300f * x, 30f * y);
+        path.cubicTo(408f * x, 165f * y, 578f * x, 207f * y, 578f * x, 377f * y);
         path.lineTo(578f * x, 896f * y);
         } else {
         path.reset();
         path.moveTo(4f * x, 896f * y);
-        path.lineTo(4f * x, 326f * y);
-        path.cubicTo(4f * x, 270f * y, 38f * x, 224f * y, 92f * x, 218f * y);
-        path.cubicTo(98f * x, 104f * y, 238f * x, 108f * y, 300f * x, 4f * y);
-        path.cubicTo(362f * x, 108f * y, 502f * x, 104f * y, 508f * x, 218f * y);
-        path.cubicTo(562f * x, 224f * y, 596f * x, 270f * y, 596f * x, 326f * y);
+        path.lineTo(4f * x, 377f * y);
+        path.cubicTo(4f * x, 196f * y, 185f * x, 151f * y, 300f * x, 4f * y);
+        path.cubicTo(415f * x, 151f * y, 596f * x, 196f * y, 596f * x, 377f * y);
         path.lineTo(596f * x, 896f * y);
         path.close();
         }

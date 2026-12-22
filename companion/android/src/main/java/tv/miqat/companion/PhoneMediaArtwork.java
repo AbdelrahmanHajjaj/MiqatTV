@@ -56,9 +56,9 @@ final class PhoneMediaArtwork extends LayerDrawable {
             bottom = (Math.max(top >>> 24, bottomShade >>> 24) << 24) | (ground & 0xffffff);
         }
         Drawable base = new ColorDrawable(ground);
-        Drawable arch = new Arch(ground, accent);
         Drawable shade = new GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM, new int[] {top, bottom});
-        return customScreen ? new Drawable[] {base, scene, arch, shade} : new Drawable[] {base, scene, shade, arch};
+        if (screen) return new Drawable[] {base, scene, shade};
+        return new Drawable[] {base, scene, shade, new Arch(ground, accent, false)};
     }
 
     Bitmap cover() {
@@ -68,37 +68,57 @@ final class PhoneMediaArtwork extends LayerDrawable {
         return cover;
     }
 
+    static Drawable frame(int ground, int accent, boolean circle) {
+        return new Arch(ground, accent, circle);
+    }
+
     private static final class Arch extends Drawable {
+        private final boolean circle;
         private final int ground, accent;
         private final Path outer = new Path(), inner = new Path();
         private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
         private int alpha = 255;
 
-        Arch(int ground, int accent) {
+        Arch(int ground, int accent, boolean circle) {
+            this.circle = circle;
             this.ground = ground;
             this.accent = accent;
         }
 
         @Override
         protected void onBoundsChange(Rect bounds) {
-            float width = bounds.width() * .90f, height = bounds.height() * .90f;
+            float width = Math.min(bounds.width() * .92f, bounds.height() * .94f);
+            float height = Math.min(bounds.height() * .96f, width * 1.28f);
+            if (circle) {
+                outer.reset();
+                outer.addCircle(bounds.exactCenterX(), bounds.exactCenterY(), width / 2, Path.Direction.CW);
+                paint.setStrokeWidth(Math.max(1f, width * .004f));
+                return;
+            }
             MiqatShape.set(outer, width, height, false);
             MiqatShape.set(inner, width, height, true);
-            outer.offset(bounds.left + bounds.width() * .05f, bounds.top + bounds.height() * .05f);
-            inner.offset(bounds.left + bounds.width() * .05f, bounds.top + bounds.height() * .05f);
+            outer.offset(bounds.exactCenterX() - width / 2, bounds.exactCenterY() - height / 2);
+            inner.offset(bounds.exactCenterX() - width / 2, bounds.exactCenterY() - height / 2);
             paint.setStrokeWidth(Math.max(1f, Math.min(bounds.width(), bounds.height()) * .003f));
         }
 
         @Override
         public void draw(Canvas canvas) {
             paint.setStyle(Paint.Style.FILL);
-            paint.setColor(color(ground, 70));
+            paint.setColor(color(ground, 146));
             canvas.drawPath(outer, paint);
             paint.setStyle(Paint.Style.STROKE);
             paint.setColor(color(accent, 230));
             canvas.drawPath(outer, paint);
-            paint.setColor(color(accent, 110));
-            canvas.drawPath(inner, paint);
+            if (circle) {
+                Rect b = getBounds();
+                float r = Math.min(b.width() * .92f, b.height() * .94f) / 2;
+                paint.setStyle(Paint.Style.FILL);
+                canvas.drawCircle(b.exactCenterX() + r * .7071f, b.exactCenterY() - r * .7071f, r * .036f, paint);
+            } else {
+                paint.setColor(color(accent, 70));
+                canvas.drawPath(inner, paint);
+            }
         }
 
         private int color(int rgb, int opacity) {

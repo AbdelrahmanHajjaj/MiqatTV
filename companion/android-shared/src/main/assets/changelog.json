@@ -7,16 +7,12 @@
    },
    "changes": [
     {
-     "en": "Miqat Signature now follows the upcoming prayer, from a golden midday sky to a starry night.",
-     "ar": "تتغيّر خلفية ميقات المميّزة مع الصلاة القادمة، من سماء الظهر الذهبية إلى نجوم الليل."
+     "en": "Miqat has a new look on phones and TVs, with redesigned widgets and a choice of mihrab or circle on the Adhan screen.",
+     "ar": "تصميم جديد لميقات على الهاتف والتلفاز، مع أدوات محدّثة وإمكانية اختيار المحراب أو الدائرة لشاشة الأذان."
     },
     {
-     "en": "The TV launcher brings the countdown to the centre, with prayer times and shortcuts below.",
-     "ar": "يتوسّط العد التنازلي شاشة التلفاز الرئيسية، وتحته مواقيت الصلاة والاختصارات."
-    },
-    {
-     "en": "See two upcoming prayers, a countdown and the optional Hijri date in the wide Next prayer widget on Android.",
-     "ar": "اعرض الصلاتين القادمتين والعد التنازلي والتاريخ الهجري الاختياري في أداة الصلاة القادمة العريضة على أندرويد."
+     "en": "Automatic updates on Android now check every six hours.",
+     "ar": "عند تفعيل التحديث التلقائي، يتحقّق ميقات من التحديثات كل ست ساعات على أندرويد."
     }
    ]
   }

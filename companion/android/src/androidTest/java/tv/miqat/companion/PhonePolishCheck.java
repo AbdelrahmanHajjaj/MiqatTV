@@ -9,6 +9,7 @@ final class PhonePolishCheck {
     static void run(Instrumentation test, MainActivity a, String lang, boolean capture) throws Exception {
         PhoneUiCheck.on(test, () -> {
             a.tab("phone-settings");
+            a.phoneUi.open("appearance");
             RadioGroup choices = a.body.findViewWithTag("phone.language");
             PhoneUiCheck.check(choices != null && choices.getChildCount() == 3 && choices.getCheckedRadioButtonId() != -1,
                     "The language row renders all three segments with the current language selected");
@@ -26,7 +27,6 @@ final class PhonePolishCheck {
                                     .equals(a.phoneUi.data.defaults.get(id)),
                             "Default style must be the first carousel option: " + id);
             } catch (Exception invalid) { throw new AssertionError(invalid); }
-            a.phoneUi.open("appearance");
             Switch motion = a.body.findViewWithTag("phone.display.reduce-motion.edit");
             PhoneUiCheck.check(motion != null && a.t("reduceMotion").contentEquals(motion.getText()),
                     "Appearance must show the localized Reduce motion switch");

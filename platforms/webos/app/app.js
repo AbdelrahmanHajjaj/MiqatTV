@@ -7,6 +7,7 @@
   var uiContract = window['tv.miqat:core'].tv.miqat.core.UiContract;
   var qiblaRules = window['tv.miqat:core'].tv.miqat.core.QiblaRules;
   var displayText = window['tv.miqat:core'].tv.miqat.core.DisplayText;
+  var adhanScreenControl = uiContract.bind('reminders.screen', 'action');
   var offsetsControl = uiContract.bind('prayer.offsets', 'action');
   var facingControl = uiContract.bind('prayer.facing', 'number');
   var AppearanceDraft = window['tv.miqat:core'].tv.miqat.core.AppearanceDraft;
@@ -470,7 +471,7 @@
       (home ? button('exit', t('الخروج من المشغل', 'Exit launcher')) : '') + '</div>';
   }
   function header(title, back) {
-    return '<div class="header">' + (back ? button(back, icon('back'), '', 'round-back', t('رجوع', 'Back')) : '') + '<span class="brand"><img src="icon.png" width="48" height="48" alt="">' + t('ميقات', 'Miqat') + '</span><span class="subtitle">' + title +
+    return '<div class="header">' + (back ? button(back, icon('back'), '', 'round-back', t('رجوع', 'Back')) : '') + '<span class="brand"><img src="mark.png" width="48" height="48" alt="">' + t('ميقات', 'Miqat') + '</span><span class="subtitle">' + title +
       '</span><span class="clock" data-clock></span></div>';
   }
   function zoneName() {
@@ -501,10 +502,10 @@
       var segments = choices(action).map(function (item, index) {
         return '<span data-choice-index="' + index + '" class="segment' + (String(item.value) === String(selected) ? ' selected' : '') + '">' + escape(action === 'digits' ? item.label : digits(item.label)) + '</span>';
       }).join('');
-      return button(action, label + '<span class="value segments">' + segments + '</span>', '', 'choice-row', '', control, values);
+      return button(action, label + '<span class="value segments">' + segments + '</span>', '', values.length <= 3 ? 'choice-row inline-choice' : 'choice-row', '', control, values);
     }
     if (control.kind === 'toggle') {
-      var checked = action === 'startup' ? startup : action === 'radioPlayback' ? radioPlaying() : !!prefs[action];
+      var checked = action === 'adhanCircle' ? roundCall : action === 'startup' ? startup : action === 'radioPlayback' ? radioPlaying() : !!prefs[action];
       return button(action, label + '<span class="value switch' + (checked ? ' on' : '') + '" aria-hidden="true"><span></span></span>', '', '', controlLabel(control), control, null, checked);
     }
     return button(action, label + '<span class="value">' + escape(value) + '<span class="chevron" aria-hidden="true">›</span></span>', '', '', '', control, values);
@@ -730,7 +731,7 @@
         row('reminders.voice', 'voice', A.voice(prefs.voice)[language()], 'choice') +
         row('reminders.fajr-voice', 'fajrVoice', A.voice(prefs.fajrVoice)[language()], 'choice') +
         row('reminders.volume', 'volume', digits(prefs.volume) + '%', 'number') +
-        row('reminders.close', 'callClose', prefs.callClose ? digits(prefs.callClose) + f('minuteUnit') : t('عند نهاية الصوت', 'When audio ends'), 'choice') +
+        row('reminders.screen', 'adhan-screen', '') +
         row('reminders.per-prayer', 'prayer-day', '') + row('tests.open', 'tests', '');
     } else if (section === 'radio') {
       result = row('radio.station', 'station', A.station(prefs.station)[language()], 'choice') +
@@ -794,6 +795,10 @@
         row('tests.announcement', 'test-announcement', '') +
         row('tests.background', 'test-background', '') +
         row('tests.cancel', 'cancel-test', '');
+    } else if (section === 'adhan-screen') {
+      result =
+        row('reminders.close', 'callClose', prefs.callClose ? digits(prefs.callClose) + f('minuteUnit') : t('عند نهاية الصوت', 'When audio ends'), 'choice') +
+        row('reminders.adhan-circle', 'adhanCircle', onOff(roundCall), 'toggle');
     } else if (section === 'offsets') {
       for (var i = 0; i < 6; i++) { result += row('offsets.' + ['fajr', 'sunrise', 'dhuhr', 'asr', 'maghrib', 'isha'][i], 'offset-' + i, digits(prefs.offsets[i]) + f('minuteUnit'), 'number'); }
       result += row('offsets.reset', 'reset-offsets', '');
@@ -804,11 +809,13 @@
     return '<p role="status">' + t('تغيرت الإعدادات على التلفاز.', 'Settings changed on the TV.') + '</p>' +
       button('reload-settings', t('تحديث وإلغاء التعديل', 'Reload and discard draft'));
   }
+  var sectionIcons = {prayer: 'compass', reminders: 'bell', radio: 'radio', display: 'input',
+    appearance: 'home', network: 'wifi', device: 'gear', tests: 'play'};
   function settingsMarkup() {
-    return '<section class="page settings-page' + (section === 'appearance' ? ' appearance-settings' : '') + '"><div class="settings-sidebar" aria-hidden="true"></div><div class="settings-heading">' + button('settings-back', icon('back'), '', 'round-back', t('رجوع', 'Back')) + '<h1>' + t('الإعدادات', 'Settings') + '</h1></div>' +
+    return '<section class="page settings-page' + (section === 'appearance' ? ' appearance-settings' : '') + '"><div class="settings-sidebar" aria-hidden="true"></div><div class="settings-heading">' + button('settings-back', '<img src="mark.png" width="64" height="64" alt="">', '', 'settings-brand', t('رجوع', 'Back')) + '<h1>' + t('الإعدادات', 'Settings') + '</h1></div>' +
       '<nav class="settings-nav" aria-label="' + t('الأقسام', 'Sections') + '">' + sections.map(function (id) {
-        return button('section', sectionName(id), id, id === section || section === 'offsets' && id === offsetsControl.section ? 'selected' : '');
-      }).join('') + '</nav>' + (section === 'appearance' ? '<div class="appearance-preview">' + appearancePreview(previewAppearance()) + '</div>' : '') + '<div class="settings-rows"><h2>' + (section === 'offsets' ? controlLabel(offsetsControl) : sectionName(section)) +
+        return button('section', icon(sectionIcons[id]) + '<span>' + sectionName(id) + '</span>', id, id === section || section === 'adhan-screen' && id === adhanScreenControl.section || section === 'offsets' && id === offsetsControl.section ? 'selected' : '');
+      }).join('') + '</nav>' + (section === 'appearance' ? '<div class="appearance-preview">' + appearancePreview(previewAppearance()) + '</div>' : '') + '<div class="settings-rows"><h2>' + (section === 'adhan-screen' ? controlLabel(adhanScreenControl) : section === 'offsets' ? controlLabel(offsetsControl) : sectionName(section)) +
       '</h2>' + (settingsConflict ? settingsConflictMarkup() : '') + settingRows() + '</div></section>';
   }
   function onlineMarkup() {
@@ -1028,7 +1035,7 @@
           ';opacity:' + light.opacity + '"></div>' : '') +
           (prefs.focusLighting ? '<div class="home-focus-light" aria-hidden="true"></div>' : '') +
           (customHome ? '<div class="home-shade" aria-hidden="true" style="background-color:' + customShade(homeColors) + '"></div>' : '') +
-          '<div class="signature-title"><img src="icon.png" width="54" height="54" alt="">' + t('ميقات', 'Miqat') + '</div>' +
+          '<div class="signature-title"><img src="mark.png" width="54" height="54" alt="">' + t('ميقات', 'Miqat') + '</div>' +
           '<div class="arch">' + (water ? '<svg class="water-ring" viewBox="0 0 600 600" aria-hidden="true"><g transform="rotate(140 300 300)" stroke-width="3"><circle cx="300" cy="300" r="286" fill="none" stroke="currentColor" opacity=".36" stroke-dasharray="1298 1800"/><circle data-progress="true" cx="300" cy="300" r="286" fill="none" stroke="currentColor" stroke-linecap="round" stroke-dasharray="0 1800"/><g data-marker="true" fill="currentColor"><circle cx="586" cy="300" r="24" opacity=".2"/><circle cx="586" cy="300" r="12"/></g></g></svg>' : '') + '<svg class="arch-shape" viewBox="0 0 600 900" aria-hidden="true">' +
           '<path class="outer" style="fill:' + archFill + ';fill-opacity:' + opacity + '" d="' + D.mihrab.outer + '"/>' +
           // The custom palette contrast calculation assumes a uniform panel behind the countdown.
@@ -1097,6 +1104,13 @@
           (start + 6 < list.length ? button('next', t('التالي', 'Next')) : '') + button('settings', t('رجوع', 'Back')) + '</div></div></section>';
         }
       }
+      if (!pairingControls && view !== 'home' && view !== 'bar' && view !== 'clock' &&
+          html.indexOf('<section class="page') === 0) {
+        var artwork = callBackground(A.next(schedule(now), now).index);
+        html = html.replace('>', function () {
+          return '><div class="page-landscape" aria-hidden="true"' + artwork + '></div>';
+        });
+      }
     } catch (error) { console.warn('Page render failed', error && error.message); html = '<section class="page">' + header(t('تعذر عرض الصفحة', 'Page unavailable')) + actions(false) + '</section>'; lastError = error.message; }
     if (pairingControls) { pairingControls.innerHTML = html; }
     else { screen.innerHTML = html; }
@@ -1110,7 +1124,7 @@
     if (view === 'apps') { bindAppsFocus(); }
     if (view !== 'input') {
       var target = focusAction && screen.querySelector(focusAction.charAt(0) === '[' ? focusAction : '[data-action="' + focusAction + '"]');
-      target = target || (view === 'settings' ? screen.querySelector(section === 'offsets' ? '.settings-rows button' : '.settings-nav .selected') :
+      target = target || (view === 'settings' ? screen.querySelector(section === 'offsets' || section === 'adhan-screen' ? '.settings-rows button' : '.settings-nav .selected') :
         view === 'home' ? homeNodes[homeNavigation.initial(homeAppCount, 0)] :
         view === 'apps' ? screen.querySelector('.app-tile') : screen.querySelector('button')); if (target) { focusControl(target); }
     }
@@ -1172,7 +1186,14 @@
       content.querySelector('.settings-sidebar').style.width = sidebarWidth + 'px';
       nav.style[language() === 'ar' ? 'right' : 'left'] = navInset + 'px';
       nav.style.width = Math.min(420, sidebarWidth - navInset - 24) + 'px';
-      if (large) { nav.style.height = (height - 220) + 'px'; }
+      if (large) {
+        nav.style.height = (height - 220) + 'px';
+        // Rendering a row or child page rebuilds the rail without focusing it.
+        var activeSection = nav.querySelector('.selected');
+        if (activeSection) {
+          nav.scrollTop = Math.max(0, activeSection.offsetTop - (nav.clientHeight - activeSection.offsetHeight) / 2);
+        }
+      }
       rows.style.left = (language() === 'ar' ? navInset : contentStart) + 'px';
       rows.style.width = ((large ? width : 1920) - contentStart - navInset) + 'px';
       if (large) { rows.style.height = (height - (section === 'appearance' ? 420 : 172) - 48) + 'px'; }
@@ -1211,7 +1232,9 @@
       content.style.width = width + 'px'; content.style.left = (1920 - width) / 2 + 'px';
       content.querySelector('.dock-prayers').style.width = (width - 432) + 'px';
     }
-    zoomUi(overlay.querySelector('.alert-content'), factor);
+    var call = overlay.querySelector('.call-column');
+    if (call) { zoomUi(call, Math.min(factor, 1.2)); }
+    else { zoomUi(overlay.querySelector('.alert-content'), factor); }
     zoomUi(overlay.querySelector('.call-input-sound'), factor, language() === 'ar' ? '0 100%' : '100% 100%');
     var banner = overlay.querySelector('.banner-box');
     if (banner) {
@@ -1701,9 +1724,30 @@
     control.setAttribute('aria-checked', String(playing));
     control.querySelector('.switch').className = 'value switch' + (playing ? ' on' : '');
   }
+  // A local view preference, independent of the TV setup and the active decoder.
+  var roundCall = false;
+  try { roundCall = !!window.localStorage && window.localStorage.getItem('miqat-adhan-frame') === 'circle'; }
+  catch (error) { console.warn('Adhan frame unavailable', error); }
+  function callBackground(prayer) {
+    var theme = homeAppearance().theme, colors = colorsFor(theme, prefs.customPalette);
+    var mode = backgroundMode(theme, prefs.background, prefs.preset);
+    if (theme !== 'custom' && mode === 'miqat_signature') {
+      var sky = encodeURIComponent(window.MiqatBackgroundArt.stillwaterSvg(colors, prayer));
+      return ' style="background-image:url(&quot;data:image/svg+xml,' + sky + '&quot;)"';
+    }
+    return backgroundAttributes(theme, mode, new Date(), true, colors);
+  }
+  function callFrame() {
+    var outer = roundCall ? 'M300 3 A297 297 0 1 1 300 597 A297 297 0 1 1 300 3Z' : D.mihrab.outer;
+    var inner = roundCall ? 'M300 13 A287 287 0 1 1 300 587 A287 287 0 1 1 300 13Z' : D.mihrab.inner;
+    return '<svg class="call-frame" viewBox="0 0 600 ' + (roundCall ? 600 : 900) + '" aria-hidden="true">' +
+      '<path class="outer" d="' + outer + '"/>' +
+      '<path class="inner" d="' + inner + '"/>' +
+      (roundCall ? '<circle cx="510" cy="90" r="6" fill="currentColor"/>' : '') + '</svg>';
+  }
   function adhanMarkup(alert, label) {
-    return '<div class="alert-content"><svg class="call-frame" width="720" height="1080" viewBox="0 0 600 900" aria-hidden="true"><path class="outer" d="' + D.mihrab.outer + '"/>' +
-      '<path class="inner" d="' + D.mihrab.inner + '"/></svg><section class="call-column">' +
+    return '<div class="alert-content"' + callBackground(alert.prayer) + '><div class="call-art" data-round="' + roundCall + '">' +
+      callFrame() + '</div><section class="call-column">' +
       '<div class="call-verse" lang="ar" dir="rtl">' + escape(D.sacred.adhanCall) + '</div><p class="call-label">' + (alert.test ? t('اختبار الأذان', 'Adhan test') : t('حان وقت الصلاة', 'Time for prayer')) +
       '</p><div class="call-name">' + escape(label) + '</div><div class="call-time">' + digits(clock(alert.prayerTime || new Date())) + '</div>' +
       button('dismiss-alert', t('إغلاق', 'Close'), '', 'call-dismiss') +
@@ -1820,7 +1864,8 @@
     if (voicePreview && action !== 'preview-voice') { stopAudio('stopped', true); }
     if (action === 'apps-back') { show('home', 'apps'); return; }
     if (action === 'settings-back') {
-      if (section === 'offsets') { section = offsetsControl.section; render('offsets'); }
+      if (section === 'adhan-screen') { section = adhanScreenControl.section; render('adhan-screen'); }
+      else if (section === 'offsets') { section = offsetsControl.section; render('offsets'); }
       else { show(settingsParent, 'settings'); }
       return;
     }
@@ -1859,8 +1904,16 @@
     }
     var next = A.prefs(prefs);
     if (action === 'section') { changeSection(value); render(firstSettingsRow); return; }
+    if (action === 'adhanCircle') {
+      roundCall = !roundCall;
+      try { localStorage.setItem('miqat-adhan-frame', roundCall ? 'circle' : 'mihrab'); }
+      catch (error) { console.warn('Adhan frame change not saved', error); }
+      render(action);
+      return;
+    }
     if (action === 'tests') { section = 'tests'; show('settings', firstSettingsRow); return; }
     if (action === 'offsets') { section = 'offsets'; render(); return; }
+    if (action === 'adhan-screen') { section = 'adhan-screen'; render(); return; }
     if (action === 'reset-offsets') { next.offsets = [0, 0, 0, 0, 0, 0]; savePrefs(next, action); return; }
     if (action === 'bell') { if (!prayerRules.isPrayer(Number(value))) { return; } next.bells[Number(value)] = !next.bells[Number(value)]; savePrefs(next, '[data-action=bell][data-value="' + value + '"]', 'prayer-day'); return; }
     if (['automatic', 'adhan', 'largeCard', 'remindVoice', 'announce', 'radioResume', 'quickLabels', 'bootToInput', 'skyMotion', 'prayerGlow', 'focusLighting', 'reduceMotion'].indexOf(action) >= 0) {
@@ -2126,6 +2179,7 @@
       else if (view === 'settings' && paletteEditor && inlineKey && inlineKey.indexOf('palette-') === 0) { paletteEditor = false; render('palette-edit'); }
       else if (view === 'picker' && picker === 'city') { openPicker('country'); }
       else if (view === 'picker') { activate('settings'); }
+      else if (view === 'settings' && section === 'adhan-screen') { section = adhanScreenControl.section; render('adhan-screen'); }
       else if (view === 'settings' && section === 'offsets') { section = offsetsControl.section; render('offsets'); }
       else if (view === 'settings' && document.activeElement && ['section', 'settings-back'].indexOf(document.activeElement.getAttribute('data-action')) < 0) { render('[data-action=section][data-value=' + section + ']'); }
       else if (view === 'apps') { show('home', 'apps'); }

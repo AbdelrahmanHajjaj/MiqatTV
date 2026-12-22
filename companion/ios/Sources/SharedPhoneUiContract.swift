@@ -19,7 +19,10 @@ protocol SharedPhoneUiContract {
     static func bindRemindersVoice() -> PhoneChoiceBinding
     static func bindRemindersFajrVoice() -> PhoneChoiceBinding
     static func bindRemindersVolume() -> PhoneNumberBinding
+    static func bindRemindersScreen() -> HiddenPhoneUiBinding<PhoneActionBinding>
     static func bindRemindersClose() -> PhoneChoiceBinding
+    static func bindRemindersAdhanCircle() -> HiddenPhoneUiBinding<PhoneToggleBinding>
+    static func bindRemindersAdhanBackground() -> HiddenPhoneUiBinding<PhoneToggleBinding>
     static func bindRemindersPerPrayer() -> PhoneActionBinding
     static func bindTestsOpen() -> PhoneActionBinding
     static func bindRadioStation() -> PhoneChoiceBinding
@@ -132,6 +135,18 @@ extension SharedPhoneUiContract {
     static func bindRemindersPauseMedia() -> HiddenPhoneUiBinding<PhoneToggleBinding> {
         HiddenPhoneUiBinding(id: "reminders.pause-media", state: "os-unsupported",
                              reason: "iOS audio sessions can interrupt other audio, while playback commands belong to the app playing the media.")
+    }
+    static func bindRemindersScreen() -> HiddenPhoneUiBinding<PhoneActionBinding> {
+        HiddenPhoneUiBinding(id: "reminders.screen", state: "product-hidden",
+                             reason: "TV playback screen settings are local to the TV.")
+    }
+    static func bindRemindersAdhanCircle() -> HiddenPhoneUiBinding<PhoneToggleBinding> {
+        HiddenPhoneUiBinding(id: "reminders.adhan-circle", state: "product-hidden",
+                             reason: "The iPhone player uses its own layout.")
+    }
+    static func bindRemindersAdhanBackground() -> HiddenPhoneUiBinding<PhoneToggleBinding> {
+        HiddenPhoneUiBinding(id: "reminders.adhan-background", state: "product-hidden",
+                             reason: "Phone Adhan playback always has a full background.")
     }
     static func bindRadioScreenOff() -> HiddenPhoneUiBinding<PhoneChoiceBinding> {
         HiddenPhoneUiBinding(id: "radio.screen-off", state: "os-unsupported",

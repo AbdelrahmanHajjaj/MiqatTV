@@ -670,6 +670,9 @@
     "platforms": {
       "android-phone": {
         "excluded": [
+          {"id": "reminders.screen", "reason": "TV playback screen settings are local to the TV."},
+          {"id": "reminders.adhan-circle", "reason": "Phone frame selection is on the playback screen."},
+          {"id": "reminders.adhan-background", "reason": "Phone Adhan playback always has a full background."},
           {
             "id": "device.companion",
             "reason": "Miqat on Android pairs with TVs as a client and leaves the list of trusted phones on the TV."
@@ -815,6 +818,9 @@
       },
       "iphone": {
         "excluded": [
+          {"id": "reminders.screen", "reason": "TV playback screen settings are local to the TV."},
+          {"id": "reminders.adhan-circle", "reason": "The iPhone player uses its own layout."},
+          {"id": "reminders.adhan-background", "reason": "Phone Adhan playback always has a full background."},
           {
             "id": "device.companion",
             "reason": "Miqat on iPhone pairs with TVs as a client and leaves management of trusted phones on the TV."

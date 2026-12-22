@@ -238,12 +238,31 @@ final class CompanionViews {
         toggle.setMinHeight(dp(48));
         toggle.setChecked(checked);
         int[][] states = {new int[] {android.R.attr.state_checked}, new int[] {}};
-        toggle.setThumbTintList(new ColorStateList(states, new int[] {a.accent, a.muted}));
+        GradientDrawable track = background(a.surface, 18);
+        track.setSize(dp(52), dp(30));
+        // Switch subtracts optical insets from the track. Keep the full thumb
+        // bounds for native dragging and inset only the painted circle.
+        GradientDrawable thumb = new GradientDrawable() {
+            @Override public void draw(android.graphics.Canvas canvas) {
+                int save = canvas.save();
+                canvas.scale(0.72f, 0.72f, getBounds().exactCenterX(), getBounds().exactCenterY());
+                super.draw(canvas);
+                canvas.restoreToCount(save);
+            }
+        };
+        thumb.setColor(a.ink);
+        thumb.setCornerRadius(dp(15));
+        thumb.setSize(dp(30), dp(30));
+        toggle.setSwitchPadding(dp(12));
+        toggle.setSplitTrack(false);
+        toggle.setTrackDrawable(track);
+        toggle.setThumbDrawable(thumb);
+        toggle.setThumbTintList(new ColorStateList(states, new int[] {a.ground, a.ink}));
         toggle.setTrackTintList(
                 new ColorStateList(
                         states,
                         new int[] {
-                            (a.accent & 0xffffff) | 0x66000000, (a.muted & 0xffffff) | 0x44000000
+                            a.accent, (a.muted & 0xffffff) | 0x55000000
                         }));
         toggle.setContentDescription(label);
         parent.addView(toggle, new LinearLayout.LayoutParams(-1, -2));
@@ -340,7 +359,7 @@ final class CompanionViews {
         glyph.setImageDrawable(Icons.get(a, icon, a.accent));
         glyph.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
         glyph.setPadding(dp(7), dp(7), dp(7), dp(7));
-        glyph.setBackground(background((a.accent & 0xffffff) | 0x19000000, 12));
+        glyph.setBackground(background((a.ground & 0xffffff) | 0xaa000000, 22));
         LinearLayout.LayoutParams image = new LinearLayout.LayoutParams(dp(36), dp(36));
         image.setMarginEnd(dp(12));
         row.addView(glyph, image);
@@ -358,7 +377,7 @@ final class CompanionViews {
             row.addView(value, new LinearLayout.LayoutParams(-2, -2));
         }
         ImageView arrow = new ImageView(a);
-        arrow.setImageDrawable(Icons.get(a, "back", a.muted));
+        arrow.setImageDrawable(Icons.get(a, "back", a.accent));
         arrow.setRotation(a.ar ? 0 : 180);
         arrow.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
         row.addView(arrow, new LinearLayout.LayoutParams(dp(20), dp(20)));
@@ -420,52 +439,13 @@ final class CompanionViews {
             java.util.List<Choices.Option> choices,
             String selected,
             java.util.function.Consumer<String> changed) {
-        choiceButtons(parent, tag, choices, selected, changed, false);
-    }
-
-    void verticalChoices(
-            LinearLayout parent,
-            String tag,
-            java.util.List<Choices.Option> choices,
-            String selected,
-            java.util.function.Consumer<String> changed) {
-        choiceButtons(parent, tag, choices, selected, changed, true);
-    }
-
-    private void choiceButtons(
-            LinearLayout parent,
-            String tag,
-            java.util.List<Choices.Option> choices,
-            String selected,
-            java.util.function.Consumer<String> changed,
-            boolean vertical) {
-        class ChoiceGroup extends RadioGroup {
-            int minimumCellWidth;
-
-            ChoiceGroup() { super(a); }
-
-            @Override protected void onMeasure(int width, int height) {
-                int available = MeasureSpec.getSize(width) - getPaddingLeft() - getPaddingRight();
-                boolean stack = vertical || MeasureSpec.getMode(width) != MeasureSpec.UNSPECIFIED
-                        && available < getChildCount() * minimumCellWidth;
-                int orientation = stack ? VERTICAL : HORIZONTAL;
-                if (getOrientation() != orientation) {
-                    setOrientation(orientation);
-                    for (int i = 0; i < getChildCount(); i++) {
-                        LayoutParams size = (LayoutParams) getChildAt(i).getLayoutParams();
-                        size.width = stack ? LayoutParams.MATCH_PARENT : 0;
-                        size.height = stack ? LayoutParams.WRAP_CONTENT : LayoutParams.MATCH_PARENT;
-                        size.weight = stack ? 0 : 1;
-                    }
-                }
-                super.onMeasure(width, height);
-            }
-        }
-        ChoiceGroup group = new ChoiceGroup();
-        group.setOrientation(vertical ? LinearLayout.VERTICAL : LinearLayout.HORIZONTAL);
+        RadioGroup group = new RadioGroup(a);
+        group.setOrientation(LinearLayout.HORIZONTAL);
         group.setTag(tag);
         group.setPadding(dp(4), dp(4), dp(4), dp(4));
-        group.setBackground(background((a.ground & 0xffffff) | 0xbb000000, 20));
+        GradientDrawable rail = background(a.ground, 30);
+        rail.setStroke(dp(1), (a.muted & 0xffffff) | 0x44000000);
+        group.setBackground(rail);
         LinearLayout.LayoutParams outer = new LinearLayout.LayoutParams(-1, -2);
         outer.topMargin = dp(4);
         outer.bottomMargin = dp(12);
@@ -480,7 +460,7 @@ final class CompanionViews {
             button.setMinHeight(dp(48));
             button.setMinWidth(0);
             button.setMinimumWidth(0);
-            button.setPadding(dp(8), dp(10), dp(8), dp(10));
+            button.setPadding(dp(4), dp(8), dp(4), dp(8));
             button.setGravity(Gravity.CENTER);
             button.setContentDescription(option.toString());
             button.setTag(tag + "." + option.value);
@@ -488,21 +468,18 @@ final class CompanionViews {
             button.setChecked(active);
             button.setSelected(active);
             button.setTextColor(active ? a.ground : a.muted);
-            GradientDrawable fill = background(active ? a.accent : Color.TRANSPARENT, 16);
+            GradientDrawable fill = background(active ? a.accent : Color.TRANSPARENT, 26);
             button.setBackground(
                     new RippleDrawable(
                             ColorStateList.valueOf((a.accent & 0xffffff) | 0x33000000),
                             fill,
                             null));
-            RadioGroup.LayoutParams size =
-                    new RadioGroup.LayoutParams(vertical ? -1 : 0, vertical ? -2 : -1, vertical ? 0 : 1);
+            // Keep the options together. Give longer labels more space without
+            // letting a short option lose its minimum touch target.
+            int labelWidth = (int) Math.ceil(button.getPaint().measureText(option.toString()));
+            RadioGroup.LayoutParams size = new RadioGroup.LayoutParams(
+                    dp(48), RadioGroup.LayoutParams.MATCH_PARENT, Math.max(dp(40), labelWidth));
             size.setMargins(dp(2), dp(2), dp(2), dp(2));
-            if (!vertical) {
-                int labelWidth = (int) Math.ceil(button.getPaint().measureText(option.toString())) + button.getCompoundPaddingLeft()
-                        + button.getCompoundPaddingRight();
-                int cellWidth = Math.max(dp(48), labelWidth) + size.leftMargin + size.rightMargin;
-                group.minimumCellWidth = Math.max(group.minimumCellWidth, cellWidth);
-            }
             group.addView(button, size);
             button.setOnClickListener(v -> changed.accept(option.value));
         }

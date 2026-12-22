@@ -17,7 +17,7 @@ const namedDefaults = {
   toggle: ['live-playback', 'registered-startup'],
 };
 const logicalSections = ['prayer', 'reminders', 'radio', 'display', 'appearance', 'network', 'device',
-  'tests', 'offsets', 'prayer-day', 'favourites', 'apps', 'pairing', 'adhan', 'files'];
+  'tests', 'adhan-screen', 'offsets', 'prayer-day', 'favourites', 'apps', 'pairing', 'adhan', 'files'];
 const record = value => value !== null && typeof value === 'object' && !Array.isArray(value);
 const fields = (value, keys) => record(value) && Object.keys(value).every(key => keys.includes(key));
 const surfaceName = name => /^[a-z][a-z0-9-]*$/.test(name);

@@ -15,6 +15,7 @@ struct AdhanSettings: View {
             })
             Toggle(preferences.text("phone_full_screen"), isOn: $preferences.adhan.showScreen)
         }
+        .miqatSettingsSurface(preferences)
         .navigationTitle(preferences.text("phone_adhan"))
         .onDisappear { audio.stop(previewOnly: true) }
     }
@@ -106,6 +107,7 @@ struct AdhanVoicePicker: View {
             }
             if failed { Text(preferences.text("phone_audio_failed")).foregroundStyle(.secondary) }
         }
+        .miqatSettingsSurface(preferences)
         .navigationTitle(preferences.text("phone_voice"))
         .searchable(text: $query, prompt: preferences.text("phone_search"))
         .toolbar {
@@ -246,15 +248,10 @@ private struct AdhanPlaybackScreen: View {
             }
             Button(preferences.text("back")) { confirm = true }
             Button(role: .destructive, action: stopAndClose) {
-                Label(preferences.text("phone_swipe_stop"), systemImage: "chevron.up")
+                Text(preferences.text("phone_stop_close"))
                     .foregroundStyle(accent)
                     .frame(minHeight: 44)
             }
-            .accessibilityLabel(preferences.text("phone_stop_close"))
-            .simultaneousGesture(DragGesture(minimumDistance: 24).onEnded { drag in
-                let travel = drag.translation
-                if travel.height <= -44 && -travel.height > abs(travel.width) { stopAndClose() }
-            })
         }
         .padding(28)
         .frame(maxWidth: .infinity, maxHeight: .infinity)

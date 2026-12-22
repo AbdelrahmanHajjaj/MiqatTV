@@ -137,7 +137,19 @@ final class PhonePresentationCheck {
                     } else if (phase.equals("screen")) {
                         shown=test.waitForMonitorWithTimeout(monitor,5000);
                         check(shown instanceof PhoneAdhanScreen,"Foreground Miqat did not open the opted-in Adhan screen");
+                        PhoneAdhanScreen player = (PhoneAdhanScreen) shown;
+                        await(test,player::hasWindowFocus,5000,"Player did not gain focus");
                         PhoneUiCheck.capture(test,c,"adhan-foreground-screen",capture);
+                        View switcher = player.getWindow().getDecorView().findViewWithTag("adhan.shape");
+                        on(test,switcher::performClick);
+                        test.waitForIdleSync();
+                        PhoneUiCheck.capture(test,c,"adhan-foreground-alternate",capture);
+                        check(PhonePlayback.outputStarted() && id.equals(PhonePlayback.currentId()),"Changing the frame interrupted playback");
+                        on(test,switcher::performClick);
+                        View stop = player.getWindow().getDecorView().findViewWithTag("adhan.stop-close");
+                        check(stop instanceof android.widget.Button, "Expected a Stop button");
+                        on(test,stop::performClick);
+                        await(test,()->!PhonePlayback.playing() && player.isDestroyed(),5000,"Tap did not stop and close");
                     } else if (phase.equals("home")) {
                         SystemClock.sleep(1200);
                         on(test,()-> {

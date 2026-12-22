@@ -509,9 +509,11 @@ public final class MainActivity extends Activity implements tv.miqat.companion.a
         boolean clockPage = page.equals("phone-settings") && section.equals("clock");
         if (!stylePage && !clockPage && !(page.equals("onboarding") && onboarding.style()))
             phoneUi.appearance.leaveEditor();
+        boolean settingsPage = page.equals("phone-settings") && !clockPage && phoneUi.settings != null;
         boolean homeBackground = page.equals("prayers") && phoneUi.settings != null;
         if (page.equals("onboarding")) onboarding.background(shell);
         else if (stylePage) phoneUi.appearance.background(shell, phoneUi.settings);
+        else if (settingsPage) phoneUi.appearance.settingsBackground(shell, phoneUi.settings);
         else if (homeBackground) phoneUi.appearance.homeBackground(shell, phoneUi.displayedAppearance);
         shell.setLayoutDirection(ar ? View.LAYOUT_DIRECTION_RTL : View.LAYOUT_DIRECTION_LTR);
         LinearLayout heading = views.column();
@@ -528,7 +530,7 @@ public final class MainActivity extends Activity implements tv.miqat.companion.a
         body = views.column();
         body.setPadding(bodyInset, views.dp(4), bodyInset, views.dp(12));
         body.setBackgroundColor(
-                page.equals("onboarding") || stylePage || homeBackground ? Color.TRANSPARENT : ground);
+                page.equals("onboarding") || settingsPage || homeBackground ? Color.TRANSPARENT : ground);
         String screen =
                 page.equals("settings") && section.equals("appearance") ? "appearance" : page;
         if (!CompanionContract.INSTANCE.getScreens().contains(screen))
@@ -607,7 +609,7 @@ public final class MainActivity extends Activity implements tv.miqat.companion.a
             views.iconButton(toolbar, "back", t("back"), this::back).setTag("navigation.back");
         View backButton = toolbar.findViewWithTag("navigation.back");
         if (backButton != null) backButton.setEnabled(canNavigate() || page.equals("pair"));
-        if (page.equals("tvs") || page.equals("prayers")) {
+        if (page.equals("tvs") || page.equals("prayers") || page.equals("phone-settings") && section.isEmpty()) {
             ImageView brand = new ImageView(this);
             brand.setImageResource(R.drawable.miqat_mark);
             brand.setContentDescription(ar ? "ميقات" : "Miqat");

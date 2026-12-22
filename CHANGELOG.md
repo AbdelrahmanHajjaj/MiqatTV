@@ -3,20 +3,12 @@
 
 ## Unreleased
 
-- Large text fits better on Android TV’s Today and Adhan screens. Custom colours are clearer on LG TVs.
-- The phone and Android TV appearance previews now show the centered Signature countdown. Selected settings are easier to spot on phones and TVs.
-- Miqat’s new icon combines the prayer niche with a crescent countdown dial.
+Nothing yet.
 
 ## v0.9.0
 
-- The Signature landscape now shares one four-minaret mosque across Home and widgets. TV shortcuts have smaller icons and a clear focus ring.
-- Updated the clock, prayer alerts, Radio, Qibla, calendar, settings, TV setup, remote and recovery screens.
-- With automatic updates enabled, Android phones and TVs check every six hours when online.
-- Control star twinkle and the countdown glow separately, or reduce all motion.
-- On Android phones, open Qibla and widgets from the bottom bar and choose a landscape, paper or dial widget.
-- Choose a large TV reminder card independently of the prayer bar.
-- Quran Radio has a new mihrab icon with broadcast waves.
-- The Kaaba stays upright at the tip of the Android Qibla needle.
+- Miqat has a new look on phones and TVs, with redesigned widgets and a choice of mihrab or circle on the Adhan screen.
+- Automatic updates on Android now check every six hours.
 
 ## v0.8.1
 

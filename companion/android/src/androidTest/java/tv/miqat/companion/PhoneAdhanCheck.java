@@ -154,13 +154,7 @@ final class PhoneAdhanCheck {
                     PhoneAlarms.fullScreenAllowed(c) == (first.fullScreenIntent != null),
                     "Full-screen notification ignored Android access");
             PhoneUiCheck.on(test, () -> shown[0].content.performClick());
-            gesture(test, shown[0], 0, 0, false);
-            gesture(test, shown[0], 0, .3f, false);
-            gesture(test, shown[0], 60, 1, false);
-            gesture(test, shown[0], 0, 1, true);
-            check(
-                    PhonePlayback.outputStarted(),
-                    "Tap, short/horizontal/cancelled pull accidentally stopped adhan");
+            check(PhonePlayback.outputStarted(), "Tapping the artwork stopped the Adhan");
             LiveUiCheck.key(test, KeyEvent.KEYCODE_BACK);
             await(
                     test,
@@ -178,6 +172,10 @@ final class PhoneAdhanCheck {
             check(PhonePlayback.outputStarted(), "Keep playing stopped the session");
             await(test, shown[0]::hasWindowFocus, 5000, "Adhan did not regain focus after Keep");
             captureScreen(test, shown[0], "en-adhan-screen");
+            PhoneUiCheck.on(test, () -> shown[0].getWindow().getDecorView().findViewWithTag("adhan.shape").performClick());
+            test.waitForIdleSync();
+            captureScreen(test, shown[0], "en-adhan-alternate");
+            PhoneUiCheck.on(test, () -> shown[0].getWindow().getDecorView().findViewWithTag("adhan.shape").performClick());
             first.deleteIntent.send();
             await(
                     test,
@@ -192,6 +190,10 @@ final class PhoneAdhanCheck {
             language.edit().putString("language", "ar").commit();
             shown[0] = start(test, c, "screen-volume");
             captureScreen(test, shown[0], "ar-adhan-screen");
+            PhoneUiCheck.on(test, () -> shown[0].getWindow().getDecorView().findViewWithTag("adhan.shape").performClick());
+            test.waitForIdleSync();
+            captureScreen(test, shown[0], "ar-adhan-alternate");
+            PhoneUiCheck.on(test, () -> shown[0].getWindow().getDecorView().findViewWithTag("adhan.shape").performClick());
             first.deleteIntent.send();
             SystemClock.sleep(500);
             check(
@@ -210,12 +212,12 @@ final class PhoneAdhanCheck {
                                     .getStreamVolume(android.media.AudioManager.STREAM_ALARM),
                     "Stop shortcut changed global alarm volume");
             shown[0] = start(test, c, "screen-close");
-            gesture(test, shown[0], 0, 1, false);
+            tapStop(test, shown[0]);
             await(
                     test,
                     () -> !PhonePlayback.playing() && shown[0].isDestroyed(),
                     5000,
-                    "Complete upward release did not stop and close adhan");
+                    "Stop button did not stop and close adhan");
             shown[0] = start(test, c, "screen-accessible");
             PhoneUiCheck.on(
                     test,
@@ -247,7 +249,7 @@ final class PhoneAdhanCheck {
             await(test, () -> existing.getIntent() != originalIntent && existing.hasWindowFocus(),
                     5000, "Playback notification did not reuse the visible Adhan screen");
             check(deadline.getLong(existing) == originalDeadline, "Reopening restarted the fixed timer");
-            gesture(test, existing, 0, 1, false);
+            tapStop(test, existing);
             await(test, () -> !PhonePlayback.playing() && existing.isDestroyed(),
                     5000, "One Stop should close the reopened presentation");
             for (String lang : new String[] {"en", "ar"}) {
@@ -404,45 +406,11 @@ final class PhoneAdhanCheck {
         return screen;
     }
 
-    private static void gesture(
-            Instrumentation test,
-            PhoneAdhanScreen screen,
-            float horizontalDp,
-            float fraction,
-            boolean cancel) {
-        PhoneUiCheck.on(
-                test,
-                () -> {
-                    android.view.View stop =
-                            screen.getWindow().getDecorView().findViewWithTag("adhan.stop-close");
-                    float density = stop.getResources().getDisplayMetrics().density;
-                    float x = stop.getWidth() / 2f, y = stop.getHeight() - 32 * density;
-                    float endX = x + horizontalDp * density;
-                    float endY = y - fraction * (stop.getHeight() - 64 * density);
-                    long time = SystemClock.uptimeMillis();
-                    for (int action :
-                            new int[] {
-                                android.view.MotionEvent.ACTION_DOWN,
-                                android.view.MotionEvent.ACTION_MOVE,
-                                cancel
-                                        ? android.view.MotionEvent.ACTION_CANCEL
-                                        : android.view.MotionEvent.ACTION_UP
-                            }) {
-                        android.view.MotionEvent event =
-                                android.view.MotionEvent.obtain(
-                                        time,
-                                        SystemClock.uptimeMillis(),
-                                        action,
-                                        action == android.view.MotionEvent.ACTION_DOWN ? x : endX,
-                                        action == android.view.MotionEvent.ACTION_DOWN ? y : endY,
-                                        0);
-                        try {
-                            stop.dispatchTouchEvent(event);
-                        } finally {
-                            event.recycle();
-                        }
-                    }
-                });
+    private static void tapStop(Instrumentation test, PhoneAdhanScreen screen) {
+        PhoneUiCheck.on(test, () -> {
+            android.view.View stop = screen.getWindow().getDecorView().findViewWithTag("adhan.stop-close");
+            check(stop instanceof android.widget.Button && stop.performClick(), "Single tap on Stop");
+        });
     }
 
     private static void reachable(Instrumentation test, PhoneAdhanScreen screen) {
@@ -455,12 +423,12 @@ final class PhoneAdhanCheck {
                     check(
                             stop.getGlobalVisibleRect(bounds)
                                     && bounds.height() == stop.getHeight(),
-                            "Bottom adhan handle is clipped at this window/text size");
+                            "Bottom adhan button is clipped at this window/text size");
                     android.graphics.Rect scroll = new android.graphics.Rect();
                     ((android.view.View) screen.content.getParent()).getGlobalVisibleRect(scroll);
                     check(
                             bounds.top >= scroll.bottom,
-                            "Stop handle must stay below scrolling content");
+                            "Stop button must stay below scrolling content");
                 });
     }
 }

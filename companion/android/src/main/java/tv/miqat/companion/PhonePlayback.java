@@ -69,6 +69,11 @@ public final class PhonePlayback extends Service {
         return active != null && active.paused;
     }
 
+    static double currentPrayerTime(String id) {
+        PhonePlayback service = active;
+        return service != null && id != null && id.equals(service.eventId) ? service.prayerTime : 0;
+    }
+
     static String currentId() {
         return active == null ? "" : active.eventId;
     }

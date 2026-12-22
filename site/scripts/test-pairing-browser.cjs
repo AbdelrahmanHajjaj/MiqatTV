@@ -40,6 +40,7 @@ const server=http.createServer((request,response)=>{
       assert.equal(await page.locator('html').getAttribute('dir'),dir);
       assert.equal(await page.locator('#preview-host, .tv-frame, #phone-demo, video, audio, script[src]').count(),0);
       assert.equal(await page.locator('link[rel=icon]').getAttribute('href'),'/MiqatTV/branding/mark.png');
+      assert.equal(await page.locator('.brand img').getAttribute('src'),'/MiqatTV/branding/transparent.png');
       assert.equal(await page.locator('.download-card').count(),3);
       assert.ok((await page.locator('.release').innerText()).includes(release.tag));
       assert.equal(await page.locator('.widget img').count(),4);

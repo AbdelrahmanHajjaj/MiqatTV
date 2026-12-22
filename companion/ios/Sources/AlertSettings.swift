@@ -83,6 +83,7 @@ struct AlertSettings: View {
                 }
             }
         }
+        .miqatSettingsSurface(preferences)
         .navigationTitle(preferences.text("phone_audio"))
         .onChange(of: preferences.alertsEnabled) { _, enabled in
             if enabled { Task { _ = await notifications.authorize() } }
@@ -112,6 +113,7 @@ private struct AdhanPrayerSettings: View {
                 Text(preferences.text("phone_full_adhan_help"))
             }
         }
+        .miqatSettingsSurface(preferences)
         .navigationTitle(PhoneUi.bindRemindersPerPrayer().title(preferences))
     }
 }
@@ -200,6 +202,7 @@ struct PrayerAlertSettings: View {
             }
             .disabled(!setting.enabled.wrappedValue)
         }
+        .miqatSettingsSurface(preferences)
         .navigationTitle(preferences.prayerNames()[index])
         .onDisappear { audio.stop(previewOnly: true) }
     }
@@ -240,6 +243,7 @@ struct FastingSettings: View {
                 Toggle(preferences.text("phone_fasting_monday_thursday"), isOn: $preferences.fastingAlerts.mondayThursday)
             }
         }
+        .miqatSettingsSurface(preferences)
         .navigationTitle(preferences.text("phone_fasting"))
         .onChange(of: [preferences.fastingAlerts.eve, preferences.fastingAlerts.suhoor, preferences.fastingAlerts.iftar]) { old, new in
             if zip(old, new).contains(where: { !$0.0 && $0.1 }) { Task { _ = await notifications.authorize() } }
