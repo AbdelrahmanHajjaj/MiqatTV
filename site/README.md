@@ -25,13 +25,22 @@ and the [gap report](../docs/UI-GAPS.md) for supported behaviour.
 
 ## Content and assets
 
-- `src/components/ProductShowcase.astro`: independent phone and TV screen selectors
-  use native radio buttons. Each selected image links to the original capture.
+- `src/components/ProductShowcase.astro`: the product page. The hero steps through five
+  prayers; the sky, TV and phone change together, with a pause button, and stay still under
+  reduced motion. The TV gallery uses native radio buttons, and gallery images link to the
+  original capture.
+- `src/lib/day.ts` and `src/pages/sky/`: the captured day and the app's own sky for each
+  prayer, drawn by `shared/design/background-art.mjs`.
+- `src/assets/day/`: Phone and Android TV Home about 14 minutes before each prayer in Cairo
+  on 22 December 2026, converted to WebP from emulator captures.
+- `public/film/` and `src/assets/film-poster-*.webp`: the silent 27-second demo, rendered from
+  these screenshots by `node site/scripts/film.mjs` (needs ffmpeg and Edge). Rerun it when a
+  screenshot it uses changes; add a language and times to preview single frames in `state/film`.
 - `src/assets/prayer-pair-*.png`: illustrations from the approved two-prayer widget
   study, with a fixed countdown and Hijri date. The other three examples come from
   the Android widget picker resources.
-- `src/assets/android-*.png`: Quran radio and Settings from the Android TV
-  app running on a landscape API 37 Android emulator with Cairo selected.
+- `src/assets/android-*.png`: Adhan, Today & Qibla, Quran radio and Settings from the Android
+  TV app on an Android TV emulator with Cairo selected. The favourites are demo apps.
   The LG screen comes from the mocked webOS browser documented below.
 - The product layout includes the language switcher, metadata, social cards and footer.
 - The former TV preview routes redirect to the TV gallery in the matching language.
