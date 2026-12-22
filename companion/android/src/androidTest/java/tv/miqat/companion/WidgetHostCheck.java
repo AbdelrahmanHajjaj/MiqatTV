@@ -81,7 +81,8 @@ final class WidgetHostCheck {
             }
             LiveUiCheck.untilUi(test, () -> views[4].findViewById(R.id.widget_circle_ring) != null
                     && ((TextView) views[4].findViewById(R.id.widget_title)).getText().toString()
-                            .equals(a.phoneUi.digits(PhoneTime.hijri(a.phoneUi.settings, System.currentTimeMillis(), a.ar))));
+                            .equals(a.phoneUi.digits(PhoneTime.hijri(a.phoneUi.settings, System.currentTimeMillis(), a.ar))
+                                    .replaceFirst("[,،]?\\s+(?=\\p{Nd}{4})", "\n")));
             AppWidgetProviderInfo circle = AppWidgetManager.getInstance(a).getAppWidgetInfo(ids[4]);
             PhoneUiCheck.check(WidgetOptions.read(a, ids[4]).layout.equals("circle")
                             && circle.resizeMode == (AppWidgetProviderInfo.RESIZE_HORIZONTAL | AppWidgetProviderInfo.RESIZE_VERTICAL),
@@ -122,6 +123,7 @@ final class WidgetHostCheck {
                 float normal = ((TextView) defaultCircle.findViewById(R.id.widget_next_label)).getTextSize();
                 hosted[0] = views[4].findViewById(R.id.widget_next_label);
                 hostedSize[0] = hosted[0].getTextSize();
+                circleEditor.body.findViewWithTag("widget.customize").performClick();
                 circleEditor.body.findViewWithTag("widget.size.120").performClick();
                 View largeCircle = circleEditor.body.findViewWithTag("widget.preview").findViewById(R.id.widget_root);
                 largeCircle.measure(edge, edge);
@@ -154,6 +156,7 @@ final class WidgetHostCheck {
                     () -> {
                         PhoneUiCheck.check(((Button)cancelled.getWindow().getDecorView().findViewWithTag("widget.add"))
                                 .getText().toString().equals(cancelled.t("widget_add")),"A new widget must offer Add");
+                        cancelled.body.findViewWithTag("widget.customize").performClick();
                         for (String layout : WidgetOptions.LAYOUTS) {
                             cancelled.body.findViewWithTag("widget.layout." + layout).performClick();
                             if (layout.equals("circle")) {
@@ -164,7 +167,7 @@ final class WidgetHostCheck {
                             }
                             PhoneUiCheck.check((cancelled.body.findViewById(R.id.widget_strip).getVisibility()==View.VISIBLE)==layout.equals("strip")
                                     && (cancelled.body.findViewById(R.id.widget_prayers).getVisibility()==View.VISIBLE)==layout.equals("day"),
-                                    "Initial presentation selector previewed another widget: "+layout);
+                                    "Widget type previewed another widget: "+layout);
                         }
                         cancelled.body.findViewWithTag("widget.layout.next").performClick();
                         cancelled.back();
@@ -188,6 +191,7 @@ final class WidgetHostCheck {
                         PhoneUiCheck.check(((Button)config.getWindow().getDecorView().findViewWithTag("widget.add"))
                                 .getText().toString().equals(config.t("widget_update")),"Editing a placed widget still offers Add instead of Update");
                         config.body.findViewWithTag("widget.layout.next").performClick();
+                        config.body.findViewWithTag("widget.customize").performClick();
                         config.body.findViewWithTag("widget.size.120").performClick();
                         ((SeekBar) config.body.findViewWithTag("widget.opacity")).setProgress(42);
                         PhoneUiCheck.check(((ImageView) config.body.findViewById(R.id.widget_backdrop)).getImageAlpha() == 107
@@ -467,7 +471,7 @@ final class WidgetHostCheck {
             android.content.Context context = a.getApplicationContext();
             float font = Math.max(1f,context.getResources().getConfiguration().fontScale);
             for (int[] size : new int[][] {{140,500,0},{Math.round(500*font),Math.round(150*font),1},
-                    {Math.round(500*font),Math.round(250*font),0},
+                    {Math.round(340*font),Math.round(180*font),0},{Math.round(500*font),Math.round(250*font),1},
                     {Math.round(300*font),Math.round(400*font),2}}) {
                 android.os.Bundle bounds = new android.os.Bundle();
                 setBounds(bounds,size[0],size[1]);
@@ -502,7 +506,12 @@ final class WidgetHostCheck {
             }
             try { stripNextPrayer(a); stripImage[0] = stripDatesAndHeight(a, capture); minimumNext(a); } catch (Exception invalid) { throw new AssertionError(invalid); }
             int widthDp = Math.round(363 * font), heightDp = Math.round(200 * font);
-            View pair = WidgetRenderer.create(context, new WidgetOptions(), widthDp, heightDp)
+            View columns = WidgetRenderer.create(context, new WidgetOptions(), widthDp, heightDp)
+                    .apply(context, new FrameLayout(a));
+            PhoneUiCheck.check(((LinearLayout) columns.findViewById(R.id.widget_prayers)).getChildCount() == 3
+                            && columns.findViewById(R.id.widget_prayer_pair) != null,
+                    "A short, wide timetable must keep the whole day in two columns");
+            View pair = WidgetRenderer.create(context, new WidgetOptions(), Math.round(340 * font), Math.round(160 * font))
                     .apply(context, new FrameLayout(a));
             PhoneUiCheck.check(pair.findViewById(R.id.widget_following) != null
                             && ((ImageView) pair.findViewById(R.id.widget_next_icon)).getDrawable() != null

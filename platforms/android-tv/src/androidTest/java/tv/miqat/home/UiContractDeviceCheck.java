@@ -81,7 +81,7 @@ final class UiContractDeviceCheck {
                 SharedPreferences.Editor fixture = prefs.edit().remove(AboutActivity.AUTO_UPDATES);
                 if (language.equals("ar")) fixture.remove("digits"); else fixture.putString("digits", "");
                 check(fixture.putString("locale", language).putString("theme", "mihrab")
-                    .remove("theme_json").remove(Prefs.ADHAN_VOLUME).remove(Prefs.SCHEDULED_ALERTS).commit(), "Set test prerequisites");
+                    .remove("theme_json").remove(Appearance.MODE).remove(Prefs.ADHAN_VOLUME).remove(Prefs.SCHEDULED_ALERTS).commit(), "Set test prerequisites");
                 active[0] = (SettingsActivity) test.startActivitySync(new Intent(test.getTargetContext(), SettingsActivity.class)
                     .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
                 test.waitForIdleSync();
@@ -98,8 +98,8 @@ final class UiContractDeviceCheck {
                 onMain(test, () -> check((int) field(active[0], "section") == 2 && ((FocusTile[]) field(active[0], "nav"))[2].isFocused(), "Native sidebar focus previews Radio without OK"));
                 Set<String> previewed = new LinkedHashSet<>();
                 collect(test, active[0], previewed, "radio", layout);
-                check(previewed.containsAll(List.of("radio.station", "radio.play", "radio.stop")),
-                    "Focused Radio section renders the station picker and separate Play and Stop buttons");
+                check(previewed.contains("radio.station") && previewed.contains("radio.playback"),
+                    "Focused Radio section renders the station picker and one switch");
                 key(test, active[0], KeyEvent.KEYCODE_DPAD_UP);
                 onMain(test, () -> check((int) field(active[0], "section") == 1 && (boolean) field(active[0], "onNav"), "Up previews Reminders and retains sidebar focus"));
                 key(test, active[0], language.equals("ar") ? KeyEvent.KEYCODE_DPAD_LEFT : KeyEvent.KEYCODE_DPAD_RIGHT);
@@ -125,14 +125,13 @@ final class UiContractDeviceCheck {
                 key(test, active[0], KeyEvent.KEYCODE_BACK);
                 check(prefs.getInt(Prefs.ADHAN_VOLUME, -1) == 95, "Back retains Adhan volume");
                 key(test, active[0], KeyEvent.KEYCODE_DPAD_DOWN);
+                checkSectionPress(test, active[0], KeyEvent.KEYCODE_DPAD_DOWN, 3);
                 key(test, active[0], KeyEvent.KEYCODE_DPAD_DOWN);
-                checkSectionPress(test, active[0], KeyEvent.KEYCODE_DPAD_DOWN, 4);
-                key(test, active[0], KeyEvent.KEYCODE_DPAD_DOWN);
-                checkSectionPress(test, active[0], KeyEvent.KEYCODE_DPAD_UP, 4);
+                checkSectionPress(test, active[0], KeyEvent.KEYCODE_DPAD_UP, 3);
                 onMain(test, () -> ((FocusTile[]) field(active[0], "nav"))[0].requestFocus());
                 test.waitForIdleSync();
                 Set<String> bound = new LinkedHashSet<>();
-                String[] sections = {"prayer", "reminders", "radio", "display", "appearance", "network", "device"};
+                String[] sections = {"prayer", "reminders", "radio", "appearance", "display", "network", "device"};
                 for (int section = 0; section < 7; section++) {
                     collect(test, active[0], bound, sections[section], layout);
                     trace.append(language).append(':').append(section).append(' ').append(bound).append('\n');
@@ -159,7 +158,7 @@ final class UiContractDeviceCheck {
                         key(test, active[0], KeyEvent.KEYCODE_BACK);
                     }
                     if (section == 2) checkRadioPlayback(test, active[0], prefs);
-                    if (section == 3) {
+                    if (section == 4) {
                         checkClockScreen(test, active[0], prefs);
                         checkDigits(test, active[0], prefs, language);
                         checkDockTimeout(test, active[0], prefs);
@@ -173,92 +172,11 @@ final class UiContractDeviceCheck {
                         .putString("background", "solid").putInt("lighting", 80).commit(), "Set appearance prerequisites");
                 key(test, active[0], KeyEvent.KEYCODE_DPAD_UP);
                 key(test, active[0], KeyEvent.KEYCODE_DPAD_UP);
+                key(test, active[0], KeyEvent.KEYCODE_DPAD_UP);
                 key(test, active[0], KeyEvent.KEYCODE_DPAD_CENTER);
                 int towardStart = language.equals("ar") ? KeyEvent.KEYCODE_DPAD_RIGHT : KeyEvent.KEYCODE_DPAD_LEFT;
                 int towardEnd = language.equals("ar") ? KeyEvent.KEYCODE_DPAD_LEFT : KeyEvent.KEYCODE_DPAD_RIGHT;
-                onMain(test, () -> {
-                    SettingsActivity.Row presets = appearanceRow(active[0], 0);
-                    check(presets.contract.getId().equals("appearance.presets")
-                            && !presets.control.getChildAt(0).isSelected(), "The first row shows presets without marking a customised look");
-                    verifyLeadingCards(presets);
-                    check(appearanceRow(active[0], 2).contract.getId().equals("appearance.apply"), "Customize starts collapsed");
-                });
-                key(test, active[0], KeyEvent.KEYCODE_DPAD_DOWN);
-                key(test, active[0], KeyEvent.KEYCODE_DPAD_CENTER);
-                key(test, active[0], KeyEvent.KEYCODE_DPAD_DOWN);
-                onMain(test, () -> verifyLeadingCards(appearanceRow(active[0], 2)));
-                key(test, active[0], towardEnd);
-                verifyThemeDraft(test, active[0], prefs);
-                key(test, active[0], KeyEvent.KEYCODE_DPAD_DOWN);
-                key(test, active[0], KeyEvent.KEYCODE_DPAD_DOWN);
-                key(test, active[0], KeyEvent.KEYCODE_DPAD_CENTER);
-                check(prefs.getString("theme", "").equals("aurora")
-                        && prefs.getString("background", "").equals("solid") && prefs.getInt("lighting", -1) == 80,
-                        "Apply persists the previewed theme with its independent background and lighting");
-                onMain(test, () -> check(appearanceRow(active[0], 0).selected() == 0,
-                        "Applying a custom theme keeps the Presets position"));
-                key(test, active[0], KeyEvent.KEYCODE_BACK);
-                key(test, active[0], KeyEvent.KEYCODE_DPAD_CENTER);
-                key(test, active[0], KeyEvent.KEYCODE_DPAD_DOWN);
-                key(test, active[0], KeyEvent.KEYCODE_DPAD_DOWN);
-                key(test, active[0], towardEnd);
-                key(test, active[0], KeyEvent.KEYCODE_BACK);
-                key(test, active[0], KeyEvent.KEYCODE_DPAD_DOWN);
-                key(test, active[0], KeyEvent.KEYCODE_DPAD_UP);
-                check(prefs.getString("theme", "").equals("aurora"), "Leaving Appearance discards the unconfirmed theme");
-                key(test, active[0], KeyEvent.KEYCODE_DPAD_CENTER);
-                key(test, active[0], towardEnd);
-                key(test, active[0], towardEnd);
-                onMain(test, () -> check("theme".equals(UiContract.INSTANCE.choices("appearance.background")
-                        [(int) field(active[0], "backgroundChoice")]) && (int) field(active[0], "lightChoice") == 80
-                        && appearanceRow(active[0], 0).control.getChildAt(1).isSelected()
-                        && prefs.getString("theme", "").equals("aurora") && prefs.getString("background", "").equals("solid"),
-                        "Browsing Presets previews both parts, preserves lighting and leaves the saved look alone"));
-                key(test, active[0], KeyEvent.KEYCODE_DPAD_DOWN);
-                key(test, active[0], KeyEvent.KEYCODE_DPAD_CENTER);
-                onMain(test, () -> {
-                    check(appearanceRow(active[0], 2).contract.getId().equals("appearance.theme")
-                            && appearanceRow(active[0], 3).contract.getId().equals("appearance.background")
-                            && appearanceRow(active[0], 4).contract.getId().equals("appearance.apply"),
-                            "Customize unfolds Theme and Background above Apply theme");
-                    View countdown = appearanceRow(active[0], 5).tile;
-                    android.view.ViewGroup parent = (android.view.ViewGroup) countdown.getParent();
-                    check(active[0].t.homeLayout().contentEquals(((android.widget.TextView)
-                            parent.getChildAt(parent.indexOfChild(countdown) - 1)).getText()), "Home layout starts a separate section after Apply theme");
-                });
-                key(test, active[0], KeyEvent.KEYCODE_DPAD_DOWN);
-                key(test, active[0], KeyEvent.KEYCODE_DPAD_DOWN);
-                key(test, active[0], towardStart);
-                onMain(test, () -> {
-                    SettingsActivity.Row background = appearanceRow(active[0], 3);
-                    verifyLeadingCards(background);
-                    check(background.control.getChildAt(0).isSelected(), "The first background card carries selection");
-                    SettingsActivity.Row presets = appearanceRow(active[0], 0);
-                    check(presets.selected() == 2 && !presets.control.getChildAt(1).isSelected(),
-                            "A different Background keeps the browsed preset in place and clears its match");
-                });
-                key(test, active[0], KeyEvent.KEYCODE_DPAD_UP);
-                key(test, active[0], towardEnd);
-                onMain(test, () -> check(appearanceRow(active[0], 0).selected() == 2,
-                        "Changing Theme keeps the browsed preset in place"));
-                key(test, active[0], KeyEvent.KEYCODE_DPAD_DOWN);
-                key(test, active[0], KeyEvent.KEYCODE_DPAD_DOWN);
-                key(test, active[0], KeyEvent.KEYCODE_DPAD_DOWN);
-                key(test, active[0], towardStart); key(test, active[0], towardStart);
-                for (int mode = 0; mode < 3; mode++) {
-                    check(Prefs.homeCountdown(active[0]) == mode, "Visit countdown mode " + mode);
-                    collect(test, active[0], bound, "appearance", layout);
-                    if (mode < 2) key(test, active[0], towardEnd);
-                }
-                check(Prefs.homeCountdown(test.getTargetContext()) == 2
-                        && prefs.getString("background", "").equals("solid"), "Countdown saves immediately while the appearance stays a draft");
-                key(test, active[0], KeyEvent.KEYCODE_DPAD_UP);
-                key(test, active[0], KeyEvent.KEYCODE_DPAD_CENTER);
-                onMain(test, () -> {
-                    SettingsActivity.Row presets = appearanceRow(active[0], 0);
-                    check(prefs.getString("theme", "").equals("forest") && presets.selected() == 2
-                            && !presets.control.getChildAt(1).isSelected(), "Applying the custom look preserves the last preset position");
-                });
+                checkAppearance(test, active[0], prefs, bound, layout, towardStart, towardEnd);
                 key(test, active[0], KeyEvent.KEYCODE_BACK);
                 bound.addAll(PrayerUiDeviceCheck.run(test, active[0], layout));
                 bound.addAll(FavouriteUiDeviceCheck.run(test));
@@ -791,12 +709,12 @@ final class UiContractDeviceCheck {
                 onMain(test, () -> {
                     activity.loadSettings(null);
                     activity.build();
-                    ((FocusTile[]) field(activity, "nav"))[4].requestFocus();
+                    ((FocusTile[]) field(activity, "nav"))[3].requestFocus();
                 });
                 key(test, activity, KeyEvent.KEYCODE_DPAD_CENTER);
                 int[] rows = new int[1];
                 onMain(test, () -> rows[0] = ((List<?>) field(activity, "rows")).size());
-                for (int index = 1; index < rows[0]; index++) key(test, activity, KeyEvent.KEYCODE_DPAD_DOWN);
+                for (int index = 1; index < rows[0] - 2; index++) key(test, activity, KeyEvent.KEYCODE_DPAD_DOWN);
                 onMain(test, () -> {
                     SettingsActivity.Row home = appearanceRow(activity, rows[0] - 1);
                     check(home.contract.getId().equals("appearance.home") && home.tile.isFocused()
@@ -1061,7 +979,7 @@ final class UiContractDeviceCheck {
                 onMain(test, () -> {
                     settings.loadSettings(null);
                     settings.build();
-                    ((FocusTile[]) field(settings, "nav"))[3].requestFocus();
+                    ((FocusTile[]) field(settings, "nav"))[4].requestFocus();
                 });
                 key(test, settings, KeyEvent.KEYCODE_DPAD_CENTER);
                 int last = ((List<?>) field(settings, "rows")).size() - 1;
@@ -1495,19 +1413,139 @@ final class UiContractDeviceCheck {
         test.waitForIdleSync();
     }
 
-    private static void verifyThemeDraft(Instrumentation test, SettingsActivity settings, SharedPreferences prefs) {
+    /** Try a look on the whole page, cancel it, apply it, and make custom colours, all by remote. */
+    private static void checkAppearance(Instrumentation test, SettingsActivity settings, SharedPreferences prefs,
+            Set<String> bound, JSONObject layout, int towardStart, int towardEnd) {
+        int down = KeyEvent.KEYCODE_DPAD_DOWN, up = KeyEvent.KEYCODE_DPAD_UP, ok = KeyEvent.KEYCODE_DPAD_CENTER;
+        focused(test, settings, "appearance.mode", "Light or dark comes first");
+        int dark = Palette.LAPIS_900;
+        key(test, settings, towardEnd);
+        check(prefs.getString(Appearance.MODE, "").equals("light") && Palette.LAPIS_900 != dark
+                && tv.miqat.core.LightPalette.INSTANCE.isLight(Palette.LAPIS_900), "Light saves and shows at once");
+        focused(test, settings, "appearance.mode", "Changing the mode keeps focus");
+        key(test, settings, towardStart);
+        check(prefs.getString(Appearance.MODE, "").equals("dark") && Palette.LAPIS_900 == dark, "Dark returns");
+
+        key(test, settings, down);
+        focused(test, settings, "appearance.presets", "Themes follow the mode");
         onMain(test, () -> {
-            SettingsActivity.Row theme = appearanceRow(settings, 2);
-            check(theme.contract.getId().equals("appearance.theme") && theme.selected() == 1
-                    && theme.control.getChildAt(1).isSelected() && !theme.control.getChildAt(0).isSelected()
+            verifyLeadingCards(row(settings, "appearance.presets"));
+            check(!row(settings, "appearance.apply").tile.isShown(), "Nothing to apply yet");
+        });
+        collect(test, settings, bound, "appearance", layout);
+        key(test, settings, towardEnd);
+        key(test, settings, towardEnd);
+        settle(test, settings);
+        focused(test, settings, "appearance.presets", "Trying a theme keeps focus on its card");
+        onMain(test, () -> check(Palette.LAPIS_900 != dark && prefs.getString("theme", "").equals("mihrab")
+                && row(settings, "appearance.apply").tile.isShown() && row(settings, "appearance.cancel").tile.isShown(),
+                "The page wears the browsed theme before it is saved"));
+        key(test, settings, ok);
+        focused(test, settings, "appearance.apply", "OK on a theme goes to Apply");
+        key(test, settings, towardStart);
+        focused(test, settings, "appearance.cancel", "Cancel is beside Apply");
+        key(test, settings, down);
+        focused(test, settings, "appearance.presets", "Down returns to the theme");
+        key(test, settings, ok);
+        key(test, settings, towardStart);
+        key(test, settings, ok);
+        settle(test, settings);
+        focused(test, settings, "appearance.presets", "Cancel returns to the themes");
+        check(Palette.LAPIS_900 == dark && prefs.getString("theme", "").equals("mihrab"), "Cancel restores the saved look");
+
+        key(test, settings, towardEnd);
+        settle(test, settings);
+        key(test, settings, KeyEvent.KEYCODE_BACK);
+        settle(test, settings);
+        onMain(test, () -> check((boolean) field(settings, "onNav") && Palette.LAPIS_900 == dark
+                && prefs.getString("theme", "").equals("mihrab"), "Back discards the unconfirmed theme"));
+
+        key(test, settings, ok);
+        key(test, settings, down);
+        key(test, settings, down);
+        focused(test, settings, "appearance.advanced", "Customize follows Themes");
+        key(test, settings, ok);
+        key(test, settings, down);
+        focused(test, settings, "appearance.theme", "Customize unfolds the colours");
+        onMain(test, () -> verifyLeadingCards(row(settings, "appearance.theme")));
+        key(test, settings, towardEnd);
+        settle(test, settings);
+        onMain(test, () -> {
+            SettingsActivity.Row theme = row(settings, "appearance.theme");
+            check(theme.selected() == 1 && theme.control.getChildAt(1).isSelected() && !theme.control.getChildAt(0).isSelected()
                     && !theme.control.getChildAt(2).isSelected(), "Only the centered theme card is selected");
-            android.view.ViewGroup selected = (android.view.ViewGroup) theme.control.getChildAt(1);
-            check(((android.view.ViewGroup) selected.getChildAt(0)).getChildCount() == 4,
-                    "Theme cards show palette swatches");
             check("solid".equals(UiContract.INSTANCE.choices("appearance.background")[(int) field(settings, "backgroundChoice")])
                     && (int) field(settings, "lightChoice") == 80, "Theme preserves background and lighting");
-            check(prefs.getString("theme", "").equals("mihrab"), "Browsing themes leaves the saved palette alone");
-            check(appearanceRow(settings, 0).selected() == 0, "Browsing Theme leaves the Presets position alone");
+        });
+        key(test, settings, ok);
+        key(test, settings, ok);
+        settle(test, settings);
+        check(prefs.getString("theme", "").equals("aurora") && prefs.getString("background", "").equals("solid")
+                && prefs.getInt("lighting", -1) == 80, "Apply saves the theme with its own background and lighting");
+        focused(test, settings, "appearance.theme", "Apply returns to the row");
+
+        key(test, settings, down);
+        focused(test, settings, "appearance.background", "Background follows the colours");
+        key(test, settings, down);
+        focused(test, settings, "appearance.palette", "Make your own follows Background");
+        key(test, settings, ok);
+        settle(test, settings);
+        focused(test, settings, "appearance.palette", "Opening the colours keeps focus");
+        key(test, settings, down);
+        int accent = Palette.GOLD_400;
+        key(test, settings, towardEnd);
+        key(test, settings, towardEnd);
+        settle(test, settings);
+        focused(test, settings, "palette.accent", "Accent swatches come first");
+        check(Palette.GOLD_400 != accent && prefs.getString("theme", "").equals("aurora"), "A swatch recolours the page as a draft");
+        key(test, settings, down);
+        int swatch = Palette.GOLD_400;
+        for (int i = 0; i < 6; i++) key(test, settings, towardEnd);
+        settle(test, settings);
+        focused(test, settings, "palette.accent-hue", "The hue bar keeps focus");
+        check(Palette.GOLD_400 != swatch, "The hue bar recolours the page");
+        key(test, settings, down);
+        int page = Palette.LAPIS_900;
+        key(test, settings, towardEnd);
+        key(test, settings, towardEnd);
+        settle(test, settings);
+        focused(test, settings, "palette.page", "Page swatches follow");
+        check(Palette.LAPIS_900 != page, "A page swatch recolours the page");
+        key(test, settings, ok);
+        key(test, settings, ok);
+        settle(test, settings);
+        check(prefs.getString("theme", "").equals("custom") && prefs.getString("theme_json", "").contains("gold-400"),
+                "Apply saves the custom colours");
+
+        for (int mode = 0; mode < 3; mode++) {
+            int wanted = mode;
+            check(prefs.edit().putInt("home_countdown", wanted).commit(), "Set countdown mode");
+            onMain(test, () -> { settings.loadSettings(null); settings.build(); });
+            test.waitForIdleSync();
+            onMain(test, () -> check(Prefs.homeCountdown(settings) == wanted && row(settings, "appearance.countdown").selected() == wanted,
+                    "Visit countdown mode " + wanted));
+            collect(test, settings, bound, "appearance", layout);
+        }
+        onMain(test, () -> {
+            View countdown = row(settings, "appearance.countdown").tile;
+            ViewGroup parent = (ViewGroup) countdown.getParent();
+            check(settings.t.homeLayout().contentEquals(((android.widget.TextView)
+                    parent.getChildAt(parent.indexOfChild(countdown) - 1)).getText()), "Home layout starts a separate section");
+        });
+    }
+
+    /** Waits until the page has taken the colours of the last choice. */
+    private static void settle(Instrumentation test, SettingsActivity settings) {
+        SystemClock.sleep(260);
+        test.waitForIdleSync();
+        onMain(test, () -> { });
+    }
+
+    private static void focused(Instrumentation test, SettingsActivity settings, String id, String message) {
+        onMain(test, () -> {
+            View view = settings.getCurrentFocus();
+            String at = view != null && view.getTag() instanceof SettingsActivity.Row found ? found.contract.getId() : "elsewhere";
+            check(at.equals(id), message + " (focus on " + at + ")");
         });
     }
 
@@ -1639,7 +1677,7 @@ final class UiContractDeviceCheck {
                         key(test, settings, KeyEvent.KEYCODE_BACK);
                     }
                 }
-                if (index == 4) {
+                if (index == 3) {
                     onMain(test, () -> {
                         row(settings, "appearance.advanced").open();
                         checkDefault(settings, row(settings, "appearance.theme"), layout);
@@ -1665,9 +1703,9 @@ final class UiContractDeviceCheck {
             boolean matches = switch (expected.optString("defaultSource")) {
                 case "unset-bearing" -> settings.t.notSet().equals(row.value());
                 case "live-playback" -> row.on() == Radio.on();
-                case "active-preset-lighting" -> row.amount() == Appearance.style(settings,
+                case "active-preset-lighting" -> row.amount() == Appearance.style(settings, new Appearance.Look(
                         layout.optJSONObject("appearance.theme").optString("default"),
-                        layout.optJSONObject("appearance.background").optString("default"), -1).lighting;
+                        layout.optJSONObject("appearance.background").optString("default"), "", false), -1).lighting;
                 default -> false;
             };
             check(matches, "Wrong fresh default source for " + id);
@@ -1746,15 +1784,19 @@ final class UiContractDeviceCheck {
             ViewGroup list = (ViewGroup) field(settings, "rowList");
             List<View> editors = new ArrayList<>();
             collectEditors(settings.root, list, editors);
+            List<?> order = (List<?>) field(settings, "rows");
+            editors.sort(java.util.Comparator.comparingInt(view -> order.indexOf(view.getTag())));
+            boolean draft = (boolean) field(settings, "appearanceDirty");
             for (View view : editors) {
-                check(view.getParent() == list, "Misplaced editor on " + section);
+                boolean bar = view.getParent() == field(settings, "appearanceBar");
+                check(bar || view.getParent() == list, "Misplaced editor on " + section);
                 check(view.getTag() instanceof SettingsActivity.Row, "Untagged editor on " + section);
                 SettingsActivity.Row row = (SettingsActivity.Row) view.getTag();
                 String id = row.contract.getId();
                 check(found.add(id), "Duplicate real binding: " + id);
                 checkOrder(section, found, layout);
                 JSONObject expected = layout.optJSONObject(id);
-                check(view.isAttachedToWindow() && view.isShown() && view.isFocusable(), "Expected a visible, focusable " + id);
+                check(view.isAttachedToWindow() && view.isShown() == (!bar || draft) && view.isFocusable(), "Expected a visible, focusable " + id);
                 if (row.contract.getKind().equals("choice")) {
                     JSONObject branch = modeRow(expected, settings);
                     List<String> choices = new ArrayList<>();
@@ -1764,9 +1806,6 @@ final class UiContractDeviceCheck {
                                 "Expected an inactive placeholder: " + id);
                     } else {
                         choices.addAll(Arrays.asList(strings(branch.optJSONArray("choices"))));
-                        JSONObject conditions = expected.optJSONObject("choiceCondition");
-                        if (conditions != null && !Prefs.of(settings).contains("theme_json"))
-                            conditions.keys().forEachRemaining(choices::remove);
                     }
                     UiContract.INSTANCE.validatePresentedChoices(id, row.keys(), choices.toArray(new String[0]));
                 }

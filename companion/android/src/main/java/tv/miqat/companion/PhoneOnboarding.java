@@ -33,16 +33,16 @@ final class PhoneOnboarding {
 
     void background(LinearLayout shell) {
         PhoneStore settings = a.phoneUi.settings;
-        if (style()) a.phoneUi.appearance.background(shell, settings);
+        if (style()) a.phoneUi.appearance.background(shell, a.phoneUi.displayedAppearance);
         else {
             try {
-                int shade = settings != null && settings.customTheme()
+                int shade = settings != null && (settings.customTheme() || settings.light)
                         ? PhoneTheme.artworkShade(settings.colors(), a.ground, 0x55)
                         : (a.ground & 0xffffff) | 0x55000000;
                 shell.setBackground(
                         new android.graphics.drawable.LayerDrawable(
                                 new android.graphics.drawable.Drawable[] {
-                                    settings != null && !settings.customTheme()
+                                    settings != null
                                             ? new tv.miqat.ui.Stillwater(a.ground, a.surface, a.accent, 2)
                                             : new PhoneBackdrop(PhoneBackdrop.read(a, "miqat_signature")),
                                     new android.graphics.drawable.ColorDrawable(shade)
@@ -91,6 +91,7 @@ final class PhoneOnboarding {
             a.body.setGravity(android.view.Gravity.CENTER);
             ImageView mark = new ImageView(a);
             mark.setImageResource(R.drawable.miqat_mark);
+            if (tv.miqat.core.LightPalette.INSTANCE.isLight(a.ground)) mark.setColorFilter(a.accent);
             mark.setContentDescription(a.ar ? "ميقات" : "Miqat");
             a.body.addView(mark, new LinearLayout.LayoutParams(-1, a.views.dp(150)));
             TextView title = a.views.heading(a.t("setup_welcome"));

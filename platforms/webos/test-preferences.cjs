@@ -18,8 +18,10 @@ module.exports = function checkPreferences(core) {
   assert.equal(retired.appearanceCycle, 0);
   assert.equal(retired.focusLighting, false);
   assert.equal(retired.reduceMotion, false);
+  assert.equal(retired.mode, 'dark', 'saved data from before light mode stays dark');
+  assert.equal(core.prefs({mode: 'light'}).mode, 'light');
   assert.equal(core.lighting(core.prefs({lighting:0, theme:'aurora'})), 0);
-  for (const bad of [{lighting:-2}, {lighting:101}, {lighting:'0'}, {appearanceCycle:1},
+  for (const bad of [{mode:'auto'}, {mode:null}, {lighting:-2}, {lighting:101}, {lighting:'0'}, {appearanceCycle:1},
     {appearanceCycle:'15'}, {focusLighting:1}, {reduceMotion:null}]) {
     assert.throws(() => core.prefs(bad), /Invalid/);
   }
@@ -42,6 +44,8 @@ module.exports = function checkPreferences(core) {
   assert.deepEqual(Array.from(core.mergePrefs(otherAppearance, baseline, appearance).conflicts), ['homeLayout']);
   otherAppearance.homeLayout = baseline.homeLayout; otherAppearance.mihrabOpacity = 70;
   assert.deepEqual(Array.from(core.mergePrefs(otherAppearance, baseline, appearance).conflicts), ['mihrabOpacity'], 'opacity shares the appearance conflict group');
+  otherAppearance.mihrabOpacity = baseline.mihrabOpacity; otherAppearance.mode = 'light';
+  assert.deepEqual(Array.from(core.mergePrefs(otherAppearance, baseline, appearance).conflicts), ['mode'], 'light or dark shares the appearance conflict group');
   const offsets = core.prefs(baseline), otherOffsets = core.prefs(baseline);
   offsets.offsets[0] = 4; otherOffsets.offsets[2] = -3; offsets.bells[0] = false; otherOffsets.bells[2] = false;
   const perPrayer = core.mergePrefs(otherOffsets, baseline, offsets);

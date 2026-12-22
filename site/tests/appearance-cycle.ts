@@ -2,8 +2,9 @@ import assert from 'node:assert/strict';
 import { armCycle, cycleAppearance, CYCLE_MINUTES } from '../src/lib/appearance-cycle';
 import { DEFAULT_PREFS } from '../src/lib/data';
 import { makeCtx } from '../src/lib/ctx';
-import { rowsFor, rowsHtml, pick, openAppearance, changeAppearance, APPEARANCE, savedDraft, moveDraft, commit } from '../src/screens/settings';
-import { backgroundOf, THEMES, BACKGROUNDS } from '../src/scripts/appearance';
+import { rowsFor, rowsHtml, navHtml, sectionName, changePalette, ownPalette, pick, openAppearance, changeAppearance, APPEARANCE, savedDraft, moveDraft, commit } from '../src/screens/settings';
+import { backgroundOf, authoredColors, shownColors, validPalette, THEMES, BACKGROUNDS } from '../src/scripts/appearance';
+import { loadPrefs } from '../src/scripts/live';
 
 const now = 1_800_000_000_000;
 assert.deepEqual(CYCLE_MINUTES, [0, 15, 30]);
@@ -76,9 +77,9 @@ for (const language of ['ar','en'] as const) {
   assert.equal(tuned.preset, 'forest', 'Theme changes leave the Presets carousel in place');
   const customized = changeAppearance(tuned, 'background', BACKGROUNDS.indexOf('moon_lake'), preset);
   assert.equal(backgroundOf(customized), 'moon_lake', 'manual customization remains available');
-  assert.deepEqual(rowsFor(ctx, APPEARANCE).slice(0, 3).map(row => row.id), ['preset', 'customize', 'applyTheme']);
-  assert.deepEqual(rowsFor(ctx, APPEARANCE, false, false, true).slice(0, 6).map(row => row.id),
-    ['preset', 'customize', 'theme', 'background', 'applyTheme', 'homeCountdown']);
+  assert.deepEqual(rowsFor(ctx, APPEARANCE).slice(0, 4).map(row => row.id), ['mode', 'preset', 'customize', 'homeCountdown']);
+  assert.deepEqual(rowsFor(ctx, APPEARANCE, false, false, true).slice(0, 7).map(row => row.id),
+    ['mode', 'preset', 'customize', 'theme', 'background', 'palette', 'homeCountdown']);
   assert.equal((rowsHtml(ctx, APPEARANCE).match(/data-appearance-art="preset"/g) ?? []).length, 3);
 }
 
@@ -103,3 +104,50 @@ for (const lang of ['ar','en'] as const) {
   const c = makeCtx(lang, {...DEFAULT_PREFS, background:'miqat_quiet'}, new Date(now));
   assert.equal(backgroundOf(c.prefs), 'miqat_quiet', 'manual quiet choice remains selected');
 }
+
+// Light or dark, custom colours and the side list.
+for (const lang of ['ar','en'] as const) {
+  const c = makeCtx(lang, DEFAULT_PREFS, new Date(now));
+  const names = Array.from({length: 7}, (_, i) => sectionName(c.t, i));
+  assert.deepEqual(names, ['sectionPrayer', 'sectionReminders', 'sectionRadio', 'sectionAppearance', 'sectionDisplay'].map(c.t.s)
+    .concat(names[5], c.t.s('sectionDevice')));
+  assert.deepEqual([...navHtml(c.t, 0).matchAll(/top:(\d+)px/g)].map(m => +m[1]), [152, 238, 324, 438, 524, 638, 724], 'a gap opens each group');
+  const mode = rowsFor(c, APPEARANCE)[0];
+  assert.deepEqual(mode.segs, c.t.list('lookModes').slice(0, 2));
+  assert.equal(mode.selected, 0, 'dark is the default');
+  const bright = pick(c, 'mode', 1)!;
+  assert.equal(bright.mode, 'light');
+
+  const own = {...DEFAULT_PREFS, theme:'custom', customPalette: ownPalette({...DEFAULT_PREFS, theme:'forest'})};
+  assert.deepEqual(own.customPalette, authoredColors({...DEFAULT_PREFS, theme:'forest'}), 'a custom theme starts from the theme on show');
+  const rows = rowsFor({...c, prefs:own}, APPEARANCE, false, false, true);
+  assert.deepEqual(rows.slice(5, 9).map(r => r.id), ['accent', 'accentHue', 'page', 'pageHue']);
+  for (const row of rows.slice(5, 9)) {
+    const changed = changePalette(own, row, row.kind === 'hue' ? 200 : 2);
+    assert.ok(validPalette(changed.customPalette), row.id + ' keeps text readable');
+    assert.notDeepEqual(changed.customPalette, own.customPalette);
+    if (row.kind === 'swatches') assert.equal(rowsFor({...c, prefs:changed}, APPEARANCE, false, false, true).find(r => r.id === row.id)!.selected, 2);
+    const light = rowsFor({...c, prefs:{...own, mode:'light'}}, APPEARANCE, false, false, true).find(r => r.id === row.id)!;
+    assert.notDeepEqual(light.colors, row.colors, 'pickers show the colour the page will use');
+  }
+}
+const luminance = (color: string) => [1, 3, 5].reduce((sum, i) => sum + parseInt(color.slice(i, i + 2), 16), 0);
+for (const theme of THEMES) {
+  const light = shownColors({...DEFAULT_PREFS, theme, mode:'light'});
+  assert.ok(luminance(light['lapis-900']) > luminance(light['plaster-100']), theme + ' has dark text on a light page');
+}
+const saved = Object.getOwnPropertyDescriptor(globalThis, 'localStorage');
+let stored = '';
+Object.defineProperty(globalThis, 'localStorage', {configurable: true, value: {getItem: () => stored}});
+try {
+  stored = '{"theme":"forest"}';
+  assert.equal(loadPrefs().mode, undefined, 'saved settings without a mode still load, dark');
+  assert.equal(loadPrefs().theme, 'forest');
+  stored = '{"mode":"light"}'; assert.equal(loadPrefs().mode, 'light');
+  stored = '{"mode":"auto","theme":"custom","customPalette":{"lapis-900":"red"}}';
+  assert.deepEqual([loadPrefs().mode, loadPrefs().theme, loadPrefs().customPalette], [undefined, undefined, undefined]);
+} finally {
+  if (saved) Object.defineProperty(globalThis, 'localStorage', saved);
+  else Reflect.deleteProperty(globalThis, 'localStorage');
+}
+console.log('Light and dark looks, custom colours and grouped settings passed');

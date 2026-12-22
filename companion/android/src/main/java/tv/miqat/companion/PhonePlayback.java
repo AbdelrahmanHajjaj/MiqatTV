@@ -483,7 +483,7 @@ public final class PhonePlayback extends Service {
                         .setAcceptsDelayedFocusGain(false)
                         .setOnAudioFocusChangeListener(change -> {
                             if (active == this && token == generation && change < 0) {
-                                PhoneRadio.pause();
+                                PhoneRadio.interrupt();
                                 if (preview && !paused) stopSelf();
                             }
                         })

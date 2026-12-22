@@ -18,9 +18,10 @@ import java.util.*;
 final class PhoneStore {
     static final String[] PRAYERS = {"fajr", "sunrise", "dhuhr", "asr", "maghrib", "isha"};
     static final Object LOCK = new Object();
-    // 0.8.1 rejects unknown keys inside values. Keep the two optional visual preferences
+    // 0.8.1 rejects unknown keys inside values. Keep the optional visual preferences
     // outside that map so rolling back preserves prayer alarms and installation consent.
     private static final String[] MOTION_KEYS = {"appearance.sky-motion", "appearance.prayer-glow"};
+    private static final String LOOK_KEY = "appearance.mode", LOOK_RECORD = "look";
     private static final String INSTALL_CONSENT = "installUpdatesAutomatically";
     static final String DETECTED_CITY_PREFIX = "detected:";
     final Map<String, String> values;
@@ -33,8 +34,25 @@ final class PhoneStore {
     final int volume, duration;
     private final JSONObject customColors, activeColors;
     private final String customBackground;
+    /** True while pages, cards and dialogs use the theme's light colours. */
+    final boolean light;
 
     private PhoneStore(PhoneData data, Map<String, String> values, String previousCity) throws IOException, JSONException {
+        this(data, values, previousCity, light(values.get(LOOK_KEY)));
+    }
+
+    private static boolean light(String look) {
+        return "light".equals(look) || "system".equals(look) && !phoneIsDark(android.content.res.Resources.getSystem());
+    }
+
+    static boolean phoneIsDark(android.content.res.Resources resources) {
+        return (resources.getConfiguration().uiMode & android.content.res.Configuration.UI_MODE_NIGHT_MASK)
+                == android.content.res.Configuration.UI_MODE_NIGHT_YES;
+    }
+
+    private PhoneStore(PhoneData data, Map<String, String> values, String previousCity, boolean light)
+            throws IOException, JSONException {
+        this.light = light;
         data.validate(values);
         this.data = data;
         this.values = Collections.unmodifiableMap(new LinkedHashMap<>(values));
@@ -153,6 +171,10 @@ final class PhoneStore {
                 values.put(key, value.toString());
             }
         }
+        if (record.has(LOOK_RECORD)) {
+            if (!(record.get(LOOK_RECORD) instanceof String)) throw new IOException("Invalid look preference");
+            values.put(LOOK_KEY, record.getString(LOOK_RECORD));
+        }
         // Check-only releases ignore this record field and discard it when they save settings.
         if ("true".equals(values.get("about.auto-updates")) && !Boolean.TRUE.equals(record.opt(INSTALL_CONSENT)))
             values.put("about.auto-updates", "false");
@@ -184,13 +206,14 @@ final class PhoneStore {
     String serialize() throws JSONException {
         JSONObject fields = new JSONObject(values);
         JSONObject record = new JSONObject().put("version", data.version).put("values", fields);
-        if (data.version == 19) {
+        if (data.version == 20) {
             JSONObject motion = new JSONObject();
             for (String key : MOTION_KEYS) {
                 motion.put(key, Boolean.parseBoolean(value(key)));
                 fields.remove(key);
             }
-            record.put("version", 18).put("motion", motion);
+            fields.remove(LOOK_KEY);
+            record.put("version", 18).put("motion", motion).put(LOOK_RECORD, value(LOOK_KEY));
         }
         if ("true".equals(values.get("about.auto-updates"))) record.put(INSTALL_CONSENT, true);
         if (value("prayer.location").equals("custom")) record.put("methodCity", methodCity);
@@ -235,11 +258,26 @@ final class PhoneStore {
         return activeColors;
     }
 
+    /** The same settings drawn light or dark, whatever the saved choice. */
+    PhoneStore tone(boolean light) throws IOException, JSONException {
+        return light == this.light ? this : new PhoneStore(data, values, methodCity, light);
+    }
+
+    /** Landscapes, the Adhan screen and media artwork stay dark, with light text over them. */
+    PhoneStore scenic() throws IOException, JSONException {
+        return tone(false);
+    }
+
     boolean customTheme() {
         return value("appearance.theme").equals("custom");
     }
 
     JSONObject colors(String theme) throws JSONException {
+        return light ? PhoneTheme.light(data, theme, authoredColors(theme)) : authoredColors(theme);
+    }
+
+    /** The colours as the theme defines them, before any light version. */
+    JSONObject authoredColors(String theme) throws JSONException {
         return theme.equals("custom") ? Objects.requireNonNull(customColors, "Missing custom palette") : data.colors(theme);
     }
 

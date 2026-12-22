@@ -984,7 +984,7 @@ test('phone radio uses the canonical station catalog and playback actions',()=>{
   const {contract,stations}=generatePhone(platform);
   assert.deepEqual(stations,source);
   const actions=contract.actions.filter(a=>a.section==='radio');
-  const toggles=platform==='ios'?['radio.playback','radio.resume']:['radio.resume'];
+  const toggles=['radio.resume'];
   assert.deepEqual(actions.map(a=>a.id).sort(),['radio.pause','radio.play','radio.station','radio.stop',...toggles].sort());
   assert.deepEqual(actions.find(a=>a.id==='radio.station').choices,source.map(s=>s.id));
   for (const id of toggles) assert.equal(actions.find(a=>a.id===id).kind,'toggle');
@@ -1020,7 +1020,7 @@ test('phone variants keep real platform differences and the six existing offset 
  for (const profile of [android, ios]) {
    const motion = profile.controls.find(control => control.id === 'display.reduce-motion');
    assert.equal(motion.semanticId, 'appearance.reduce-motion');
-   assert.equal(motion.section, 'appearance');
+   assert.equal(motion.section, 'display');
    assert.equal(motion.default, 'false');
    assert.equal(motion.component, 'toggle');
  }

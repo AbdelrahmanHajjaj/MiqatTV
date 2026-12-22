@@ -40,21 +40,21 @@ final class PhoneUiCoverage {
             "phone.test.cancel", "tests.cancel");
     private static final Set<String> STRUCTURAL_TAGS = Set.of(
             "navigation.group", "location.fields", "screen.actions", "calendar.selected-day",
-            "navigation", "navigation.back", "nav.prayers", "qibla.open", "widgets.open", "nav.tvs", "nav.phone-settings", "phone.settings.shortcut",
-            "section.calculation", "section.audio", "section.fasting", "section.permissions",
-            "section.appearance", "section.widgets",
+            "navigation", "navigation.back", "nav.prayers", "nav.calendar", "qibla.open", "widgets.open", "nav.tvs", "nav.phone-settings", "location.settings",
+            "section.calculation", "section.audio", "section.fasting", "section.health",
+            "section.appearance", "section.display", "section.widgets",
             "calendar.grid", "calendar.previous", "calendar.next",
             "calendar.selected.previous-day", "calendar.selected.next-day",
             "country", "location.advanced", "location.confirm", "location.detect", "coordinates.save",
             "phone_latitude", "phone_longitude", "length.preview", "length.stop", "day-overrides", "power-settings",
-            "health.location-settings", "health.notification-permission", "health.notification-settings",
+            "health.location-settings", "health.notification-permission", "health.notification-settings", "health.timing-permission",
             "theme.edit", "theme.import");
     private static final Map<String, Set<String>> SETTINGS_ROUTES = Map.ofEntries(
             Map.entry("files.open", Set.of("phone-settings")),
             Map.entry("device.about", Set.of("phone-settings")),
             Map.entry("device.health", Set.of("phone-settings")),
-            Map.entry("display.language", Set.of("appearance")),
-            Map.entry("reminders.enabled", Set.of("permissions", "health")),
+            Map.entry("display.language", Set.of("display")),
+            Map.entry("reminders.enabled", Set.of("health")),
             Map.entry("reminders.voice", Set.of("default-audio")),
             Map.entry("reminders.volume", Set.of("default-audio")),
             Map.entry("reminders.length-percent", Set.of("default-audio")),
@@ -149,11 +149,10 @@ final class PhoneUiCoverage {
         if (!clickable(view, false)) return null;
         CharSequence title;
         List<String> keys;
-        if (view.getClass() == Button.class && view.getParent() == body) {
+        if (view.getClass() == Button.class && onPage(view, body)) {
             title = ((Button) view).getText();
             keys = switch (screen) {
                 case "phone-settings" -> List.of("phone_reset");
-                case "permissions", "health" -> List.of("phone_permission_exact", "phone_audio");
                 case "calculation" -> List.of("phone_location_settings", "phone_app_settings");
                 case "fasting" -> List.of("phone_location_needed", "phone_permission_notifications",
                         "phone_channel_settings", "phone_permission_exact");
@@ -162,14 +161,21 @@ final class PhoneUiCoverage {
         } else if (view instanceof LinearLayout row && row.getChildAt(1) instanceof TextView label) {
             title = label.getText();
             if (screen.equals("phone-settings") && row.getParent() instanceof View group
-                    && "navigation.group".equals(group.getTag()) && group.getParent() == body)
+                    && group != body && onPage(row, body))
                 keys = List.of("setup_again");
-            else if (screen.equals("audio") && row.getParent() == body)
-                keys = List.of("phone_default_audio_title", "phone_full_screen_access", "phone_permissions", "phone_legacy_quiet");
+            else if (screen.equals("audio") && onPage(row, body))
+                keys = List.of("phone_default_audio_title", "phone_full_screen_access", "phone_legacy_quiet");
             else return null;
         } else return null;
         for (String key : keys) if (data.text(key, language.equals("ar")).contentEquals(title)) return key;
         return null;
+    }
+
+    /** Directly on the page, in one of its cards, or in an inset block inside a card. */
+    private static boolean onPage(View view, View body) {
+        View parent = (View) view.getParent();
+        if (parent != body && !"navigation.group".equals(parent.getTag())) parent = (View) parent.getParent();
+        return parent == body || "navigation.group".equals(parent.getTag()) && parent.getParent() == body;
     }
 
     private boolean belongsOn(String id, String screen) {

@@ -67,7 +67,7 @@ public final class AppearanceCycleDeviceCheck extends Instrumentation {
             check(home.hasWindowFocus(), "Home needs window focus");
             onMain(() -> {
                 String theme = prefs.getString("theme", "mihrab");
-                String background = Appearance.style(home, theme, prefs.getString("background", "theme"), -1).mode;
+                String background = Appearance.style(home, new Appearance.Look(theme, prefs.getString("background", "theme"), "", false), -1).mode;
                 String focus = label(home.getCurrentFocus());
                 String wifi = wifiText(home.root);
                 check(!wifi.isEmpty(), "Wi-Fi label is populated before rotation");

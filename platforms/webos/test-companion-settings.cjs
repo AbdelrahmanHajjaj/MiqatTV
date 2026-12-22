@@ -27,6 +27,9 @@ module.exports = function checkCompanionSettings(adapter, core) {
   assert.equal(adapter.patch(state, baseline, {'prayer.facing':'359'}).prefs.facing, 359);
   assert.equal(baseline['appearance.mihrab-opacity'], '85');
   assert.equal(baseline['appearance.favourites'], 'two_rows');
+  assert.equal(baseline['appearance.mode'], 'dark');
+  assert.equal(adapter.patch(state, baseline, {'appearance.mode':'light'}).prefs.mode, 'light');
+  assert.throws(()=>adapter.patch(state, baseline, {'appearance.mode':'auto'}), /Invalid choice/);
   const classic = adapter.patch(state, baseline, {'appearance.favourites':'classic'}).prefs;
   assert.equal(classic.favouriteRows, 'classic');
   assert.deepEqual(classic.favourites, state.prefs.favourites);

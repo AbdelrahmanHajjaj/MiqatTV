@@ -41,6 +41,31 @@ object ThemePalette {
             panels.all { panel -> text.all { ThemeContrast.ratio(panel, it) >= ThemeContrast.MINIMUM_TEXT_RATIO } }
     }
 
+    /** The light counterpart of a dark palette, in the order of [roles]. */
+    fun light(roles: Array<String>, values: Array<String>): Array<String> =
+        ordered(roles, LightPalette.of(palette(roles, values)))
+
+    fun accentChoices(): Array<String> = CustomPalette.accents.toTypedArray()
+
+    fun pageChoices(): Array<String> = CustomPalette.backgrounds.toTypedArray()
+
+    fun withAccent(roles: Array<String>, values: Array<String>, accent: String): Array<String> =
+        ordered(roles, CustomPalette.withAccent(palette(roles, values), accent))
+
+    fun withPage(roles: Array<String>, values: Array<String>, page: String): Array<String> =
+        ordered(roles, CustomPalette.withBackground(palette(roles, values), page))
+
+    fun hue(color: String): Int = CustomPalette.hue(color)
+
+    fun accentOf(hue: Int): String = CustomPalette.accentOf(hue)
+
+    fun pageOf(hue: Int): String = CustomPalette.backgroundOf(hue)
+
+    private fun palette(roles: Array<String>, values: Array<String>) = roles.zip(values).toMap()
+
+    private fun ordered(roles: Array<String>, colors: Map<String, String>) =
+        Array(roles.size) { colors.getValue(roles[it]) }
+
     fun artworkOpacity(ground: Int, ink: Int, muted: Int, accent: Int, minimum: Int): Int =
         ThemeContrast.artworkOpacity(ground, intArrayOf(ink, muted, accent), minimum).coerceAtMost(255)
 

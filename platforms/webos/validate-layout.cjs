@@ -51,7 +51,9 @@ module.exports = function validateLayout(sections, contract, screens, defaults) 
         requireMatch(JSON.stringify(binding.values) === JSON.stringify(expected), 'Wrong LG UI menu: ' + id + ' on ' + screen.name);
       }
     });
-    if (surface !== 'pairing' && surface !== 'app-menu') ids.forEach(function (id) {
+    // Radio has one button: Play while stopped, Stop while playing.
+    if (surface === 'home-radio') requireMatch(screen.bindings.length === 1, 'Radio needs one Play or Stop button on ' + screen.name);
+    if (surface !== 'pairing' && surface !== 'app-menu' && surface !== 'home-radio') ids.forEach(function (id) {
       requireMatch(seen[id], 'Missing UI control: ' + id + ' on ' + screen.name);
     });
   });

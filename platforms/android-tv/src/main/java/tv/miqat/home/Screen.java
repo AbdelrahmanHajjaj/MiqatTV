@@ -104,9 +104,13 @@ abstract class Screen extends Activity {
 
     boolean companionEditing() { return false; }
 
+    /** Screens for a dark room keep the dark palette in light mode. */
+    boolean alwaysDark() { return false; }
+
     @Override
     protected void onCreate(Bundle state) {
         super.onCreate(state);
+        Appearance.darkScreen(alwaysDark());
         Ui.init(this);
         loadSettings(getIntent());
         build();
@@ -125,6 +129,8 @@ abstract class Screen extends Activity {
     @Override
     protected void onResume() {
         super.onResume();
+        Appearance.darkScreen(alwaysDark());
+        Appearance.load(this);
         // Back from Miqat Settings with something changed: rebuild in the new language, place or method.
         if (builtSettings != null && !builtSettings.equals(Prefs.key(this))) {
             loadSettings(null);
@@ -137,6 +143,7 @@ abstract class Screen extends Activity {
     @Override
     protected void onPause() {
         tick.removeCallbacks(everySecond);
+        Appearance.darkScreen(false);
         super.onPause();
     }
 
@@ -228,8 +235,7 @@ abstract class Screen extends Activity {
 
     private android.graphics.drawable.Drawable interiorBackground() {
         android.graphics.drawable.Drawable scene = Appearance.signature()
-                ? new tv.miqat.ui.Stillwater(Palette.LAPIS_950, Palette.LAPIS_700,
-                        Palette.GOLD_200, new PrayerDay(this, new Date()).nextIndex)
+                ? Appearance.skyline(new PrayerDay(this, new Date()).nextIndex)
                 : Appearance.background(this);
         return new android.graphics.drawable.LayerDrawable(
                 new android.graphics.drawable.Drawable[]{scene, new android.graphics.drawable.ColorDrawable(
@@ -377,7 +383,7 @@ abstract class Screen extends Activity {
             archCount.setTextSize(TypedValue.COMPLEX_UNIT_PX, countSize);
             lineHeight(archCount, 1f);
         }
-        dayDial.progress(tv.miqat.core.PrayerRules.INSTANCE.intervalProgress(
+        dayDial.remaining(1 - tv.miqat.core.PrayerRules.INSTANCE.intervalProgress(
                 day.intervalStart, day.nextTime.getTime(), now.getTime()));
     }
 

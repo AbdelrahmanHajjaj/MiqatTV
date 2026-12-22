@@ -16,12 +16,36 @@ import static tv.miqat.home.ThemeSpec.BASE;
 /** Local themes; one bounded screen-resolution background shares the existing foreground clock tick. */
 final class Appearance {
     static final String[] PRESETS = ThemeCatalog.PRESETS;
+    static final String MODE = "appearance_mode";
     private static String loaded = "";
     private static final int DEFAULT_LIGHTING = 35;
     private static boolean reduceMotion;
     static long motion(long duration) { return reduceMotion ? 0 : duration; }
+    /** What the app is coloured from. {@code custom} is the theme document behind the "custom" theme. */
+    record Look(String theme, String background, String custom, boolean light) {
+        Look dark() { return new Look(theme, background, custom, false); }
+    }
+    private static Look trial;
+    private static boolean darkScreen;
+
+    static Look saved(Context c) {
+        android.content.SharedPreferences prefs = Prefs.of(c);
+        return new Look(prefs.getString("theme", "mihrab"), prefs.getString("background", ThemeCatalog.DEFAULT_BACKGROUND),
+            prefs.getString("theme_json", ""), light(c));
+    }
+    static boolean light(Context c) { return "light".equals(Prefs.of(c).getString(MODE, "dark")); }
+    private static Look shown(Context c) {
+        Look look = trial == null ? saved(c) : trial;
+        return darkScreen ? look.dark() : look;
+    }
+    /** Settings colours the whole app from a look before it is saved; null returns to the saved one. */
+    static void tryOn(Look look) { trial = look; }
+    /** The clock and the Adhan stay dark in light mode. */
+    static void darkScreen(boolean dark) { darkScreen = dark; }
+
     static final class Style {
         final int[] colors = BASE.clone();
+        boolean light;
         String mode = ThemeCatalog.DEFAULT_BACKGROUND;
         int lighting = DEFAULT_LIGHTING;
         ThemeSurface surface = new ThemeSurface("classic", colors);
@@ -50,8 +74,7 @@ final class Appearance {
     private static Bitmap bitmap;
 
     static String key(Context c) {
-        return Prefs.of(c).getString("theme", "mihrab") + ":" + Prefs.of(c).getString("theme_json", "")
-            + ":" + Prefs.of(c).getString("background", ThemeCatalog.DEFAULT_BACKGROUND) + ":" + Prefs.of(c).getInt("lighting", -1) + ":" + Prefs.of(c).getBoolean("focus_lighting", false);
+        return shown(c) + ":" + Prefs.of(c).getInt("lighting", -1) + ":" + Prefs.of(c).getBoolean("focus_lighting", false);
     }
     static int tint(int color, Map<Integer, Integer> colors) {
         return (color & 0xff000000) | (colors.getOrDefault(color | 0xff000000, color) & 0xffffff);
@@ -97,17 +120,13 @@ final class Appearance {
     }
 
     /** Resolves a preview without changing preferences or the active global palette. */
-    static Style style(Context c, String name, String background, int light) {
+    static Style style(Context c, Look look, int lighting) {
         Style style = new Style();
+        style.light = look.light();
         try {
-            ThemeDocument theme;
-            if ("custom".equals(name)) theme = ThemeSpec.checked(Prefs.of(c).getString("theme_json", "{}"));
-            else if (Arrays.asList(PRESETS).contains(name) && !"mihrab".equals(name)) {
-                try (java.io.InputStream in = c.getAssets().open("themes/" + name + ".json")) {
-                    theme = ThemeSpec.checked(new String(read(in), java.nio.charset.StandardCharsets.UTF_8));
-                }
-            } else theme = ThemeSpec.checked("{\"version\":1}");
+            ThemeDocument theme = document(c, look);
             Map<String, String> colors = theme.mergedColors(ThemeSpec.DEFAULT_COLORS);
+            if (look.light()) colors = light(look.theme(), colors);
             for (int i = 0; i < BASE.length; i++) style.colors[i] = Color.parseColor(colors.get(ThemeCatalog.COLORS[i]));
             if (theme.getBackground() != null) style.mode = theme.getBackground();
             if (theme.getLighting() != null) style.lighting = theme.getLighting();
@@ -115,17 +134,62 @@ final class Appearance {
         } catch (java.io.IOException | IllegalArgumentException failure) {
             Log.w("MiqatAppearance", "Saved theme is invalid; using the original Mihrab", failure);
         }
-        if (Arrays.asList(ThemeCatalog.BACKGROUNDS).contains(background)) style.mode = background;
-        style.lighting = AppearanceLighting.INSTANCE.resolve(light, style.lighting);
+        if (Arrays.asList(ThemeCatalog.BACKGROUNDS).contains(look.background())) style.mode = look.background();
+        style.lighting = AppearanceLighting.INSTANCE.resolve(lighting, style.lighting);
         return style;
+    }
+
+    private static ThemeDocument document(Context c, Look look) throws java.io.IOException {
+        if ("custom".equals(look.theme())) return ThemeSpec.checked(look.custom());
+        if (!Arrays.asList(PRESETS).contains(look.theme()) || "mihrab".equals(look.theme()))
+            return ThemeSpec.checked("{\"version\":1}");
+        try (java.io.InputStream in = c.getAssets().open("themes/" + look.theme() + ".json")) {
+            return ThemeSpec.checked(new String(read(in), java.nio.charset.StandardCharsets.UTF_8));
+        }
+    }
+
+    /** A theme's own dark colours, before light mode changes them. */
+    static Map<String, String> colors(Context c, Look look) throws java.io.IOException {
+        return document(c, look).mergedColors(ThemeSpec.DEFAULT_COLORS);
+    }
+
+    static Map<String, String> light(String theme, Map<String, String> colors) {
+        if (!"mihrab".equals(theme)) return tv.miqat.core.LightPalette.INSTANCE.of(colors);
+        Map<String, String> designed = new HashMap<>();
+        for (int i = 0; i < ThemeCatalog.COLORS.length; i++) designed.put(ThemeCatalog.COLORS[i], ThemeCatalog.LIGHT[i]);
+        return designed;
+    }
+
+    /** The page colour over artwork, at least {@code minimum} and as strong as the text needs. */
+    static int shade(Style style, int minimum) {
+        int[] colors = style.colors;
+        int alpha = ThemePalette.INSTANCE.artworkOpacity(colors[1], colors[6], colors[7], colors[4], minimum);
+        return (colors[1] & 0xffffff) | (alpha << 24);
+    }
+
+    /** The gold logo, darkened on a light page. */
+    static void logo(android.widget.ImageView view) {
+        view.setImageResource(R.drawable.miqat_mark);
+        if (current.light) view.setColorFilter(0xff808080, android.graphics.PorterDuff.Mode.MULTIPLY);
+    }
+
+    static tv.miqat.ui.Stillwater skyline(int prayer) {
+        return new tv.miqat.ui.Stillwater(Palette.LAPIS_950, Palette.LAPIS_700, Palette.GOLD_200, prayer);
+    }
+
+    /** Built-in themes are drawn for text over the skyline; custom colours may need help. */
+    static Drawable readable(Context c, Drawable skyline) {
+        load(c);
+        if (!"custom".equals(shown(c).theme())) return skyline;
+        return new android.graphics.drawable.LayerDrawable(new Drawable[] {skyline,
+            new android.graphics.drawable.ColorDrawable(shade(current, 0x28))});
     }
 
     static void load(Context c) {
         reduceMotion = reduced(c);
         String key = key(c);
         if (key.equals(loaded)) return;
-        current = style(c, Prefs.of(c).getString("theme", "mihrab"),
-            Prefs.of(c).getString("background", ThemeCatalog.DEFAULT_BACKGROUND), Prefs.of(c).getInt("lighting", -1));
+        current = style(c, shown(c), Prefs.of(c).getInt("lighting", -1));
         Map<Integer, Integer> colors = new HashMap<>();
         for (int i = 0; i < BASE.length; i++) colors.put(BASE[i], current.colors[i]);
         Palette.apply(colors);
@@ -150,6 +214,8 @@ final class Appearance {
     }
 
     static Drawable preview(Context c, Style style) {
+        if ("miqat_signature".equals(style.mode))
+            return new tv.miqat.ui.Stillwater(style.colors[0], style.colors[3], style.colors[5], 2);
         if ("lattice".equals(style.mode)) return Ui.starLattice(c, style.colors[1], (style.colors[4] & 0xffffff) | 0x17000000, Tokens.BACKGROUND_TILE_SIZE / 4);
         if ("solid".equals(style.mode)) return new android.graphics.drawable.ColorDrawable(style.colors[1]);
         return drawable(c, scene(c, style, Math.round(Tokens.BACKGROUND_PREVIEW_WIDTH), Math.round(Tokens.BACKGROUND_PREVIEW_HEIGHT)));
@@ -172,16 +238,13 @@ final class Appearance {
             options.inSampleSize = 1;
             while (1920 / (options.inSampleSize * 2) >= width
                     && 1080 / (options.inSampleSize * 2) >= height) options.inSampleSize *= 2;
-            boolean relief = "miqat_signature".equals(style.mode) && style.colors[1] != BASE[1];
-            String asset = relief ? "signature-relief.png" : "backgrounds/" + style.mode + ".jpg";
-            try (java.io.InputStream in = c.getAssets().open(asset)) {
+            try (java.io.InputStream in = c.getAssets().open("backgrounds/" + style.mode + ".jpg")) {
                 Bitmap landscape = BitmapFactory.decodeStream(in, null, options);
                 if (landscape != null) {
-                    if (relief) canvas.drawColor(style.colors[1]);
                     p.setFilterBitmap(true);
                     canvas.drawBitmap(landscape, null, new RectF(0, 0, 480, 270), p);
                     landscape.recycle();
-                    p.setColor(0x33000000);
+                    p.setColor(style.light ? shade(style, 0x99) : 0x33000000);
                     canvas.drawRect(0, 0, 480, 270, p);
                     return next;
                 }
@@ -246,7 +309,7 @@ final class Appearance {
                 new int[]{glow, blend(style.colors[1], style.colors[4], style.lighting / 500f), 0},
                 new float[]{0, .5f, 1}, Shader.TileMode.CLAMP));
             canvas.drawCircle(380, 84, 172, p); p.setShader(null);
-        } else if ("night_sky".equals(style.mode)) {
+        } else if ("night_sky".equals(style.mode) && !style.light) {
             p.setColor(blend(style.colors[1], style.colors[6], .24f + style.lighting / 100f * .7f * .18f));
             for (int i = 0; i < 28; i++) canvas.drawCircle((i * 73 + 11) % 480, 12 + (i * 47 + 19) % 156, i % 5 == 0 ? .8f : .4f, p);
         }

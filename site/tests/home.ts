@@ -36,7 +36,7 @@ for (const lang of ['ar', 'en'] as const) for (let table = 0; table < 5; table++
   const draft = pick(c, 'homeCountdown', 1)!;
   assert.equal(c.prefs.homeCountdown, undefined, 'preview never changes saved prefs');
   const rows = rowsFor({ ...c, prefs: draft }, APPEARANCE);
-  assert.deepEqual(rows.slice(0, 3).map(r => r.id), ['preset', 'customize', 'applyTheme']);
+  assert.deepEqual(rows.slice(0, 4).map(r => r.id), ['mode', 'preset', 'customize', 'homeCountdown']);
   assert.ok(!rows.some(r => r.id === 'theme' || r.id === 'background'));
   assert.ok(!rowsFor(c, DISPLAY).some(r => r.id === 'homeLayout'));
   assert.deepEqual(rows.find(r => r.id === 'homePosition')!.segs, c.t.list('homeBars'));

@@ -54,6 +54,17 @@ public final class SetupActivity extends tv.miqat.installer.MainActivity {
         }
     }
 
+    @Override protected void onCreate(android.os.Bundle state) {
+        try {
+            if (PhoneStore.read(this).light) setTheme(R.style.Theme_Companion_Light);
+        } catch (Exception invalidPreferences) {
+            Log.w(TAG, "Appearance preferences invalid", invalidPreferences);
+        }
+        super.onCreate(state);
+        int ground = getWindow().getStatusBarColor();
+        MainActivity.systemBars(getWindow(), ground, ground);
+    }
+
     @Override protected tv.miqat.installer.InstallerPalette createPalette() {
         try {
             PhoneStore preferences = PhoneStore.read(this);

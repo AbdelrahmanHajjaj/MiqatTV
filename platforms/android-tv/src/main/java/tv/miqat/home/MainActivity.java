@@ -221,11 +221,10 @@ public class MainActivity extends Screen implements tv.miqat.companion.about.Upd
     void build() {
         int previousNode = currentNode();
         String previousPackage = previousNode < 0 ? null : nodePackage[previousNode];
-        boolean signature = Appearance.signature() && !"custom".equals(Prefs.of(this).getString("theme", "mihrab"));
+        boolean signature = Appearance.signature();
         newRoot(!signature);
-        landscape = signature ? new tv.miqat.ui.Stillwater(Palette.LAPIS_950, Palette.LAPIS_700,
-                Palette.GOLD_200, day == null ? 3 : day.nextIndex) : null;
-        if (landscape != null) root.setBackground(landscape);
+        landscape = signature ? Appearance.skyline(day == null ? 3 : day.nextIndex) : null;
+        if (landscape != null) root.setBackground(Appearance.readable(this, landscape));
         stars = landscape == null ? null : new tv.miqat.ui.Stillwater.Stars(root, Math.max(2, Ui.ipx(4)));
         if (Appearance.surface().modern()) { display = ui400; displayBold = ui600; }
         java.util.Arrays.fill(nodePackage, null);
@@ -286,7 +285,7 @@ public class MainActivity extends Screen implements tv.miqat.companion.about.Upd
         title.setText(rtl ? "ميقات" : "Miqat");
         title.setGravity(Gravity.CENTER_VERTICAL);
         ImageView mark = new ImageView(this);
-        mark.setImageResource(R.drawable.miqat_mark);
+        Appearance.logo(mark);
         place(mark, margin, 51, 62, 62);
         place(title, margin + 76, 48, 124, 70);
         divider(margin + 196, 64, 1, 36);
@@ -295,7 +294,14 @@ public class MainActivity extends Screen implements tv.miqat.companion.about.Upd
         hdate.setGravity(Gravity.CENTER_VERTICAL);
         hdate.setMaxLines(2);
         hdate.setEllipsize(TextUtils.TruncateAt.END);
-        place(hdate, margin + 218, 42, 348, 82);
+        FocusTile place = new FocusTile(this, 25);
+        place.setRest(0, 0, 0);
+        hdate.setPadding(Ui.ipx(14), 0, Ui.ipx(14), 0);
+        place.addView(hdate, new FrameLayout.LayoutParams(-1, -1));
+        place.setLook(focused -> hdate.setTextColor(focused ? Palette.LAPIS_900 : ink));
+        place.setOnClickListener(v -> startSafely(new Intent(this, SettingsActivity.class).putExtra(SettingsActivity.LOCATION, true)));
+        nodes[LOCATION] = place;
+        placeTile(place, margin + 218, 42, 362, 82);
         clock = text(ui400, 48, ink);
         clock.setGravity(Gravity.END | Gravity.CENTER_VERTICAL);
         clock.setSingleLine(true);
@@ -913,10 +919,10 @@ public class MainActivity extends Screen implements tv.miqat.companion.about.Upd
         }
         if (landscape != null) landscape.setPrayer(day.nextIndex);
         boolean motion = Appearance.motion(1) > 0 && android.animation.ValueAnimator.areAnimatorsEnabled();
-        if (stars != null) stars.tick(now.getTime(), motion && Prefs.of(this).getBoolean("sky_motion", true), day.nextIndex);
+        if (stars != null) stars.tick(now.getTime(), motion && !Appearance.light(this) && Prefs.of(this).getBoolean("sky_motion", true), day.nextIndex);
         if (dial != null) dial.tick(now.getTime(), motion && Prefs.of(this).getBoolean("prayer_glow", true));
         if (dial != null && Double.isFinite(day.intervalStart))
-            dial.progress(tv.miqat.core.PrayerRules.INSTANCE.intervalProgress(
+            dial.remaining(1 - tv.miqat.core.PrayerRules.INSTANCE.intervalProgress(
                     day.intervalStart, day.nextTime.getTime(), now.getTime()));
         if (archCount != null) {
             long left = secondsUntil(day.nextTime, now);
@@ -1078,7 +1084,7 @@ public class MainActivity extends Screen implements tv.miqat.companion.about.Upd
     }
 
     /** Puts the pill and the open card in step with the radio. */
-    private void styleRadio() {
+    void styleRadio() {
         if (radioLabel == null || nodes[RADIO] == null) return;
         int state = Radio.state();
         boolean on = Radio.on(), playing = state == Radio.PLAYING;
@@ -1098,6 +1104,7 @@ public class MainActivity extends Screen implements tv.miqat.companion.about.Upd
             cardStatus.setText(t.join(t.stationWhere(Radio.station(this)), t.radioStatus(state)));
             cardBars.setLive(playing);
             playLabel.setText(on ? t.radioStop() : t.radioPlay());
+            cardPlay.setTag(TvControls.INSTANCE.binding(on ? "radio.stop" : "radio.play").require(Widget.BUTTON));
             playIcon.setKind(on ? Icon.STOP : Icon.PLAY);
         }
     }

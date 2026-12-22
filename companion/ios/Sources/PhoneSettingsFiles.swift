@@ -179,6 +179,7 @@ private extension PhoneSetting {
         if value == "inherit" {
             return prefs.text(rowID == "voice" ? "phone_inherit" : rowID == "before" ? "phone_before_use_default" : "phone_use_defaults")
         }
+        if let key = PhoneData.choiceLabels[id]?[value] { return prefs.text(key) }
         if value == "system" {
             return prefs.text(id == "display.clock" ? "phone_clock_system" : "system")
         }
@@ -191,7 +192,6 @@ private extension PhoneSetting {
         if id.hasSuffix(".volume") || id.hasSuffix(".length-percent") || id == "display.size" || id == "appearance.lighting" {
             return prefs.displayDigits(value + "%")
         }
-        if let key = PhoneData.choiceLabels[id]?[value] { return prefs.text(key) }
         switch id {
         case "display.language": return value == "ar" ? "العربية" : "English"
         case "display.digits": return value == "auto" ? prefs.text("phone_auto") : value == "eastern" ? "٠١٢٣" : "0123"

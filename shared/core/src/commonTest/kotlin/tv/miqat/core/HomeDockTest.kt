@@ -17,7 +17,7 @@ class HomeDockTest {
             }
             assertTrue(reached.containsAll(dock(apps, recent, watch, false).toList()))
             assertTrue(reached.containsAll(dock(apps, recent, watch, true).toList()))
-            assertTrue(INPUTS in reached && NETWORK in reached)
+            assertTrue(LOCATION in reached && INPUTS in reached && NETWORK in reached)
             assertEquals(first, dockMove(NETWORK, apps, recent, watch, first, 0, 1))
         }
     }

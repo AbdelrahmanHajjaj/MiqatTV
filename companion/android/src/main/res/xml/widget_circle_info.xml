@@ -6,5 +6,5 @@
     android:configure="tv.miqat.companion.MainActivity" android:widgetFeatures="reconfigurable"
     android:updatePeriodMillis="1800000" android:initialLayout="@layout/widget_circle"
     android:previewLayout="@layout/widget_preview_circle" android:previewImage="@drawable/widget_preview_circle"
-    android:minResizeWidth="112dp" android:minResizeHeight="112dp"
+    android:minResizeWidth="40dp" android:minResizeHeight="40dp"
     android:resizeMode="horizontal|vertical" android:widgetCategory="home_screen" />

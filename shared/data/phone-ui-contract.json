@@ -1,5 +1,5 @@
 {
-  "version": 19,
+  "version": 20,
   "defaultCity": "cairo",
   "defaultFajrVoice": "chebae_fajr",
   "storage": [
@@ -88,6 +88,11 @@
       "id": "appearance.prayers",
       "default": "all",
       "since": 17
+    },
+    {
+      "id": "appearance.mode",
+      "default": "dark",
+      "since": 20
     },
     {
       "id": "appearance.presets",
@@ -397,39 +402,6 @@
             "en"
           ],
           "native": true
-        }
-      ],
-      "appearance": [
-        {
-          "id": "appearance.presets",
-          "component": "carousel",
-          "screen": "appearance",
-          "choices": "definition",
-          "defaultSource": "storage"
-        },
-        {
-          "id": "appearance.advanced",
-          "component": "disclosure",
-          "screen": "appearance"
-        },
-        {
-          "id": "appearance.theme",
-          "component": "carousel",
-          "screen": "customize",
-          "choices": "definition",
-          "defaultSource": "storage"
-        },
-        {
-          "id": "appearance.background",
-          "component": "carousel",
-          "screen": "customize",
-          "choices": "definition",
-          "defaultSource": "storage"
-        },
-        {
-          "id": "appearance.apply",
-          "component": "button",
-          "screen": "appearance"
         },
         {
           "id": "display.size",
@@ -457,6 +429,65 @@
           "defaultSource": "storage"
         },
         {
+          "id": "appearance.reduce-motion",
+          "component": "toggle",
+          "defaultSource": "storage"
+        },
+        {
+          "id": "display.open-clock",
+          "component": "button"
+        }
+      ],
+      "appearance": [
+        {
+          "id": "appearance.mode",
+          "component": "segments",
+          "choices": "definition",
+          "choiceLabels": {"dark": "phone_look_dark", "light": "phone_look_light", "system": "phone_look_system"},
+          "defaultSource": "storage"
+        },
+        {
+          "id": "appearance.presets",
+          "component": "carousel",
+          "screen": "appearance",
+          "choices": "definition",
+          "defaultSource": "storage"
+        },
+        {
+          "id": "appearance.advanced",
+          "component": "disclosure",
+          "screen": "appearance"
+        },
+        {
+          "id": "appearance.theme",
+          "component": "carousel",
+          "screen": "customize",
+          "choices": "definition",
+          "defaultSource": "storage"
+        },
+        {
+          "id": "appearance.background",
+          "component": "carousel",
+          "screen": "customize",
+          "choices": "definition",
+          "defaultSource": "storage"
+        },
+        {
+          "id": "appearance.palette",
+          "component": "disclosure",
+          "screen": "customize"
+        },
+        {
+          "id": "appearance.cancel",
+          "component": "button",
+          "screen": "appearance"
+        },
+        {
+          "id": "appearance.apply",
+          "component": "button",
+          "screen": "appearance"
+        },
+        {
           "id": "appearance.sky-motion",
           "component": "toggle",
           "defaultSource": "storage"
@@ -465,15 +496,6 @@
           "id": "appearance.prayer-glow",
           "component": "toggle",
           "defaultSource": "storage"
-        },
-        {
-          "id": "appearance.reduce-motion",
-          "component": "toggle",
-          "defaultSource": "storage"
-        },
-        {
-          "id": "display.open-clock",
-          "component": "button"
         },
         {
           "id": "appearance.countdown",
@@ -670,7 +692,7 @@
     "platforms": {
       "android-phone": {
         "excluded": [
-          {"id": "radio.playback", "reason": "Play, Pause and Stop already control the phone stream."},
+          {"id": "radio.playback", "reason": "Play and Stop already control the phone stream."},
           {"id": "reminders.screen", "reason": "TV playback screen settings are local to the TV."},
           {"id": "reminders.adhan-circle", "reason": "Phone frame selection is on the playback screen."},
           {"id": "reminders.adhan-background", "reason": "Phone Adhan playback always has a full background."},
@@ -819,6 +841,7 @@
       },
       "iphone": {
         "excluded": [
+          {"id": "radio.playback", "reason": "Play and Stop already control the phone stream."},
           {"id": "reminders.screen", "reason": "TV playback screen settings are local to the TV."},
           {"id": "reminders.adhan-circle", "reason": "The iPhone player uses its own layout."},
           {"id": "reminders.adhan-background", "reason": "Phone Adhan playback always has a full background."},

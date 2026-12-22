@@ -29,6 +29,18 @@ final class PhoneTheme {
         return (ground & 0xffffff) | (opacity << 24);
     }
 
+    /** Artwork behind text: at least `minimum`, and stronger where the theme needs it to stay readable. */
+    static JSONObject light(PhoneData data, String theme, JSONObject authored) throws JSONException {
+        JSONObject designed = data.source.getJSONObject("lightColors").optJSONObject(theme);
+        if (designed != null) return designed;
+        Map<String, String> colors = new LinkedHashMap<>();
+        for (Iterator<String> keys = authored.keys(); keys.hasNext();) {
+            String role = keys.next();
+            colors.put(role, authored.getString(role));
+        }
+        return new JSONObject(tv.miqat.core.LightPalette.INSTANCE.of(colors));
+    }
+
     static String read(InputStream input) throws IOException {
         if (input == null) throw new IOException("Theme file unavailable");
         ByteArrayOutputStream bytes = new ByteArrayOutputStream();

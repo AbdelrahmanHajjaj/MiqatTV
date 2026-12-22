@@ -69,11 +69,18 @@ struct PrayerWidgetEntry: TimelineEntry {
     var artwork: WidgetSnapshot.Artwork? {
         snapshot?.artwork(for: options.scene?.id, at: date, opacityPercent: options.opacityPercent)
     }
-    var contrast: WidgetSnapshot.Contrast? { snapshot?.contrast(for: options.palette?.id, artwork: artwork != nil) }
-    var backdropOpacity: Double {
-        max(WidgetSnapshot.opacity(percent: options.opacityPercent), Double(contrast?.minimumOpacity ?? 0) / 255)
+    func light(_ scheme: ColorScheme) -> Bool {
+        snapshot?.light(artwork: artwork != nil, systemLight: scheme == .light) == true
     }
-    var outlineHighlight: Bool { backdropOpacity < Double(contrast?.minimumHighlightOpacity ?? 0) / 255 }
+    func contrast(light: Bool) -> WidgetSnapshot.Contrast? {
+        snapshot?.contrast(for: options.palette?.id, artwork: artwork != nil, light: light)
+    }
+    func backdropOpacity(light: Bool) -> Double {
+        max(WidgetSnapshot.opacity(percent: options.opacityPercent), Double(contrast(light: light)?.minimumOpacity ?? 0) / 255)
+    }
+    func outlineHighlight(light: Bool) -> Bool {
+        backdropOpacity(light: light) < Double(contrast(light: light)?.minimumHighlightOpacity ?? 0) / 255
+    }
 
     var message: String {
         let fallback = String(localized: "Open Miqat")
@@ -96,7 +103,7 @@ struct PrayerWidgetProvider: AppIntentTimelineProvider {
         let now = Date.now
         let snapshot = WidgetSnapshot.load()
         let horizon = now.addingTimeInterval(36 * 3600)
-        let updates = snapshot?.updateDates(from: now, until: horizon, circle: configuration.layout == .circle,
+        let updates = snapshot?.updateDates(from: now, until: horizon, circle: [.adaptive, .next, .circle].contains(configuration.layout),
                                             scene: configuration.opacityPercent > 0 ? configuration.scene?.id : nil) ?? [now]
         let entries = updates.sorted().map { PrayerWidgetEntry(date: $0, snapshot: snapshot, options: configuration) }
         return Timeline(entries: entries, policy: .after(horizon))
@@ -105,9 +112,11 @@ struct PrayerWidgetProvider: AppIntentTimelineProvider {
 
 struct PrayerWidgetView: View {
     @Environment(\.widgetFamily) private var family
+    @Environment(\.colorScheme) private var scheme
     @ScaledMetric(relativeTo: .body) private var bodyPoints: CGFloat = 15
     let entry: PrayerWidgetEntry
     private let icons = ["sunrise", "sun.horizon", "sun.max", "sun.min", "sunset", "moon.stars"]
+    private var light: Bool { entry.light(scheme) }
 
     var body: some View {
         Group {
@@ -138,7 +147,7 @@ struct PrayerWidgetView: View {
             PrayerWidgetBackdrop(artwork: entry.artwork,
                 phoneColors: entry.snapshot?.colors ?? [:],
                 ground: color("lapis-900", fallback: Color(red: 0.04, green: 0.18, blue: 0.20)),
-                opacity: entry.backdropOpacity, contrast: entry.contrast)
+                opacity: entry.backdropOpacity(light: light), contrast: entry.contrast(light: light))
         }
         .widgetURL(URL(string: "miqat://prayer"))
     }
@@ -153,9 +162,9 @@ struct PrayerWidgetView: View {
                 HStack(spacing: 4) {
                     endpoint(snapshot, next).foregroundStyle(color("gold-400", fallback: .yellow))
                     ZStack {
-                        Circle().trim(from: 0, to: 0.7222).stroke(.white.opacity(0.25), lineWidth: 2)
+                        Circle().trim(from: 0, to: 0.7222).stroke(color("plaster-100", fallback: .white).opacity(0.25), lineWidth: 2)
                             .rotationEffect(.degrees(140))
-                        Circle().trim(from: 0, to: progress * 0.7222)
+                        Circle().trim(from: progress * 0.7222, to: 0.7222)
                             .stroke(color("gold-400", fallback: .yellow), style: StrokeStyle(lineWidth: 2, lineCap: .round))
                             .rotationEffect(.degrees(140))
                         Text(timerInterval: entry.date...next.time, pauseTime: next.time, countsDown: true)
@@ -199,7 +208,7 @@ struct PrayerWidgetView: View {
             return next.time.timeIntervalSince(entry.date) / next.time.timeIntervalSince(previous)
         } ?? 0
         return ZStack {
-            Circle().strokeBorder(.white.opacity(0.20), lineWidth: 3)
+            Circle().strokeBorder(color("plaster-100", fallback: .white).opacity(0.20), lineWidth: 3)
             Circle().trim(from: 0, to: min(1, max(0, ratio)))
                 .stroke(color("gold-400", fallback: .yellow), style: StrokeStyle(lineWidth: 3, lineCap: .round))
                 .rotationEffect(.degrees(-90)).padding(2)
@@ -221,10 +230,10 @@ struct PrayerWidgetView: View {
                     }
                     .frame(maxWidth: .infinity)
                     .padding(.vertical, 4)
-                    .background(index == next.index && !entry.outlineHighlight ? .white.opacity(0.17) : .clear,
+                    .background(index == next.index && !entry.outlineHighlight(light: light) ? .white.opacity(0.17) : .clear,
                                 in: .rect(cornerRadius: 6))
                     .overlay {
-                        if index == next.index && entry.outlineHighlight {
+                        if index == next.index && entry.outlineHighlight(light: light) {
                             RoundedRectangle(cornerRadius: 6).strokeBorder(color("gold-400", fallback: .yellow), lineWidth: 2)
                         }
                     }
@@ -310,7 +319,7 @@ struct PrayerWidgetView: View {
     }
 
     private func color(_ key: String, fallback: Color) -> Color {
-        Color(phoneHex: entry.snapshot?.colors(for: entry.options.palette?.id)[key]) ?? fallback
+        Color(phoneHex: entry.snapshot?.colors(for: entry.options.palette?.id, light: light)[key]) ?? fallback
     }
 }
 

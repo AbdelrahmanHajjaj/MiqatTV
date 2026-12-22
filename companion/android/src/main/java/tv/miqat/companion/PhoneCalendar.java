@@ -1,10 +1,10 @@
 package tv.miqat.companion;
 
-import android.app.AlertDialog;
 import android.content.res.ColorStateList;
 import android.icu.util.IslamicCalendar;
 import android.graphics.drawable.Drawable;
 import android.graphics.drawable.LayerDrawable;
+import android.os.Bundle;
 import android.view.Gravity;
 import android.view.MotionEvent;
 import android.view.View;
@@ -19,22 +19,35 @@ import tv.miqat.ui.AndroidUiBinding.Widget;
 final class PhoneCalendar {
     private final MainActivity a;
     private final PhoneUi ui;
-    private final PhoneStore settings;
-    private final long openedAt = System.currentTimeMillis();
+    private PhoneStore settings;
+    private long openedAt, selectedStamp, shownMonth;
     private IslamicCalendar month;
-    private long selectedStamp;
-    private final LinearLayout content;
+    private LinearLayout content;
 
-    private PhoneCalendar(MainActivity a, PhoneUi ui, long stamp) {
+    PhoneCalendar(MainActivity a, PhoneUi ui) {
         this.a = a;
         this.ui = ui;
-        this.settings = ui.settings;
-        selectedStamp = stamp;
-        month = calendar(settings, selectedStamp, a.ar);
-        month.set(android.icu.util.Calendar.DATE, 1);
-        content = a.views.column();
-        content.setPadding(a.views.dp(8), a.views.dp(8), a.views.dp(8), a.views.dp(8));
-        content.setLayoutDirection(a.ar ? View.LAYOUT_DIRECTION_RTL : View.LAYOUT_DIRECTION_LTR);
+    }
+
+    /** Leaving the page returns the next visit to today. */
+    void reset() {
+        selectedStamp = 0;
+        shownMonth = 0;
+    }
+
+    void save(Bundle state) {
+        state.putLong("calendar-day", selectedStamp);
+        state.putLong("calendar-month", shownMonth);
+    }
+
+    void restore(Bundle state) {
+        selectedStamp = state.getLong("calendar-day");
+        shownMonth = state.getLong("calendar-month");
+    }
+
+    void open(long stamp) {
+        a.tab("calendar");
+        if (a.page.equals("calendar")) choose(stamp, true);
     }
 
     static IslamicCalendar calendar(PhoneStore settings, long stamp, boolean ar) {
@@ -69,39 +82,35 @@ final class PhoneCalendar {
         return civil.getTimeInMillis();
     }
 
-    static void show(MainActivity a, PhoneUi ui, long stamp) {
-        new PhoneCalendar(a, ui, stamp).show();
-    }
-
-    private void show() {
-        ScrollView scroll = new ScrollView(a);
-        scroll.addView(content);
-        LinearLayout title = new LinearLayout(a);
-        title.setGravity(Gravity.CENTER_VERTICAL);
-        title.setPadding(a.views.dp(16), a.views.dp(8), a.views.dp(8), 0);
-        title.setLayoutDirection(a.ar ? View.LAYOUT_DIRECTION_RTL : View.LAYOUT_DIRECTION_LTR);
-        TextView name = a.views.text(a.t("phone_calendar"), 20, a.ink);
-        name.setTypeface(a.heading);
-        title.addView(name, new LinearLayout.LayoutParams(0, -2, 1));
-        Button today = a.views.button(title, a.t("phone_today"),
-                () -> choose(settings.day(System.currentTimeMillis(), 0).start, true));
+    void addToday(LinearLayout toolbar) {
+        Button today = a.views.button(toolbar, a.t("phone_today"),
+                () -> choose(System.currentTimeMillis(), true));
         today.setTag(PhoneControls.id("prayer.today", Widget.BUTTON));
         today.setMinWidth(0);
         today.setMinimumWidth(0);
-        today.setTextSize(12);
+        today.setTextSize(13);
+        today.setPadding(a.views.dp(16), 0, a.views.dp(16), 0);
         today.setLayoutParams(new LinearLayout.LayoutParams(-2, a.views.dp(48)));
-        AlertDialog dialog =
-                a.views
-                        .dialog()
-                        .setCustomTitle(title)
-                        .setView(scroll)
-                        .setNegativeButton(a.t("done"), null)
-                        .create();
-        render();
-        ui.showEditor(dialog);
     }
 
-    private void render() {
+    void render() {
+        settings = ui.settings;
+        content = a.body;
+        openedAt = System.currentTimeMillis();
+        int away = selectedStamp == 0 ? 0 : offset(settings, openedAt, selectedStamp);
+        boolean browsing = shownMonth != 0;
+        if (browsing) month = firstDay(shownMonth);
+        choose(settings.day(openedAt, Math.abs(away) > 366 ? 0 : away).start, !browsing);
+    }
+
+    private IslamicCalendar firstDay(long stamp) {
+        IslamicCalendar first = calendar(settings, stamp, a.ar);
+        first.set(android.icu.util.Calendar.DATE, 1);
+        return first;
+    }
+
+    private void draw() {
+        shownMonth = civilStamp(settings, month);
         content.removeAllViews();
         LinearLayout grid = new SwipePanel(this::moveMonth);
         grid.setTag("calendar.grid");
@@ -145,7 +154,7 @@ final class PhoneCalendar {
     private void moveMonth(int direction) {
         if (!canMoveMonth(direction)) return;
         month.add(android.icu.util.Calendar.MONTH, direction);
-        render();
+        draw();
     }
 
     private void monthDays(LinearLayout grid) {
@@ -155,6 +164,7 @@ final class PhoneCalendar {
         for (int i = 0; i < 7; i++) {
             TextView label = a.views.text(weekdays[(weekStart - 1 + i) % 7 + 1], 10, a.muted);
             label.setGravity(Gravity.CENTER);
+            label.setTextAlignment(View.TEXT_ALIGNMENT_CENTER);
             label.setPadding(0, a.views.dp(8), 0, a.views.dp(8));
             labels.addView(label, new LinearLayout.LayoutParams(0, -2, 1));
         }
@@ -220,10 +230,9 @@ final class PhoneCalendar {
         if (delta < -366 || delta > 366) return;
         selectedStamp = settings.day(openedAt, delta).start;
         if (followMonth) {
-            month = calendar(settings, selectedStamp, a.ar);
-            month.set(android.icu.util.Calendar.DATE, 1);
+            month = firstDay(selectedStamp);
         }
-        render();
+        draw();
     }
 
     private void selectedDay() {
@@ -296,7 +305,6 @@ final class PhoneCalendar {
                 time.setTag("calendar.prayer." + PhoneStore.PRAYERS[i] + ".time");
                 row.addView(time, new LinearLayout.LayoutParams(-2, -2));
             }
-
     }
 
     private void moveDay(int direction) {
@@ -350,6 +358,7 @@ final class PhoneCalendar {
                     && distance > 1.5f * Math.abs(event.getY() - startY);
         }
     }
+
     private void monthEvents() {
         boolean heading = false;
         for (int day = 1; day <= month.getActualMaximum(android.icu.util.Calendar.DATE); day++) {
@@ -363,9 +372,8 @@ final class PhoneCalendar {
                 content.addView(a.views.heading(a.t("phone_calendar_events")));
                 heading = true;
             }
-            a.views.navigationRow(content, "clock", event, ui.digits(Integer.toString(day)),
+            a.views.navigationRow(content, "calendar", event, ui.digits(Integer.toString(day)),
                     () -> choose(stamp, false)).setTag("calendar.event." + day);
         }
     }
-
 }

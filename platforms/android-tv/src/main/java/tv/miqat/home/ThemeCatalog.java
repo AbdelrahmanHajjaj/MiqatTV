@@ -10,4 +10,5 @@ final class ThemeCatalog {
     static final String[] SCENES = {"dusk_peaks", "golden_coast", "moon_lake", "aurora_sky", "tea_hills", "monsoon", "miqat_signature", "miqat_quiet"};
     static final String[] SURFACES = {"classic", "glass", "cinema", "outline", "blocks", "soft", "frame"};
     static final String[] COLORS = {"lapis-950", "lapis-900", "lapis-800", "lapis-700", "gold-400", "gold-200", "plaster-100", "mist-400"};
+    static final String[] LIGHT = {"#EDF1EC", "#F7F8F4", "#FFFFFF", "#DCEEE6", "#08675C", "#06554C", "#102F32", "#4A615F"};
 }

@@ -59,6 +59,9 @@ final class PhoneHome {
                 int dialHeight = Math.max(activity.views.dp(176), fullDial - Math.max(0, excess - reduction * rows));
                 if (dial.getLayoutParams().height != dialHeight) {
                     dial.getLayoutParams().height = dialHeight;
+                    // The digits shrink with the ring, so they never reach its line.
+                    content.findViewWithTag("phone.countdown").getLayoutParams().width =
+                            dialHeight * 18 / 25;
                     dial.requestLayout();
                     changed = true;
                 }
@@ -70,8 +73,7 @@ final class PhoneHome {
     private TextView countdown, status, clockTime;
     private PlaybackWave playback;
     private tv.miqat.ui.Stillwater.Dial dial;
-    private tv.miqat.ui.Stillwater.Stars stars;
-    private int skyPrayer;
+    final HomeSky sky = new HomeSky();
     private double intervalStart;
     private String dialTime(long target, long now) {
         long seconds = Math.max(0, (target - now + 999) / 1000);
@@ -85,9 +87,8 @@ final class PhoneHome {
             return;
         }
         countdown.setText(dialTime(nextTime, now));
-        dial.tick(now, a.views.motionEnabled() && "true".equals(ui.settings.value("appearance.prayer-glow")));
         if (Double.isFinite(intervalStart))
-            dial.progress(tv.miqat.core.PrayerRules.INSTANCE.intervalProgress(intervalStart, nextTime, now));
+            dial.remaining(1 - tv.miqat.core.PrayerRules.INSTANCE.intervalProgress(intervalStart, nextTime, now));
     }
 
     private long nextTime, nextRowRefreshAt, lastTick;
@@ -137,7 +138,6 @@ final class PhoneHome {
                             a.render();
                             return;
                         }
-                        if (prayerHome && stars != null) stars.tick(now, a.views.motionEnabled() && "true".equals(ui.settings.value("appearance.sky-motion")), skyPrayer);
                         if (countdown != null && nextTime > 0) {
                             updateTimer(now);
                         }
@@ -164,6 +164,7 @@ final class PhoneHome {
         clock.removeCallbacksAndMessages(null);
         if (a.page.equals("prayers") || (a.page.equals("phone-settings") && a.section.equals("clock"))) clock.post(tick);
         else {
+            sky.stop();
             countdown = null;
             status = null;
             playback = null;
@@ -173,7 +174,13 @@ final class PhoneHome {
         }
     }
 
+    /** Another page replaced Home, so nothing may keep animating behind it. */
+    void leave() {
+        sky.stop();
+    }
+
     void stop() {
+        sky.stop();
         clock.removeCallbacksAndMessages(null);
     }
 
@@ -182,8 +189,40 @@ final class PhoneHome {
     }
 
     void render(long now) throws Exception {
+        a.paint(ui.appearance.heroTone(ui.displayedAppearance).colors());
+        PhoneSchedule.Day day;
+        PhoneHomeLayout layout = new PhoneHomeLayout(ui.settings.value("appearance.countdown"), ui.settings.value("appearance.prayers"));
+        PhonePrayerSelection selection;
+        int bar = a.barAccent;
+        try {
+            day = ui.settings.day(now, 0);
+            selection = PhonePrayerRules.INSTANCE.selection(day.times, ui.settings.day(now, 1).times, now);
+            hero(now, day, selection, layout);
+        } finally {
+            a.paint(ui.displayedAppearance.colors());
+            a.barAccent = bar;
+        }
+        locationMessage();
+        if (a.onboarding.needed()) {
+            a.views
+                    .navigationRow(
+                            a.body, "gear", a.t("setup_resume"), "", () -> a.onboarding.open())
+                    .setTag("onboarding.resume");
+            ((LinearLayout.LayoutParams)
+                                    a.body.findViewWithTag("onboarding.resume").getLayoutParams())
+                            .bottomMargin =
+                    a.views.dp(16);
+        }
+        alertStatus();
+        nextRowRefreshAt = layout.nextRowRefreshAt(selection);
+        renderTimes(layout.prayerRows(selection));
+    }
+
+    /** The landscape, countdown, verse and date. */
+    private void hero(long now, PhoneSchedule.Day day, PhonePrayerSelection selection, PhoneHomeLayout layout)
+            throws Exception {
+        sky.stop();
         clockTime = null;
-        stars = null;
         dial = null;
         countdown = null;
         status = null;
@@ -193,16 +232,13 @@ final class PhoneHome {
         renderedDay = civilDay(now);
         renderedZone = ui.settings.zone().getID();
         lastTick = now;
-        PhoneSchedule.Day day = ui.settings.day(now, 0);
         LinearLayout hero = ui.appearance.hero(a.body, ui.displayedAppearance);
         hero.setPadding(a.views.dp(12), a.views.dp(4), a.views.dp(12), a.views.dp(12));
         hero.setTag("phone.hero");
         hero.setClipToPadding(false);
         PhoneSchedule.Day tomorrow = ui.settings.day(now, 1);
-        PhonePrayerSelection selection = PhonePrayerRules.INSTANCE.selection(day.times, tomorrow.times, now);
         if (selection.getNext() != null) nextTime = (long) selection.getNext().getNextTime();
-        PhoneHomeLayout layout = new PhoneHomeLayout(ui.settings.value("appearance.countdown"), ui.settings.value("appearance.prayers"));
-        if (selection.getNext() != null && day.times != null && !ui.displayedAppearance.customTheme()
+        if (selection.getNext() != null && day.times != null
                 && "miqat_signature".equals(ui.displayedAppearance.background())
                 && "true".equals(ui.displayedAppearance.value("appearance.home-background"))) {
             FrameLayout frame = (FrameLayout) hero.getParent();
@@ -213,14 +249,23 @@ final class PhoneHome {
             bounds.leftMargin = -a.body.getPaddingLeft();
             bounds.rightMargin = -a.body.getPaddingRight();
             bounds.topMargin = -a.body.getPaddingTop();
-            bounds.bottomMargin = 0;
+            boolean light = ui.displayedAppearance.light;
+            bounds.bottomMargin = light ? a.views.dp(12) : 0;
+            if (light) frame.setOutlineProvider(new ViewOutlineProvider() {
+                @Override public void getOutline(View view, android.graphics.Outline outline) {
+                    int round = a.views.dp(28);
+                    outline.setRoundRect(0, -round, view.getWidth(), view.getHeight(), round);
+                }
+            });
             hero.setPadding(a.views.dp(20), 0, a.views.dp(20), a.views.dp(8));
-            View sky = new View(a);
-            sky.setBackground(new tv.miqat.ui.Stillwater(a.ground, a.surface, a.accent, selection.getNext().getNext()));
-            frame.addView(sky, 0, new FrameLayout.LayoutParams(-1, -1));
-            skyPrayer = selection.getNext().getNext();
-            stars = new tv.miqat.ui.Stillwater.Stars(frame, a.views.dp(2));
-            hero.setBackgroundColor((a.ground & 0xffffff) | 0x28000000);
+            int next = selection.getNext().getNext();
+            View landscape = new View(a);
+            landscape.setBackground(new tv.miqat.ui.Stillwater(a.ground, a.surface, a.accent, next));
+            frame.addView(landscape, 0, new FrameLayout.LayoutParams(-1, -1));
+            sky.add(frame, a.accent, next, moves("appearance.sky-motion"));
+            hero.setBackgroundColor(ui.displayedAppearance.customTheme()
+                    ? PhoneTheme.artworkShade(ui.appearance.heroTone(ui.displayedAppearance).colors(), a.ground, 0x28)
+                    : (a.ground & 0xffffff) | 0x28000000);
         }
         if (layout.getShowsCountdown()) {
             if (selection.getNext() != null && day.times != null &&
@@ -235,20 +280,6 @@ final class PhoneHome {
         LinearLayout.LayoutParams waveSize=new LinearLayout.LayoutParams(-1,a.views.dp(48));
         waveSize.setMargins(-hero.getPaddingLeft(), 0, -hero.getPaddingRight(), -hero.getPaddingBottom());
         hero.addView(playback,waveSize);
-        if (a.onboarding.needed()) {
-            a.views
-                    .navigationRow(
-                            a.body, "gear", a.t("setup_resume"), "", () -> a.onboarding.open())
-                    .setTag("onboarding.resume");
-            ((LinearLayout.LayoutParams)
-                                    a.body.findViewWithTag("onboarding.resume").getLayoutParams())
-                            .bottomMargin =
-                    a.views.dp(16);
-        }
-        alertStatus();
-        nextRowRefreshAt = layout.nextRowRefreshAt(selection);
-        renderTimes(layout.prayerRows(selection));
-
     }
 
     private void renderDial(LinearLayout hero, tv.miqat.core.PrayerSelection next,
@@ -278,7 +309,12 @@ final class PhoneHome {
         countdown.setTypeface(a.regular);
         countdown.setFontFeatureSettings("tnum");
         dialLine(group, ui.time(nextTime), 16, a.ink, "phone.next.time");
+        if (moves("appearance.prayer-glow")) sky.halo(dial::glow);
         updateTimer(now);
+    }
+
+    private boolean moves(String setting) {
+        return a.views.motionEnabled() && "true".equals(ui.settings.value(setting));
     }
 
     private TextView dialLine(LinearLayout group, String value, int sp, int color, String tag) {
@@ -303,13 +339,22 @@ final class PhoneHome {
         renderedDay = civilDay(now);
         renderedZone = ui.settings.zone().getID();
         lastTick = now;
+        a.paint(ui.appearance.heroTone(ui.settings).colors());
+        try {
+            clockFace(now);
+        } finally {
+            a.paint(ui.settings.colors());
+        }
+    }
+
+    private void clockFace(long now) throws Exception {
         LinearLayout face = ui.appearance.hero(a.body, ui.settings);
         clockTime = a.views.text(ui.time(now), 64, a.ink);
         clockTime.setTag("phone.clock.time");
         clockTime.setTypeface(a.heading);
         clockTime.setGravity(Gravity.CENTER);
         face.addView(clockTime, new LinearLayout.LayoutParams(-1, -2));
-        TextView date = a.views.text(ui.digits(PhoneTime.hijri(ui.settings, now, a.ar)), 18, a.muted);
+        TextView date = a.views.text(ui.digits(PhoneTime.hijri(ui.settings, now, a.ar)), 18, a.ink);
         date.setTag("phone.clock.hijri");
         date.setGravity(Gravity.CENTER);
         face.addView(date, new LinearLayout.LayoutParams(-1, -2));
@@ -371,22 +416,27 @@ final class PhoneHome {
         date.setMaxLines(2);
         date.setContentDescription(a.t("phone_calendar") + ", " + date.getText());
         date.setLayoutParams(new LinearLayout.LayoutParams(0, -2, 1));
-        metaButton(date, "clock", a.muted);
-        Button city = a.views.button(metadata,
-                ui.locationUi.locator.running ? a.t("phone_location_working") : ui.location(),
-                () -> {
-                    if (PhoneLocation.allowed(a)) ui.locationUi.useLocation();
-                    else ui.open("calculation");
-                });
-        city.setTag("phone.location");
+        metaButton(date, "calendar", a.muted);
+        boolean locating = ui.locationUi.locator.running;
+        Button update = a.views.iconButton(metadata, "pin", a.t("phone_use_location"), () -> {
+            if (PhoneLocation.allowed(a)) ui.locationUi.useLocation();
+            else ui.open("calculation");
+        });
+        update.setTag("phone.location");
+        update.setEnabled(!locating);
+        String place = locating ? a.t("phone_location_working") : ui.location();
+        Button city = a.views.button(metadata, place, () -> ui.open("calculation"));
+        city.setTag("phone.location.settings");
         city.setTextSize(12);
-        city.setMaxWidth(a.views.dp(120));
-        city.setSingleLine(true);
+        city.setMaxWidth(a.views.dp(132));
+        city.setMaxLines(2);
         city.setEllipsize(android.text.TextUtils.TruncateAt.END);
-        city.setEnabled(!ui.locationUi.locator.running);
-        city.setContentDescription(a.t("phone_use_location") + ", " + ui.location());
+        city.setContentDescription(a.t("phone_calculation") + ", " + place);
         city.setLayoutParams(new LinearLayout.LayoutParams(-2, -2));
-        metaButton(city, "compass", a.accent);
+        plainButton(city, a.accent);
+    }
+
+    private void locationMessage() {
         if (!ui.locationUi.locationMessage.isEmpty()
                 && !ui.locationUi.locationMessage.equals("phone_location_updated")
                 && !ui.locationUi.locationMessage.equals("phone_location_found")
@@ -398,16 +448,20 @@ final class PhoneHome {
     }
 
     private void metaButton(Button button, String glyph, int tint) {
+        plainButton(button, tint);
+        Drawable icon = Icons.get(a, glyph, tint);
+        icon.setBounds(0, 0, a.views.dp(16), a.views.dp(16));
+        button.setCompoundDrawablesRelative(icon, null, null, null);
+        button.setCompoundDrawablePadding(a.views.dp(6));
+    }
+
+    private void plainButton(Button button, int tint) {
         button.setMinWidth(0);
         button.setMinimumWidth(0);
         button.setPaddingRelative(0, a.views.dp(4), a.views.dp(6), a.views.dp(4));
         button.setTextColor(tint);
         button.setGravity(Gravity.START | Gravity.CENTER_VERTICAL);
         button.setTextAlignment(View.TEXT_ALIGNMENT_VIEW_START);
-        Drawable icon = Icons.get(a, glyph, tint);
-        icon.setBounds(0, 0, a.views.dp(16), a.views.dp(16));
-        button.setCompoundDrawablesRelative(icon, null, null, null);
-        button.setCompoundDrawablePadding(a.views.dp(6));
         button.setBackground(new RippleDrawable(
                 ColorStateList.valueOf((a.accent & 0xffffff) | 0x22000000),
                 a.views.background(android.graphics.Color.TRANSPARENT, 16), null));
@@ -424,7 +478,7 @@ final class PhoneHome {
         alerts.addView(status, new LinearLayout.LayoutParams(0, -2, 1));
         if (ui.settings.locationReady && state.equals("phone_permission_missing"))
             a.views
-                    .iconButton(alerts, "gear", a.t("phone_repair"), () -> ui.open("permissions"))
+                    .iconButton(alerts, "health", a.t("phone_repair"), () -> ui.open("health"))
                     .setTag("phone.setup");
         String audioError = PhoneStore.preferences(a).getString("audio-error", "");
         if (!audioError.isEmpty()) a.body.addView(a.views.text(a.t(audioError), 13, a.accent));
@@ -435,7 +489,7 @@ final class PhoneHome {
     }
 
     private void openCalendar(long stamp) {
-        PhoneCalendar.show(a, ui, stamp);
+        ui.calendar.open(stamp);
     }
 
     private void renderTimes(List<PhoneHomePrayer> rows) throws Exception {

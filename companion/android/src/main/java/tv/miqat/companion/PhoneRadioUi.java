@@ -2,8 +2,9 @@ package tv.miqat.companion;
 
 import android.app.AlertDialog;
 import android.content.Intent;
+import android.content.res.ColorStateList;
+import android.graphics.drawable.RippleDrawable;
 import android.provider.Settings;
-import android.view.Gravity;
 import android.view.View;
 import android.widget.Button;
 import android.widget.LinearLayout;
@@ -19,10 +20,9 @@ final class PhoneRadioUi {
     private final MainActivity a;
     private final PhoneData data;
     AlertDialog popup;
-    private LinearLayout station;
-    private Button homePlay, play, stop;
-    private TextView status;
-    private String displayedStation;
+    private Button homeControl, control;
+    private TextView station, status;
+    private View stationRow;
 
     PhoneRadioUi(MainActivity a, PhoneData data) {
         this.a = a;
@@ -32,8 +32,8 @@ final class PhoneRadioUi {
     void addHomeControls(LinearLayout toolbar) {
         a.views.iconButton(toolbar, "radio", a.t("phone_radio"), this::show)
                 .setTag("phone.radio.open");
-        homePlay = a.views.iconButton(toolbar, "play", label(PhoneControls.id("radio.play", Widget.BUTTON)), this::toggle);
-        homePlay.setTag("phone.radio.quick");
+        homeControl = a.views.iconButton(toolbar, "play", "", this::toggle);
+        homeControl.setTag("phone.radio.quick");
         refresh();
     }
 
@@ -42,47 +42,78 @@ final class PhoneRadioUi {
         LinearLayout body = a.views.column();
         body.setTag("radio.popup");
         body.setLayoutDirection(a.ar ? View.LAYOUT_DIRECTION_RTL : View.LAYOUT_DIRECTION_LTR);
-        body.setPadding(a.views.dp(16), a.views.dp(8), a.views.dp(16), a.views.dp(12));
+        body.setPadding(a.views.dp(20), a.views.dp(14), a.views.dp(20), a.views.dp(16));
         LinearLayout title = a.views.horizontal(body);
         android.widget.ImageView emblem = new android.widget.ImageView(a);
         emblem.setImageDrawable(Icons.get(a, "radio", a.accent));
         emblem.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
-        emblem.setPadding(a.views.dp(8), a.views.dp(8), a.views.dp(8), a.views.dp(8));
-        emblem.setBackground(a.views.background(a.ground, 16));
-        LinearLayout.LayoutParams badge = new LinearLayout.LayoutParams(a.views.dp(48), a.views.dp(48));
-        badge.setMarginEnd(a.views.dp(10));
-        title.addView(emblem, badge);
+        LinearLayout.LayoutParams mark = new LinearLayout.LayoutParams(a.views.dp(32), a.views.dp(32));
+        mark.setMarginEnd(a.views.dp(10));
+        title.addView(emblem, mark);
         TextView heading = a.views.text(a.t("phone_radio"), 21, a.ink);
         heading.setTypeface(a.heading);
         title.addView(heading, new LinearLayout.LayoutParams(0, -2, 1));
         a.views.iconButton(title, "close", a.t("done"), this::dismiss).setTag("radio.close");
-        station = a.views.column();
-        body.addView(station);
-        LinearLayout controls = a.views.horizontal(body);
-        controls.setGravity(Gravity.CENTER_VERTICAL | Gravity.END);
-        controls.setBackground(a.views.background(a.ground, 24));
-        controls.setPaddingRelative(a.views.dp(12), a.views.dp(4), a.views.dp(4), a.views.dp(4));
-        status = a.views.text("", 14, a.muted);
-        status.setAccessibilityLiveRegion(View.ACCESSIBILITY_LIVE_REGION_POLITE);
-        status.setTag("radio.status");
-        controls.addView(status, new LinearLayout.LayoutParams(0, -2, 1));
-        play = a.views.iconButton(controls, "play", label(PhoneControls.id("radio.play", Widget.BUTTON)), this::toggle);
-        stop = a.views.iconButton(controls, "stop", label("radio.stop"), PhoneRadio::stop);
-        stop.setTag(PhoneControls.id("radio.stop", Widget.BUTTON));
+        player(body);
         String resumeId = PhoneControls.id("radio.resume", Widget.SWITCH);
         a.views.toggle(body, a.t("phone_radio_resume_after_adhan"), PhoneRadio.resumeAfterAdhan(a),
                 enabled -> PhoneRadio.setResumeAfterAdhan(a, enabled)).setTag(resumeId);
         popup = a.views.dialog().setView(body).create();
         popup.setOnDismissListener(ignored -> {
             popup = null;
+            control = null;
             station = null;
-            play = null;
-            stop = null;
             status = null;
-            displayedStation = null;
+            stationRow = null;
         });
         refresh();
         popup.show();
+    }
+
+    /** One card: the only transport button, then the station with its live state. */
+    private void player(LinearLayout body) {
+        LinearLayout card = a.views.horizontal(body);
+        card.setBackground(a.views.background(a.ground, 22));
+        card.setPaddingRelative(a.views.dp(12), a.views.dp(12), a.views.dp(6), a.views.dp(12));
+        LinearLayout.LayoutParams size = (LinearLayout.LayoutParams) card.getLayoutParams();
+        size.topMargin = a.views.dp(12);
+        size.bottomMargin = a.views.dp(8);
+        control = a.views.iconButton(card, "play", "", this::toggle);
+        LinearLayout.LayoutParams disc = new LinearLayout.LayoutParams(a.views.dp(56), a.views.dp(56));
+        disc.setMarginEnd(a.views.dp(8));
+        control.setLayoutParams(disc);
+        control.setForegroundTintList(ColorStateList.valueOf(a.ground));
+        control.setBackground(new RippleDrawable(
+                ColorStateList.valueOf((a.ground & 0xffffff) | 0x33000000), a.views.background(a.accent, 28), null));
+
+        LinearLayout row = a.views.horizontal(card);
+        row.setLayoutParams(new LinearLayout.LayoutParams(0, -2, 1));
+        row.setMinimumHeight(a.views.dp(56));
+        row.setPaddingRelative(a.views.dp(8), 0, a.views.dp(6), 0);
+        row.setBackground(new RippleDrawable(ColorStateList.valueOf((a.accent & 0xffffff) | 0x22000000),
+                null, a.views.background(android.graphics.Color.WHITE, 16)));
+        row.setFocusable(true);
+        row.setOnClickListener(view -> pickStation());
+        row.setTag(PhoneControls.id("radio.station", Widget.LIST));
+        stationRow = row;
+        LinearLayout labels = a.views.column();
+        row.addView(labels, new LinearLayout.LayoutParams(0, -2, 1));
+        station = a.views.text("", 15, a.ink);
+        station.setTypeface(a.regular, android.graphics.Typeface.BOLD);
+        station.setPadding(0, 0, 0, a.views.dp(2));
+        station.setMaxLines(2);
+        station.setEllipsize(android.text.TextUtils.TruncateAt.END);
+        labels.addView(station);
+        status = a.views.text("", 12, a.muted);
+        status.setPadding(0, 0, 0, 0);
+        status.setAccessibilityLiveRegion(View.ACCESSIBILITY_LIVE_REGION_POLITE);
+        status.setTag("radio.status");
+        labels.addView(status);
+        android.widget.ImageView arrow = new android.widget.ImageView(a);
+        arrow.setImageDrawable(Icons.get(a, "back", a.accent));
+        arrow.setRotation(a.ar ? 0 : 180);
+        arrow.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
+        row.addView(arrow, new LinearLayout.LayoutParams(a.views.dp(20), a.views.dp(20)));
     }
 
     void dismiss() {
@@ -90,38 +121,29 @@ final class PhoneRadioUi {
     }
 
     void refresh() {
-        boolean playing = PhoneRadio.engaged();
-        boolean allowed = PhoneRadio.notifications(a);
-        String action = playing ? "radio.pause" : "radio.play";
-        String description = allowed || playing ? label(action) : a.t("phone_radio_allow_notifications");
-        if (homePlay != null) {
-            homePlay.setVisibility(PhoneRadio.hasSession() ? View.VISIBLE : View.GONE);
-            updateIcon(homePlay, playing, description);
+        boolean running = PhoneRadio.requested();
+        if (homeControl != null) {
+            homeControl.setVisibility(PhoneRadio.hasSession() ? View.VISIBLE : View.GONE);
+            updateControl(homeControl, running, a.barAccent);
         }
         if (popup == null) return;
-        String selected = selected();
-        if (!selected.equals(displayedStation)) {
-            displayedStation = selected;
-            String name = PhoneRadio.stationName(data.station(selected), a.ar);
-            station.removeAllViews();
-            View row = a.views.navigationRow(station, "radio", name, "", this::pickStation);
-            row.setTag(PhoneControls.id("radio.station", Widget.LIST));
-            row.setContentDescription(label("radio.station") + ", " + name);
-        }
+        String name = PhoneRadio.stationName(data.station(selected()), a.ar);
         String message = PhoneRadio.status();
-        status.setText(message.isEmpty() ? "" : a.t(message));
-        play.setTag(action);
-        updateIcon(play, playing, description);
-        stop.setVisibility(PhoneRadio.hasSession() ? View.VISIBLE : View.GONE);
+        station.setText(name);
+        stationRow.setContentDescription(label("radio.station") + ", " + name);
+        status.setText(a.t(message.isEmpty() ? "phone_radio_stopped" : message));
+        status.setTextColor(running ? a.accent : a.muted);
+        control.setTag(running ? PhoneControls.id("radio.stop", Widget.BUTTON) : PhoneControls.id("radio.play", Widget.BUTTON));
+        updateControl(control, running, a.ground);
     }
 
-    private void updateIcon(Button button, boolean playing, String label) {
-        if (!label.contentEquals(button.getContentDescription())) {
-            button.setContentDescription(label);
-            button.setTooltipText(label);
-            button.setForeground(Icons.get(a, playing ? "pause" : "play", a.accent));
-        }
-        button.setEnabled(playing || !PhonePlayback.playing());
+    private void updateControl(Button button, boolean running, int tint) {
+        String description = running ? label("radio.stop")
+                : PhoneRadio.notifications(a) ? label("radio.play") : a.t("phone_radio_allow_notifications");
+        button.setContentDescription(description);
+        button.setTooltipText(description);
+        button.setForeground(Icons.get(a, running ? "stop" : "play", tint));
+        button.setEnabled(running || !PhonePlayback.playing());
     }
 
     private String label(String id) {
@@ -147,7 +169,7 @@ final class PhoneRadioUi {
     }
 
     private void toggle() {
-        if (PhoneRadio.engaged()) PhoneRadio.pause();
+        if (PhoneRadio.requested()) PhoneRadio.stop();
         else playSelected();
     }
 

@@ -8,7 +8,7 @@ import tv.miqat.core.HomeNavigation;
 final class FavouriteChoice {
     static final int QIBLA = HomeNavigation.TODAY, WIFI = HomeNavigation.NETWORK, SETTINGS = HomeNavigation.SETTINGS,
         F0 = HomeNavigation.FIRST_APP, M0 = HomeNavigation.FIRST_RECENT, ALL = HomeNavigation.ALL_APPS,
-        RADIO = HomeNavigation.RADIO, INPUTS = HomeNavigation.INPUTS, NODES = HomeNavigation.NODE_COUNT;
+        RADIO = HomeNavigation.RADIO, INPUTS = HomeNavigation.INPUTS, LOCATION = HomeNavigation.LOCATION, NODES = HomeNavigation.NODE_COUNT;
     static final int MAX = HomeNavigation.MAX_APPS;
     static int visibleCount(int count, boolean classic) { return Math.max(0, Math.min(classic ? 4 : MAX, count)); }
     static int columns(int count, boolean classic) { return Math.max(1, classic ? visibleCount(count, true) : (Math.min(MAX, count) + 1) / 2); }

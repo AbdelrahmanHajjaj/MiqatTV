@@ -174,7 +174,7 @@ class ErrorReporting(unittest.TestCase):
                             ' Log.w(TAG, "Invalid number", PhoneFailure.redact(error)); }')
         self.assertEqual([], private_offenders(redacted_numeric))
         package = ROOT / 'companion/android/src/main/java/tv/miqat/companion'
-        for name in ['PhoneOnlinePrayerUi.java', 'PhoneStore.java']:
+        for name in ['PhoneOnlinePrayerUi.java', 'PhoneStore.java', 'PaletteEditor.java']:
             with self.subTest(file=name):
                 text = (package / name).read_text(encoding='utf-8')
                 self.assertEqual([], private_offenders(text))
@@ -185,15 +185,11 @@ class ErrorReporting(unittest.TestCase):
         self.assertIsNotNone(CATCH.search(body(store, read.end())))
 
         appearance = (package / 'PhoneAppearance.java').read_text(encoding='utf-8')
-        for name in ['editPalette', 'importPalette']:
+        for name in ['startPalette', 'importPalette']:
             with self.subTest(method=name):
                 method = re.search(r'\bvoid\s+' + name + r'\([^)]*\)\s*\{', appearance)
                 self.assertIsNotNone(method)
                 source = body(appearance, method.end())
-                if name == 'editPalette':
-                    before_view = re.split(r'\bnew\s+ScrollView\b', source, maxsplit=1)
-                    self.assertEqual(2, len(before_view))
-                    source = before_view[0]
                 self.assertIsNotNone(CATCH.search(source))
                 self.assertEqual([], private_offenders(source))
 

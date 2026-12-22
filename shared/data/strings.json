@@ -18,6 +18,13 @@
   "aboutAutoUpdates": {"ar": "تثبيت التحديثات تلقائيًا", "en": "Install updates automatically"},
   "startupShowInput": {"ar": "عرض مدخل عند التشغيل", "en": "Show input at startup"},
   "startupInput": {"ar": "مدخل بدء التشغيل", "en": "Startup input"},
+  "lookRow": {"ar": "فاتح أو داكن", "en": "Light or dark"},
+  "lookModes": {"ar": ["داكن", "فاتح", "تلقائي"], "en": ["Dark", "Light", "Automatic"]},
+  "paletteOwn": {"ar": "أنشئ ألوانك", "en": "Make your own"},
+  "paletteAccent": {"ar": "اللون المميز", "en": "Accent colour"},
+  "palettePage": {"ar": "لون الصفحة", "en": "Page colour"},
+  "accentNames": {"ar": ["ذهبي", "خوخي", "وردي", "ليلكي", "أزرق", "أزرق مخضر", "أخضر", "عاجي"], "en": ["Gold", "Peach", "Rose", "Lilac", "Blue", "Teal", "Green", "Ivory"]},
+  "pageNames": {"ar": ["أزرق مخضر", "أزرق", "ليلكي", "وردي", "بني", "أخضر", "رمادي", "أسود"], "en": ["Teal", "Blue", "Lilac", "Rose", "Brown", "Green", "Grey", "Black"]},
   "paletteColour": {"ar": "اللون", "en": "Colour"},
   "paletteRed": {"ar": "أحمر", "en": "Red"},
   "paletteGreen": {"ar": "أخضر", "en": "Green"},
@@ -269,7 +276,7 @@
   },
   "callCloseRow": {
     "ar": "إغلاق شاشة الأذان",
-    "en": "Close the call screen"
+    "en": "Close the adhan screen"
   },
   "callCloseHelp": {
     "ar": "ثم تعود إلى ما كنت تشاهده",
@@ -622,12 +629,12 @@
     "en": " AH"
   },
   "themeRow": {
-    "ar": "السمة",
-    "en": "Theme"
+    "ar": "الألوان",
+    "en": "Colours"
   },
   "appearancePresets": {
-    "ar": "الإعدادات المسبقة",
-    "en": "Presets"
+    "ar": "السمات",
+    "en": "Themes"
   },
   "appearanceDraftHelp": {
     "ar": "معاينة السمة والخلفية",

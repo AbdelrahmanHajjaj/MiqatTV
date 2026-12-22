@@ -160,6 +160,14 @@ final class CompanionViews {
         return v;
     }
 
+    TextView groupTitle(String value) {
+        TextView title = text(value, 15, a.accent);
+        title.setTypeface(a.regular, Typeface.BOLD);
+        title.setPadding(dp(4), dp(10), dp(4), dp(8));
+        if (android.os.Build.VERSION.SDK_INT >= 28) title.setAccessibilityHeading(true);
+        return title;
+    }
+
     GradientDrawable background(int fill, int radius) {
         GradientDrawable g = new GradientDrawable();
         g.setColor(fill);

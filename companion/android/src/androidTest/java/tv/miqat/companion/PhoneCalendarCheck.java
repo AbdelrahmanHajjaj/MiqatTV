@@ -137,31 +137,29 @@ final class PhoneCalendarCheck {
     }
 
     private static void verifyReturn(Instrumentation test, MainActivity a) throws Exception {
-        for (String close : new String[]{"done", "back", "cancel"}) {
+        for (String close : new String[]{"toolbar", "back", "tab"}) {
             PhoneUiCheck.on(test, () -> {
                 a.tab("prayers");
                 a.body.findViewWithTag("phone.today").performClick();
-                android.view.View root = a.phoneUi.choiceDialog.getWindow().getDecorView();
+                android.view.View root = page(a);
                 root.findViewWithTag("calendar.selected.previous-day").performClick();
                 calendarTimes(a, root, a.phoneUi.settings.day(System.currentTimeMillis(), -1));
                 root.findViewWithTag("calendar.selected.next-day").performClick();
                 root.findViewWithTag("calendar.selected.previous-day").performClick();
-                if (close.equals("done")) a.phoneUi.choiceDialog.getButton(-2).performClick();
-                else if (close.equals("cancel")) a.phoneUi.choiceDialog.cancel();
+                if (close.equals("toolbar")) a.contentRoot.findViewWithTag("navigation.back").performClick();
+                else if (close.equals("tab")) a.contentRoot.findViewWithTag("nav.prayers").performClick();
             });
             if (close.equals("back")) {
-                // Route physical Back only after Android focuses the calendar window.
-                LiveUiCheck.untilUi(test, () -> a.phoneUi.choiceDialog != null
-                        && a.phoneUi.choiceDialog.getWindow().getDecorView().hasWindowFocus());
+                LiveUiCheck.untilUi(test, () -> a.page.equals("calendar") && a.hasWindowFocus());
                 test.sendKeyDownUpSync(android.view.KeyEvent.KEYCODE_BACK);
             }
-            LiveUiCheck.untilUi(test, () -> a.phoneUi.choiceDialog == null);
+            LiveUiCheck.untilUi(test, () -> a.page.equals("prayers"));
             PhoneUiCheck.on(test, () -> {
                 PhoneUiCheck.check(a.page.equals("prayers")
                                 && a.body.findViewWithTag("phone.hero") != null
                                 && a.body.findViewWithTag("phone.countdown") != null
                                 && a.getWindow().getDecorView().findViewWithTag("qibla.open") != null
-                                && a.body.findViewWithTag("calendar.today") == null,
+                                && a.body.findViewWithTag("calendar.grid") == null,
                         "Closing the Hijri calendar via " + close + " must return to the full live Home");
                 PhoneSchedule.Day today = a.phoneUi.settings.day(System.currentTimeMillis(), 0);
                 for (int i = 0; i < PhoneStore.PRAYERS.length; i++)
@@ -263,13 +261,17 @@ final class PhoneCalendarCheck {
         String[] month = new String[1];
         PhoneUiCheck.on(test, () -> a.body.findViewWithTag("phone.today").performClick());
         PhoneUiCheck.on(test, () -> {
-            android.view.View root = a.phoneUi.choiceDialog.getWindow().getDecorView();
-            coverage.collect(root, "calendar");
+            android.view.View root = page(a);
+            coverage.collect(a);
             calendarTimes(a, root, a.phoneUi.settings.day(System.currentTimeMillis(), 0));
             month[0] = ((TextView) root.findViewWithTag("calendar.month")).getText().toString();
             root.findViewWithTag("calendar.next").performClick();
             PhoneUiCheck.check(!((TextView) root.findViewWithTag("calendar.month")).getText()
                             .toString().equals(month[0]), "Next Hijri month did not change");
+            String browsed = ((TextView) root.findViewWithTag("calendar.month")).getText().toString();
+            a.render();
+            PhoneUiCheck.check(browsed.contentEquals(((TextView) root.findViewWithTag("calendar.month")).getText()),
+                    "Redrawing the calendar lost the month being browsed");
             root.findViewWithTag("calendar.previous").performClick();
             PhoneUiCheck.check(((TextView) root.findViewWithTag("calendar.month")).getText()
                             .toString().equals(month[0]), "Previous month did not restore the month");
@@ -284,9 +286,9 @@ final class PhoneCalendarCheck {
             PhoneUiCheck.check(a.t("phone_today").contentEquals(today.getText()), "Calendar action returns to today");
             today.performClick();
             calendarTimes(a, root, a.phoneUi.settings.day(System.currentTimeMillis(), 0));
-            PhoneUiCheck.check(a.body.findViewWithTag("phone.hero") != null,
-                    "Calendar date browsing must leave live Home intact underneath");
-            a.phoneUi.choiceDialog.getButton(-2).performClick();
+            a.contentRoot.findViewWithTag("navigation.back").performClick();
+            PhoneUiCheck.check(a.page.equals("prayers") && a.body.findViewWithTag("phone.hero") != null,
+                    "Back from the calendar must return to the live Home");
         });
         swipes(test, a);
         verifyReturn(test, a);
@@ -297,31 +299,28 @@ final class PhoneCalendarCheck {
 
     private static void swipes(Instrumentation test, MainActivity a) throws Exception {
         PhoneUiCheck.on(test, () -> a.body.findViewWithTag("phone.today").performClick());
-        LiveUiCheck.untilUi(test, () -> a.phoneUi.choiceDialog.getWindow().getDecorView()
-                .findViewWithTag("calendar.grid").getWidth() > 0);
+        LiveUiCheck.untilUi(test, () -> page(a).findViewWithTag("calendar.grid").getWidth() > 0);
         String[] month = new String[1];
         PhoneUiCheck.on(test, () -> {
-            android.view.View root = a.phoneUi.choiceDialog.getWindow().getDecorView();
+            android.view.View root = page(a);
             month[0] = ((TextView) root.findViewWithTag("calendar.month")).getText().toString();
             swipe(root.findViewWithTag("calendar.grid"), a.ar);
             PhoneUiCheck.check(!month[0].contentEquals(((TextView) root.findViewWithTag("calendar.month")).getText()),
                     "Calendar grid swipe did not change the month");
         });
-        LiveUiCheck.untilUi(test, () -> a.phoneUi.choiceDialog.getWindow().getDecorView()
-                .findViewWithTag("calendar.grid").getWidth() > 0);
+        LiveUiCheck.untilUi(test, () -> page(a).findViewWithTag("calendar.grid").getWidth() > 0);
         PhoneUiCheck.on(test, () -> {
-            android.view.View root = a.phoneUi.choiceDialog.getWindow().getDecorView();
+            android.view.View root = page(a);
             swipe(root.findViewWithTag("calendar.grid"), !a.ar);
             PhoneUiCheck.check(month[0].contentEquals(((TextView) root.findViewWithTag("calendar.month")).getText()),
                     "Reverse calendar grid swipe did not restore the month");
         });
-        LiveUiCheck.untilUi(test, () -> a.phoneUi.choiceDialog.getWindow().getDecorView()
-                .findViewWithTag("calendar.selected-day").getWidth() > 0);
+        LiveUiCheck.untilUi(test, () -> page(a).findViewWithTag("calendar.selected-day").getWidth() > 0);
         PhoneUiCheck.on(test, () -> {
-            android.view.View root = a.phoneUi.choiceDialog.getWindow().getDecorView();
+            android.view.View root = page(a);
             swipe(root.findViewWithTag("calendar.selected-day"), a.ar);
             calendarTimes(a, root, a.phoneUi.settings.day(System.currentTimeMillis(), 1));
-            a.phoneUi.choiceDialog.getButton(-2).performClick();
+            a.tab("prayers");
         });
         String[] current = new String[1];
         PhoneUiCheck.on(test, () -> {
@@ -331,6 +330,13 @@ final class PhoneCalendarCheck {
         });
         LiveUiCheck.untilUi(test, () -> !current[0].contentEquals(
                 ((TextView) a.body.findViewWithTag("phone.countdown")).getText()));
+    }
+
+    /** The calendar is a page, so the bottom navigation stays available while browsing dates. */
+    private static View page(MainActivity a) {
+        PhoneUiCheck.check(a.page.equals("calendar") && a.contentRoot.findViewWithTag("nav.calendar").isSelected(),
+                "The Hijri calendar did not open as its own destination");
+        return a.contentRoot;
     }
 
     private static void swipe(android.view.View target, boolean right) {
@@ -378,12 +384,11 @@ final class PhoneCalendarCheck {
         PhoneStore otherZone = fixture.changed(Collections.singletonMap("prayer.zone", "America/New_York"));
         PhoneUiCheck.check(PhoneHijriEvents.label(a, otherZone, date.getTimeInMillis(), a.ar).equals(tarwiyah),
                 "Event label used another prayer timezone's day");
-        PhoneStore before = a.phoneUi.settings;
         try {
+            fixture.save(a);
             PhoneUiCheck.on(test, () -> {
-                a.phoneUi.settings = fixture;
-                PhoneCalendar.show(a, a.phoneUi, arafah);
-                android.view.View root = a.phoneUi.choiceDialog.getWindow().getDecorView();
+                a.phoneUi.calendar.open(arafah);
+                android.view.View root = page(a);
                 TextView selected = root.findViewWithTag("calendar.selected.event");
                 PhoneUiCheck.check(selected != null && selected.getText().toString().equals(event),
                         "Selected calendar event was not shown above its times");
@@ -406,14 +411,12 @@ final class PhoneCalendarCheck {
                 PhoneUiCheck.check(root.findViewWithTag("calendar.selected.event") == null,
                         "Ordinary selected date retained a stale event label");
             });
+            PhoneUiCheck.check(PhoneStore.read(a).values.equals(fixture.values),
+                    "Browsing calendar events wrote prayer settings");
         } finally {
-            PhoneUiCheck.on(test, () -> {
-                if (a.phoneUi.choiceDialog != null) a.phoneUi.choiceDialog.dismiss();
-                a.phoneUi.settings = before;
-            });
+            original.save(a);
+            PhoneUiCheck.on(test, () -> a.tab("prayers"));
         }
-        PhoneUiCheck.check(PhoneStore.read(a).values.equals(original.values),
-                "Browsing calendar events wrote prayer settings");
         date.set(android.icu.util.Calendar.MONTH, 8);
         date.set(android.icu.util.Calendar.DATE, 1);
         long ramadan = PhoneCalendar.civilStamp(fixture, date);

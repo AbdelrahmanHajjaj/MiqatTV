@@ -213,7 +213,9 @@ struct AdhanPlayback: View {
 
     var body: some View {
         if let claimID = audio.playingAdhan {
-            AdhanPlaybackScreen(preferences: preferences, claimID: claimID).id(claimID)
+            let tone = PhoneAppearance.tone(preferences, over: preferences.showArtwork ? preferences.background : "plain")
+            AdhanPlaybackScreen(preferences: tone, claimID: claimID).id(claimID)
+                .environment(\.colorScheme, tone.light ? .light : .dark)
         }
     }
 }

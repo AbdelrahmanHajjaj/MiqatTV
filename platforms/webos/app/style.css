@@ -50,7 +50,6 @@ body, button { font: {{font.size.body}} Alexandria, sans-serif; color: {{color.p
 [dir=ltr] .prayer-name { font: 68px Marcellus, serif; line-height: 1.8; }
 .prayer-time { margin: 0; color: {{color.plaster-100}}; font-size: 30px; }
 .countdown { color: {{color.plaster-100}}; font-size: 102px; direction: ltr; margin-top: 90px; }
-.city-name { color: {{color.mist-400}}; margin-top: 64px; font-size: 24px; }
 .courtyard { position: absolute; left: 744px; right: 96px; }
 [dir=rtl] .courtyard { left: 96px; right: 744px; }
 .home-clock { top: 56px; }
@@ -85,7 +84,7 @@ body, button { font: {{font.size.body}} Alexandria, sans-serif; color: {{color.p
 .home-links svg { width: 28px; height: 28px; vertical-align: middle; margin: 0 10px; }
 .app-grid { position: absolute; left: 80px; right: 80px; top: 184px; height: 744px; overflow-y: auto; padding: 16px; }
 .app-grid .app-tile { position: relative; width: 18.4%; height: 168px; margin: 0 .8% 28px; padding: 20px 24px; }
-.app-grid .favourite::after { content: "â˜…"; position: absolute; top: 16px; right: 24px; }
+.app-grid .favourite::after { content: "\2605"; position: absolute; top: 16px; right: 24px; }
 [dir=rtl] .app-grid .favourite::after { left: 24px; right: auto; }
 .apps-hint { position: absolute; left: 96px; right: 96px; bottom: 36px; margin: 0; text-align: center; color: {{color.mist-400}}; font-size: 22px; }
 .favourites-page .favourites-options { width: 100%; max-width: 920px; height: 730px; overflow-y: auto; padding: 12px; }
@@ -104,15 +103,6 @@ body, button { font: {{font.size.body}} Alexandria, sans-serif; color: {{color.p
 .next-chip { border-color: {{color.gold-400}}; border-radius: 36px; height: 72px; min-height: 72px; margin: 0 24px; }
 .next-chip span { margin: 0 8px; }
 .next-chip [data-app-time] { display: inline-block; direction: ltr; }
-.appearance-preview { position: absolute; top: 142px; left: 584px; width: 1240px; height: 270px; }
-[dir=rtl] .appearance-preview { left: 96px; }
-.appearance-model { display: inline-block; width: 43%; vertical-align: middle; }
-/* WebKit 538 keeps an inline SVG's full intrinsic height when CSS height is auto. */
-.appearance-model svg { display: block; width: 100%; height: 270px; border: 2px solid {{color.lapis-700}}; border-radius: 12px; }
-.appearance-caption { display: inline-block; width: 42%; padding: 0 36px; vertical-align: middle; }
-.appearance-caption h2 { font-size: 36px; font-weight: normal; margin: 0 0 16px; }
-.swatches span { display: inline-block; width: 48px; height: 48px; border: 1px solid {{color.mist-400}}; border-radius: 24px; margin: 0 8px; }
-.palette-sample span { display: inline-block; width: 1em; height: 1em; margin-right: .4em; border: 1px solid {{color.mist-400}}; vertical-align: middle; }
 .muted { color: {{color.mist-400}}; line-height: 1.8; }
 button { border: 2px solid transparent; border-radius: {{radius.row}}; background: {{color.lapis-800}}; padding: 18px 28px; min-height: 76px; cursor: pointer; text-align: inherit; }
 button:focus { color: {{color.lapis-900}}; background: {{color.gold-400}}; border-color: transparent; outline: {{focus.ring-width}} solid {{color.plaster-100}}; outline-offset: {{focus.ring-offset}}; }
@@ -172,7 +162,7 @@ button:disabled { color: {{color.disabled-text}}; }
 .settings-rows .row-label { display: inline-block; max-width: 48%; vertical-align: middle; font-weight: 500; }
 .settings-rows button:after { content: ''; display: table; clear: both; }
 .settings-rows .value { max-width: 48%; color: {{color.plaster-100}}; }
-.settings-rows button:focus .value { color: {{color.lapis-900}}; }
+.settings-rows button:focus .value { color: {{color.plaster-100}}; }
 .chevron { display: inline-block; margin: 0 0 0 16px; font-size: 30px; }
 [dir=rtl] .chevron { margin: 0 16px 0 0; -webkit-transform: rotate(180deg); transform: rotate(180deg); }
 .switch { display: block; width: {{layout.settings.toggle-width}}; height: {{layout.settings.toggle-height}}; border-radius: {{radius.pill}}; background: {{color.lapis-700}}; position: relative; }
@@ -202,13 +192,6 @@ button.editing .segments { outline: 3px solid {{color.lapis-900}}; outline-offse
 #stage[data-large-ui=true] .settings-rows .value { float: none; max-width: none; margin-top: 12px; }
 #stage[data-large-ui=true] .settings-rows .segments { display: table; table-layout: fixed; width:100%; }
 #stage[data-large-ui=true] .picker, #stage[data-large-ui=true] .stepper, #stage[data-large-ui=true] .media-page { width: 100%; max-width: 1400px; }
-#stage[data-large-ui=true] .appearance-preview { left: 560px; right: 72px; width: auto; height: 200px; }
-[dir=rtl] #stage[data-large-ui=true] .appearance-preview { left: 72px; right: 560px; }
-#stage[data-large-ui=true] .appearance-model, #stage[data-large-ui=true] .appearance-caption { width: 48%; }
-#stage[data-large-ui=true] .appearance-model svg { height: 180px; }
-#stage[data-large-ui=true] .appearance-caption { padding-left: 16px; }
-[dir=rtl] #stage[data-large-ui=true] .appearance-caption { padding-left: 0; padding-right: 16px; }
-#stage[data-large-ui=true] .appearance-settings .settings-rows { top: 420px; }
 #stage[data-large-ui=true] .settings-rows .carousel-main { padding: 16px 24px 100px; }
 #stage[data-large-ui=true] .carousel-choice { left: 80px; right: 80px; top: auto; bottom: 8px; width: auto; line-height: 72px; }
 #stage[data-large-ui=true] .settings-rows .carousel-arrow { top: auto; bottom: 8px; }
@@ -230,7 +213,26 @@ button.editing .segments { outline: 3px solid {{color.lapis-900}}; outline-offse
 #stage[data-large-ui=true][data-quick-labels=true] .home-quick .quick-button { height: {{layout.home.quick-label-height}}; padding: 8px; margin: 0 4px; vertical-align: top; }
 #stage[data-large-ui=true][data-quick-labels=true] .home-quick .quick-button svg { float: none; display: block; margin: 0 auto 8px; }
 #stage[data-large-ui=true][data-quick-labels=true] .quick-caption { margin: 0; line-height: 1.2; text-align: center; white-space: normal; }
-.appearance-settings .settings-rows { top: 440px; height: 552px; }
+.appearance-settings .settings-rows, #stage[data-large-ui=true] .appearance-settings .settings-rows { top: 268px; height: 704px; }
+.appearance-head { position: absolute; top: 172px; left: 560px; width: 1288px; height: 84px; }
+[dir=rtl] .appearance-head { left: 72px; }
+.appearance-head h2 { display: inline-block; margin: 0; padding: 0 52px; line-height: 84px; font-size: 32px; font-weight: normal; color: {{color.gold-200}}; }
+/* Kept in the page while nothing is pending, out of sight and out of reach. */
+.appearance-bar { display: none; position: absolute; top: 0; right: 0; }
+[dir=rtl] .appearance-bar { right: auto; left: 0; }
+.trying .appearance-bar { display: block; }
+.appearance-bar button { display: inline-block; min-width: 200px; height: 80px; margin: 0 8px; padding: 0 32px; border-radius: 40px; text-align: center; }
+.appearance-bar [data-action=appearance-apply] { background: {{color.gold-400}}; color: {{color.lapis-900}}; font-weight: 600; }
+.appearance-bar button:focus { background: {{color.gold-400}}; color: {{color.lapis-900}}; }
+.settings-nav .group-start { margin-top: 28px; }
+.preset-row .carousel-art, .preset-row .carousel-art svg { display: block; width: 100%; height: 175px; }
+.carousel-art { margin-bottom: 8px; }
+.swatches { font-size: 0; white-space: nowrap; }
+.swatch { display: inline-block; width: 56px; height: 56px; margin: 0 6px; border: 3px solid transparent; border-radius: 28px; vertical-align: middle; box-shadow: 0 0 0 1px {{color.line-soft}}; cursor: pointer; }
+.palette-row .row-label { line-height: 56px; }
+.swatch.selected { border-color: {{color.lapis-900}}; box-shadow: 0 0 0 4px {{color.plaster-100}}; }
+.hue-track { display: block; position: relative; height: 28px; margin: 14px 18px; border-radius: 14px; cursor: pointer; }
+.hue-thumb { position: absolute; top: -8px; width: 44px; height: 44px; margin: 0 -22px; border: 5px solid {{color.plaster-100}}; border-radius: 22px; box-shadow: 0 0 0 2px {{color.lapis-950}}; }
 .carousel-row { position: relative; margin-bottom: 16px; }
 .settings-rows .carousel-main { margin: 0; padding-right: 580px; }
 [dir=rtl] .settings-rows .carousel-main { padding-left: 580px; padding-right: 28px; }
@@ -250,8 +252,9 @@ button.editing .segments { outline: 3px solid {{color.lapis-900}}; outline-offse
 .day-row { height: 112px; padding: 14px 22px; background: {{color.lapis-800}}; margin-bottom: 12px; border: 2px solid transparent; border-radius: 14px; }
 .day-row.current { background: {{color.plaster-100}}; color: {{color.lapis-900}}; }
 .day-row.past { color: {{color.mist-400}}; }
-.day-row > span { display: inline-block; width: 30%; }
-.day-row strong { display: inline-block; width: 30%; direction: ltr; }
+.day-row > span { display: inline-block; width: 30%; line-height: 80px; }
+.day-row strong { display: inline-block; width: 30%; line-height: 80px; direction: ltr; }
+.day-row > * { vertical-align: middle; }
 .day-row button { width: 32%; }
 .day-details { position: absolute; top: 196px; right: 96px; width: 630px; text-align: center; }
 [dir=rtl] .day-details { right: auto; left: 96px; }
@@ -324,7 +327,7 @@ button.editing .segments { outline: 3px solid {{color.lapis-900}}; outline-offse
 [data-layout=hidden] .home .arch { display: none; }
 [data-layout=hidden] .home .courtyard, [data-layout=compact] .home .courtyard { left: 96px; right: 96px; }
 [data-layout=compact] .home .arch { left: 96px; right: 96px; top: 242px; width: auto; height: 100px; background: {{color.lapis-800}}; border: 2px solid {{color.gold-400}}; border-radius: 18px; }
-[data-layout=compact] .arch-shape, [data-layout=compact] .verse, [data-layout=compact] .verse-ref, [data-layout=compact] .arch .eyebrow, [data-layout=compact] .city-name { display: none; }
+[data-layout=compact] .arch-shape, [data-layout=compact] .verse, [data-layout=compact] .verse-ref, [data-layout=compact] .arch .eyebrow { display: none; }
 [data-layout=compact] .arch-info { left: 24px; right: 24px; width: auto; top: 6px; }
 [data-layout=compact] .prayer-name { font-size: 36px; display: inline-block; width: 30%; }
 [data-layout=compact] .prayer-time { display: inline-block; width: 30%; }
@@ -415,20 +418,20 @@ button.editing .segments { outline: 3px solid {{color.lapis-900}}; outline-offse
 
 [data-layout=mihrab] .arch-info { top:300px; }
 [data-layout=mihrab] .countdown { margin-top:48px; }
-[data-layout=mihrab] .city-name { margin-top:24px; }
 .choice-row .segments { width:100%;display:table;table-layout:fixed;border-spacing:6px; }
 .choice-row .segment { display:table-cell;padding:10px 8px;vertical-align:middle;font-size:22px; }
 
 .card-metadata { display:table;table-layout:fixed;width:100%;margin-bottom:24px; }
-.card-metadata .card-hijri, .card-metadata .city-name { display:table-cell;vertical-align:middle;margin:0;font-size:24px; }
+.card-metadata .card-hijri, .card-city { display:table-cell;vertical-align:middle;margin:0;font-size:24px; }
 .card-metadata .card-hijri { width:65%;text-align:start; }
-.card-metadata .city-name { width:35%;text-align:end; }
+.card-city { width:35%;text-align:end; }
+.city-name { max-width:100%;min-height:0;padding:4px 14px;background:transparent;color:{{color.mist-400}};font-size:24px;line-height:1.5; }
 [data-layout=compact] .card-metadata { display:none; }
 
 .day-row button .switch { margin:auto; }
 
 /* Filled artwork cards use the same selection family as the phone. */
-.settings-rows .carousel-main, #stage[data-large-ui=true] .settings-rows .carousel-main { padding:16px 72px; }
+.settings-rows .carousel-main, #stage[data-large-ui=true] .settings-rows .carousel-main { padding:16px 60px; }
 .carousel-cards { display:table;table-layout:fixed;width:100%;border-spacing:12px 0;margin-top:16px; }
 .carousel-card { display:table-cell;background:{{color.lapis-800}};border:1px solid {{color.line-soft}};border-radius:{{radius.row}};padding:8px;vertical-align:top;text-align:center;color:{{color.plaster-100}}; }
 .carousel-card.selected { border:3px solid {{color.gold-400}};color:{{color.gold-400}}; }
@@ -445,13 +448,14 @@ button.editing .segments { outline: 3px solid {{color.lapis-900}}; outline-offse
 [dir=rtl] .carousel-arrow.previous, [dir=rtl] #stage[data-large-ui=true] .carousel-arrow.previous { right:8px;left:auto; }
 [dir=rtl] .carousel-arrow.next, [dir=rtl] #stage[data-large-ui=true] .carousel-arrow.next { left:8px;right:auto; }
 
-[dir=rtl] .settings-rows .carousel-main { padding-left:72px;padding-right:72px; }
+[dir=rtl] .settings-rows .carousel-main { padding-left:60px;padding-right:60px; }
+.settings-rows .preset-row .carousel-arrow, #stage[data-large-ui=true] .settings-rows .preset-row .carousel-arrow { top:128px; }
 
 .water-sky { position:absolute; top:0; bottom:0; left:0; right:0; background-size:100% 100%; pointer-events:none; }
-.water-ring { display:none; }
+.water-ring { display:none; overflow:visible; }
 [data-layout=mihrab] .water-ring {
   display:block; position:absolute; top:260px; left:0; width:100%; height:600px;
-  color:{{color.gold-400}}; background:rgba(12,32,40,.52); border-radius:50%; pointer-events:none;
+  color:{{color.gold-400}}; border-radius:50%; pointer-events:none;
 }
 [data-layout=mihrab] .water-ring + .arch-shape { opacity:0; }
 @-webkit-keyframes water-pulse { 50% { opacity:.68; } }
@@ -466,8 +470,8 @@ button.editing .segments { outline: 3px solid {{color.lapis-900}}; outline-offse
 [data-layout=mihrab] .water-ring ~ .arch-info { top:360px; }
 [data-layout=mihrab] .water-ring ~ .arch-info .countdown { font-size:86px; margin-top:20px; }
 
-[data-reduce-motion=false][data-sky-motion=true] .water-sky[data-prayer="0"]:after,
-[data-reduce-motion=false][data-sky-motion=true] .water-sky[data-prayer="5"]:after {
+[data-light=false][data-reduce-motion=false][data-sky-motion=true] .water-sky[data-prayer="0"]:after,
+[data-light=false][data-reduce-motion=false][data-sky-motion=true] .water-sky[data-prayer="5"]:after {
   content:""; position:absolute; top:8.5%; left:13%; width:4px; height:4px; border-radius:50%;
   background:#ffefd1; box-shadow:1133px 92px #ffefd1;
   -webkit-animation:water-stars 16s ease-in-out infinite; animation:water-stars 16s ease-in-out infinite;
@@ -480,7 +484,7 @@ button.editing .segments { outline: 3px solid {{color.lapis-900}}; outline-offse
 [data-centered=true] .home .signature-title { display:block; position:absolute; top:58px; left:96px; font-size:38px; }
 [dir=rtl] [data-centered=true] .home .signature-title, [dir=rtl][data-centered=true] .home .signature-title { right:96px; left:auto; }
 #stage[data-centered=true] .home .arch { width:548px !important; height:610px; top:58px !important; left:686px !important; right:auto !important; }
-#stage[data-centered=true] .home .arch .water-ring { top:0; left:20px; width:508px; height:508px; background:rgba(12,32,40,.42); }
+#stage[data-centered=true] .home .arch .water-ring { top:0; left:20px; width:508px; height:508px; }
 #stage[data-centered=true] .home .arch .verse { position:absolute; top:539px; left:-456px; width:1460px !important; font-size:46px; line-height:1.65; text-align:center; }
 #stage[data-centered=true] .home .verse br { display:none; }
 #stage[data-centered=true] .home .arch-info { width:500px !important; left:24px; top:103px; }
@@ -505,6 +509,7 @@ button.editing .segments { outline: 3px solid {{color.lapis-900}}; outline-offse
 #stage[data-centered=true] .home .home-quick, #stage[data-centered=true] .home .home-actions,
 #stage[data-centered=true] .home .home-apps, #stage[data-centered=true] .home .home-links { position:static; height:1px; overflow:visible; }
 #stage[data-centered=true] .home button[data-home-focus] { position:absolute; margin:0; padding:6px; font-size:21px; text-align:center; border-radius:27px; }
+#stage[data-centered=true] .home .card-city button[data-home-focus] { position:static; padding:4px 14px; font-size:23px; }
 #stage[data-centered=true] .home button[data-dock] {
   top:878px; height:166px; padding:0; vertical-align:top; background:transparent;
   border:0; color:{{color.plaster-100}}; outline:0; box-shadow:none;
@@ -533,6 +538,8 @@ button.editing .segments { outline: 3px solid {{color.lapis-900}}; outline-offse
 /* One focus treatment across launcher, library and device settings. */
 .app-grid .app-tile { text-align:center; border-radius:30px; }
 .app-grid .app-tile svg { display:block; margin:0 auto 18px; float:none; }
+/* The gold mark needs a darker tone on light pages. */
+[data-light=true] img[src="mark.png"] { -webkit-filter:brightness(.5);filter:brightness(.5); }
 .page { z-index:0; }
 .page-landscape { position:absolute;z-index:-1;top:0;left:0;width:100%;height:100%;background-size:cover;background-position:center;opacity:.4; }
 .settings-heading .settings-brand { padding:0;vertical-align:middle;border:0;background:transparent;min-height:64px; }

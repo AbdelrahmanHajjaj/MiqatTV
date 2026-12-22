@@ -6,13 +6,14 @@ import { execFileSync } from 'node:child_process';
 import { generate, generatePhone, shortTone } from '../generate.mjs';
 import { validateCredits } from '../../tools/catalogs.mjs';
 import { indexedPhoneStrings, uiBounds, uiChoices } from '../../tools/ui-contract.mjs';
+import { signature, signatureRidges } from '../../shared/design/background-art.mjs';
 
 const here = fileURLToPath(new URL('.', import.meta.url));
 const root = resolve(here, '../..');
 const destination = process.argv[2];
 if (!destination) throw new Error('Missing iOS resource destination');
 
-const { backgroundArt, voices, contract, themeOrder, themeGlassOpacity } = generatePhone('ios');
+const { backgroundArt, voices, contract, themeOrder, themeGlassOpacity, lightColors } = generatePhone('ios');
 const { daylight, recipes, recipeAliases, groundRoles, ...art } = backgroundArt;
 const widgetOnly = process.argv[3] === '--widget';
 const stagedRecipes = widgetOnly ? Object.fromEntries(Object.entries(recipes)
@@ -58,12 +59,13 @@ writeFileSync(join(destination, 'phone-ui-contract.json'), JSON.stringify({defau
   defaultFajrVoice: contract.defaultFajrVoice, storage, rows: Object.fromEntries(rows),
   choiceLabels: Object.fromEntries(contract.controls.filter(c => c.choiceLabels).map(c => [c.id, c.choiceLabels]))}));
 writeFileSync(join(destination, 'phone-appearance.json'), JSON.stringify({
-  themes, backgroundArt: art, themeOrder, themeKeys, themeSurfaces, themeGlassOpacity,
+  themes, lightColors, backgroundArt: art, themeOrder, themeKeys, themeSurfaces, themeGlassOpacity,
   themeBackgrounds: uiChoices(definitions.find(control => control.id === 'appearance.background')),
 }));
 writeFileSync(join(destination, 'tv-profiles.json'), JSON.stringify({ profiles, sections, themeKeys, themeSurfaces, demoSystemLanguage }));
 copyFileSync(join(root, 'companion/protocol/lan.json'), join(destination, 'lan.json'));
 copyFileSync(join(root, 'shared/design/mihrab.json'), join(destination, 'mihrab.json'));
+writeFileSync(join(destination, 'skyline.json'), JSON.stringify({...signature, ridges: signatureRidges()}));
 copyFileSync(join(root, 'companion/qr.js'), join(destination, 'PairingQr.js'));
 for (const id of backgroundArt.scenes) {
   copyFileSync(join(root, 'shared/design/assets/backgrounds', id + '.jpg'), join(destination, id + '.jpg'));

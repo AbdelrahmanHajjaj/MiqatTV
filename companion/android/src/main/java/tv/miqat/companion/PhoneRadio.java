@@ -21,7 +21,6 @@ import android.media.session.MediaSession;
 import android.media.session.PlaybackState;
 import android.net.Uri;
 import android.os.Build;
-import android.os.Bundle;
 import android.os.Handler;
 import android.os.IBinder;
 import android.os.Looper;
@@ -43,7 +42,7 @@ public final class PhoneRadio extends Service {
     static final String RESUME_PREFERENCE = "radio.resume";
     private static final int NOTIFICATION = 42600;
     private static final String PLAY = "tv.miqat.companion.PLAY_RADIO",
-            PAUSE = "tv.miqat.companion.PAUSE_RADIO", STOP = "tv.miqat.companion.STOP_RADIO";
+            STOP = "tv.miqat.companion.STOP_RADIO";
     private static final AudioAttributes ATTRIBUTES = new AudioAttributes.Builder()
             .setUsage(AudioAttributes.USAGE_MEDIA)
             .setContentType(AudioAttributes.CONTENT_TYPE_MUSIC).build();
@@ -57,7 +56,7 @@ public final class PhoneRadio extends Service {
         LIVE("phone_radio_live", PlaybackState.STATE_PLAYING, true),
         BUFFERING("phone_radio_buffering", PlaybackState.STATE_BUFFERING, true),
         RETRYING("phone_radio_retrying", PlaybackState.STATE_BUFFERING, true),
-        PAUSED("phone_radio_paused", PlaybackState.STATE_PAUSED, false),
+        STOPPED("phone_radio_stopped", PlaybackState.STATE_PAUSED, false),
         ADHAN("phone_radio_adhan", PlaybackState.STATE_PAUSED, false),
         FAILED("phone_radio_failed", PlaybackState.STATE_ERROR, false);
 
@@ -77,7 +76,7 @@ public final class PhoneRadio extends Service {
     private final Runnable reconnect = this::connect;
     private final Runnable resetRetries = () -> retries = 0;
     private final Runnable updateNotice = this::postNotification;
-    private State state = State.PAUSED;
+    private State state = State.STOPPED;
     private final PhoneRadioResume resume = new PhoneRadioResume();
     private JSONObject station;
     private PhoneData catalog;
@@ -99,7 +98,7 @@ public final class PhoneRadio extends Service {
     };
     private final BroadcastReceiver noisy = new BroadcastReceiver() {
         @Override public void onReceive(Context context, Intent intent) {
-            if (AudioManager.ACTION_AUDIO_BECOMING_NOISY.equals(intent.getAction())) pause();
+            if (AudioManager.ACTION_AUDIO_BECOMING_NOISY.equals(intent.getAction())) interrupt();
         }
     };
 
@@ -128,10 +127,11 @@ public final class PhoneRadio extends Service {
         return hasSession() ? active.state.label : "";
     }
 
-    static void pause() {
+    /** Headphones, another player or Android's own media button ended playback. Keep the card so Play can go live again. */
+    static void interrupt() {
         if (engaged() || hasSession() && active.resume.getPending()) {
             active.resume.cancel();
-            active.suspend(State.PAUSED);
+            active.suspend(State.STOPPED);
         }
     }
 
@@ -156,7 +156,7 @@ public final class PhoneRadio extends Service {
         if (active.resume.finish(resumeAfterAdhan(active), sameStation) && notifications(active)) {
             active.play();
         } else if (active.state == State.ADHAN) {
-            active.suspend(State.PAUSED);
+            active.suspend(State.STOPPED);
         } else {
             active.publish();
         }
@@ -212,7 +212,6 @@ public final class PhoneRadio extends Service {
             else if (session != null && session.equals(intent.getData())) {
                 switch (intent.getAction()) {
                     case PLAY: play(); break;
-                    case PAUSE: pause(); break;
                     case STOP: stop(); break;
                     default: break;
                 }
@@ -249,11 +248,8 @@ public final class PhoneRadio extends Service {
             MediaSession owner = media;
             media.setCallback(new MediaSession.Callback() {
                 @Override public void onPlay() { if (media == owner) play(); }
-                @Override public void onPause() { if (media == owner) pause(); }
+                @Override public void onPause() { if (media == owner) interrupt(); }
                 @Override public void onStop() { if (media == owner) stop(); }
-                @Override public void onCustomAction(String action, Bundle extras) {
-                    if (media == owner && STOP.equals(action)) stop();
-                }
             }, handler);
             active = this;
         }
@@ -276,10 +272,10 @@ public final class PhoneRadio extends Service {
                     .setAudioAttributes(ATTRIBUTES)
                     .setWillPauseWhenDucked(true)
                     .setOnAudioFocusChangeListener(change -> {
-                        if (generation == focusGeneration && change < 0) pause();
+                        if (generation == focusGeneration && change < 0) interrupt();
                     }, handler).build();
             if (getSystemService(AudioManager.class).requestAudioFocus(focus) != AudioManager.AUDIOFOCUS_REQUEST_GRANTED) {
-                suspend(State.PAUSED);
+                suspend(State.STOPPED);
                 return;
             }
             connect();
@@ -402,7 +398,7 @@ public final class PhoneRadio extends Service {
             String selection = theme + "/" + settings.recipeTheme(theme) + "/" + settings.background()
                     + (settings.customTheme() ? "/" + settings.value(PhoneTheme.STORAGE) : "");
             if (selection.equals(artworkSelection)) return false;
-            int color = Color.parseColor(settings.colors().getString("lapis-900"));
+            int color = Color.parseColor(settings.scenic().colors().getString("lapis-900"));
             artwork = PhoneMediaArtwork.radioCover(this, settings);
             artworkColor = color;
             artworkSelection = selection;
@@ -427,18 +423,16 @@ public final class PhoneRadio extends Service {
                 : PhonePlayback.playing() ? 0 : PlaybackState.ACTION_PLAY | PlaybackState.ACTION_PLAY_PAUSE);
         media.setPlaybackState(new PlaybackState.Builder()
                 .setActions(actions)
-                .addCustomAction(STOP, PhoneAlarms.text(this, "phone_radio_stop"),
-                        R.drawable.companion_icon_stop)
                 .setState(state.playback, PlaybackState.PLAYBACK_POSITION_UNKNOWN, state == State.LIVE ? 1 : 0)
                 .build());
         media.setActive(true);
     }
 
     private Notification notification() {
-        boolean transport = state.engaged || !PhonePlayback.playing();
+        boolean running = state.engaged || PhonePlayback.playing();
         Notification.MediaStyle style = new Notification.MediaStyle()
                 .setMediaSession(media.getSessionToken())
-                .setShowActionsInCompactView(transport ? new int[] {0, 1} : new int[] {0});
+                .setShowActionsInCompactView(0);
         Notification.Builder notice = new Notification.Builder(this, CHANNEL)
                 .setSmallIcon(R.drawable.companion_icon_mihrab)
                 .setContentTitle(stationName(station, PhoneAlarms.arabic(this)))
@@ -453,15 +447,11 @@ public final class PhoneRadio extends Service {
         if (artwork != null) notice.setLargeIcon(artwork);
         if (Build.VERSION.SDK_INT >= 31)
             notice.setForegroundServiceBehavior(Notification.FOREGROUND_SERVICE_IMMEDIATE);
-        if (transport)
-            notice.addAction(new Notification.Action.Builder(
-                        android.graphics.drawable.Icon.createWithResource(this,
-                                state.engaged ? R.drawable.companion_icon_pause : R.drawable.companion_icon_play),
-                        PhoneAlarms.text(this, state.engaged ? "phone_pause" : "phone_resume"),
-                        command(state.engaged ? PAUSE : PLAY)).build());
         return notice.addAction(new Notification.Action.Builder(
-                        android.graphics.drawable.Icon.createWithResource(this, R.drawable.companion_icon_stop),
-                        PhoneAlarms.text(this, "phone_radio_stop"), command(STOP)).build())
+                        android.graphics.drawable.Icon.createWithResource(this,
+                                running ? R.drawable.companion_icon_stop : R.drawable.companion_icon_play),
+                        PhoneAlarms.text(this, running ? "phone_radio_stop" : "phone_resume"),
+                        command(running ? STOP : PLAY)).build())
                 .build();
     }
 
@@ -490,7 +480,7 @@ public final class PhoneRadio extends Service {
         station = null;
         catalog = null;
         session = null;
-        state = State.PAUSED;
+        state = State.STOPPED;
         resume.cancel();
         if (foreground) stopForeground(STOP_FOREGROUND_REMOVE);
         foreground = false;

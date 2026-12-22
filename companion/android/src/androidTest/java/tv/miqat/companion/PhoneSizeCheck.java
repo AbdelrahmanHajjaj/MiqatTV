@@ -74,7 +74,7 @@ final class PhoneSizeCheck {
                                                 && visible.height() == nav.getHeight(),
                                         "Navigation clipped at " + expected);
                                 for (String destination :
-                                        new String[] {"nav.prayers", "qibla.open", "nav.tvs", "widgets.open", "nav.phone-settings"}) {
+                                        new String[] {"qibla.open", "nav.calendar", "nav.prayers", "nav.tvs", "nav.phone-settings"}) {
                                     TextView button =
                                             a.getWindow()
                                                     .getDecorView()
@@ -150,17 +150,19 @@ final class PhoneSizeCheck {
                                         "Home must expose calendar without a duplicate tomorrow"
                                                 + " Fajr row");
                                 View qibla = a.getWindow().getDecorView().findViewWithTag("qibla.open");
-                                View widgets = a.getWindow().getDecorView().findViewWithTag("widgets.open");
+                                View calendar = a.getWindow().getDecorView().findViewWithTag("nav.calendar");
                                 PhoneUiCheck.check(
-                                        (widgets.getLeft() - qibla.getRight() >= a.views.dp(8)
-                                                || qibla.getLeft() - widgets.getRight() >= a.views.dp(8))
-                                                && Math.abs(qibla.getWidth() - widgets.getWidth()) <= 1
+                                        (calendar.getLeft() >= qibla.getRight() || qibla.getLeft() >= calendar.getRight())
+                                                && Math.abs(qibla.getWidth() - calendar.getWidth()) <= 1
                                                 && qibla.getHeight() >= a.views.dp(48)
-                                                && widgets.getHeight() >= a.views.dp(48),
-                                        "Home tools must have separate equal-width touch targets");
+                                                && calendar.getHeight() >= a.views.dp(48),
+                                        "Navigation destinations must have separate equal-width touch targets");
+                                View prayer = a.getWindow().getDecorView().findViewWithTag("nav.prayers");
+                                PhoneUiCheck.check(Math.abs(prayer.getLeft() + prayer.getRight() - tools.getWidth()) <= 2,
+                                        "Prayer must sit in the centre of the navigation bar");
                                 PhoneUiCheck.check(
-                                        tools == widgets.getParent() && "navigation".equals(tools.getTag()),
-                                        "Both prayer tools belong in the persistent navigation bar");
+                                        tools == calendar.getParent() && "navigation".equals(tools.getTag()),
+                                        "Every destination belongs in the persistent navigation bar");
                                 ViewGroup hero = a.body.findViewWithTag("phone.hero");
                                 ViewGroup location = a.body.findViewWithTag("phone.location.row");
                                 View date = a.body.findViewWithTag("phone.today");
@@ -253,8 +255,7 @@ final class PhoneSizeCheck {
                         PhoneUiCheck.capture(test, a, lang + "-phone-size-" + size, capture);
                         PhoneUiCheck.on(test, () -> {
                             a.getWindow().getDecorView().findViewWithTag("nav.phone-settings").performClick();
-                            a.body.findViewWithTag("phone.section.appearance").performClick();
-                            a.body.findViewWithTag("phone.appearance.advanced").performClick();
+                            a.body.findViewWithTag("phone.section.display").performClick();
                         });
                         View[] clock = new View[1];
                         PhoneUiCheck.on(test, () -> clock[0] = a.body.findViewWithTag("phone.display.open-clock"));
@@ -269,7 +270,6 @@ final class PhoneSizeCheck {
                             PhoneUiCheck.check(clock[0].requestFocusFromTouch(), "Open Clock accepts focus");
                             clock[0].requestRectangleOnScreen(new Rect(0, 0, clock[0].getWidth(), clock[0].getHeight()), true);
                             scrollY[0] = a.scroll.getScrollY();
-                            if (expected == 150) PhoneUiCheck.check(scrollY[0] > 0, "Scrolled to Open Clock at 150%");
                             clock[0].performClick();
                             TextView face = a.body.findViewWithTag("phone.clock.time");
                             if (expected == 80) smallClockFace[0] = face.getTextSize();
@@ -280,7 +280,7 @@ final class PhoneSizeCheck {
                         PhoneUiCheck.on(test, () -> a.getWindow().getDecorView().findViewWithTag("navigation.back").performClick());
                         PhoneRuntimeCheck.await(test, () -> a.scroll.getScrollY() == scrollY[0]
                                         && a.body.findViewWithTag("phone.display.open-clock").hasFocus(),
-                                5000, "Clock Back restores the focused Appearance row and scroll position");
+                                5000, "Clock Back restores the focused Display row and scroll position");
                     }
                     PhoneUiCheck.on(test, a::finish);
                     LiveUiCheck.untilUi(test, a::isDestroyed);
@@ -417,10 +417,11 @@ final class PhoneSizeCheck {
                 tile.requestRectangleOnScreen(new Rect(0, 0, tile.getWidth(), tile.getHeight()), true);
             });
             PhoneUiCheck.on(test, () -> {
-                visible(a.body.findViewWithTag("phone.appearance.background.option.daylight"),
-                        "Daylight background tile clipped at " + size);
-                PhoneUiCheck.check(a.body.findViewWithTag("phone.appearance.apply") != null,
-                        "Appearance Apply is reachable");
+                View tile = a.body.findViewWithTag("phone.appearance.background.option.daylight");
+                visible(tile, "Daylight background tile clipped at " + size);
+                tile.performClick();
+                visible(a.getWindow().getDecorView().findViewWithTag("phone.appearance.apply"),
+                        "Appearance Apply clipped at " + size);
             });
             PhoneUiCheck.capture(
                     test, a, (a.ar ? "ar" : "en") + "-journey-background-" + size, capture);

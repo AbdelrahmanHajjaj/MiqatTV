@@ -20,6 +20,9 @@ public class PrayerWidget extends AppWidgetProvider {
     // Android needs a receiver component per default size in the launcher picker.
     public static final class Next extends PrayerWidget {}
 
+    /** Next prayer and Two prayers on one wide row. */
+    public static final class Wide extends PrayerWidget {}
+
     public static final class Strip extends PrayerWidget {}
 
     public static final class Circle extends PrayerWidget {}
@@ -33,18 +36,36 @@ public class PrayerWidget extends AppWidgetProvider {
                         : layout.equals("circle") ? Circle.class : PrayerWidget.class);
     }
 
+    static ComponentName component(Context context, WidgetOptions options) {
+        return options.format.equals("wide") || options.format.equals("pair")
+                ? options.layout.equals("next") ? new ComponentName(context, Wide.class) : component(context, options.layout)
+                : component(context, options.layout);
+    }
+
+    private static java.util.List<ComponentName> components(Context context) {
+        java.util.List<ComponentName> all = new java.util.ArrayList<>();
+        for (String layout : WidgetOptions.LAYOUTS) all.add(component(context, layout));
+        all.add(new ComponentName(context, Wide.class));
+        return all;
+    }
+
     static int[] ids(Context context) {
         java.util.List<Integer> all = new java.util.ArrayList<>();
-        for (String layout : WidgetOptions.LAYOUTS)
-            for (int id :
-                    AppWidgetManager.getInstance(context)
-                            .getAppWidgetIds(component(context, layout))) all.add(id);
+        for (ComponentName component : components(context))
+            for (int id : AppWidgetManager.getInstance(context).getAppWidgetIds(component)) all.add(id);
         int[] ids = new int[all.size()];
         for (int i = 0; i < ids.length; i++) ids[i] = all.get(i);
         return ids;
     }
 
+    /** Android's own picker adds the wide widget before Miqat saves any options for it. */
+    static boolean isWide(Context context, int id) {
+        AppWidgetProviderInfo info = AppWidgetManager.getInstance(context).getAppWidgetInfo(id);
+        return info != null && new ComponentName(context, Wide.class).equals(info.provider);
+    }
+
     static String initialLayout(Context context, int id) {
+        if (isWide(context, id)) return "next";
         AppWidgetProviderInfo info = AppWidgetManager.getInstance(context).getAppWidgetInfo(id);
         if (info != null)
             for (String layout : WidgetOptions.LAYOUTS)
@@ -55,6 +76,8 @@ public class PrayerWidget extends AppWidgetProvider {
     static final String PINNED = "tv.miqat.companion.WIDGET_PINNED";
     private static final String ROLLOVER = "tv.miqat.companion.WIDGET_ROLLOVER";
     private static final String PRAYER_TIME = "prayer-time";
+    /** Launchers report two to four sizes. More would exceed Android's limit for widget pictures. */
+    private static final int LARGEST_SIZE_COUNT = 8;
     static final long RING_REFRESH_INTERVAL_MS = 10 * 60_000L;
 
     @Override
@@ -72,10 +95,7 @@ public class PrayerWidget extends AppWidgetProvider {
 
     static boolean owns(Context context, int id) {
         AppWidgetProviderInfo info = AppWidgetManager.getInstance(context).getAppWidgetInfo(id);
-        if (info != null)
-            for (String layout : WidgetOptions.LAYOUTS)
-                if (component(context, layout).equals(info.provider)) return true;
-        return false;
+        return info != null && components(context).contains(info.provider);
     }
 
     @Override
@@ -113,6 +133,18 @@ public class PrayerWidget extends AppWidgetProvider {
         manager.updateAppWidget(id, responsive(context, options, manager.getAppWidgetOptions(id)));
     }
 
+    /** The launcher's Add preview. Its size is not known in advance, so Android 12 picks from several. */
+    static RemoteViews preview(Context context, WidgetOptions options, int width, int height) {
+        if (Build.VERSION.SDK_INT < 31) return WidgetRenderer.initial(context, options, width, height);
+        Map<SizeF, RemoteViews> layouts = new LinkedHashMap<>();
+        for (float across : new float[] {0.62f, 0.8f, 1f}) for (float down : new float[] {0.7f, 1f}) {
+            int w = Math.round(width * across), h = Math.round(height * down);
+            if (options.layout.equals("circle")) w = h = Math.round(width * (across + down) / 2);
+            layouts.put(new SizeF(w, h), WidgetRenderer.create(context, options, w, h));
+        }
+        return new RemoteViews(layouts);
+    }
+
     @SuppressWarnings("deprecation")
     static RemoteViews responsive(Context context, WidgetOptions options, Bundle bounds) {
         if (Build.VERSION.SDK_INT >= 31) {
@@ -124,7 +156,7 @@ public class PrayerWidget extends AppWidgetProvider {
                     SizeF size = (SizeF) item;
                     if (!Float.isFinite(size.getWidth()) || !Float.isFinite(size.getHeight())
                             || size.getWidth() <= 0 || size.getHeight() <= 0) continue;
-                    if (layouts.size() == 16) break;
+                    if (layouts.size() == LARGEST_SIZE_COUNT) break;
                     layouts.put(size, WidgetRenderer.create(context, options, Math.round(size.getWidth()), Math.round(size.getHeight())));
                 }
                 if (!layouts.isEmpty()) return new RemoteViews(layouts);
@@ -147,13 +179,13 @@ public class PrayerWidget extends AppWidgetProvider {
         refreshWidgets(context, false);
     }
 
-    private static void refreshWidgets(Context context, boolean circlesOnly) {
+    private static void refreshWidgets(Context context, boolean ringsOnly) {
         try {
             int[] widgets = ids(context);
             scheduleRefresh(context, widgets);
             for (int id : widgets) {
                 WidgetOptions options = WidgetOptions.read(context, id);
-                if (!circlesOnly || options.layout.equals("circle")) render(context, id, options);
+                if (!ringsOnly || options.drawsRing()) render(context, id, options);
             }
         } catch (RuntimeException unavailable) {
             android.util.Log.w(
@@ -175,7 +207,7 @@ public class PrayerWidget extends AppWidgetProvider {
                     long prayer = (long) next.getNextTime();
                     long target = prayer;
                     for (int id : widgets) {
-                        if (WidgetOptions.read(context, id).layout.equals("circle")) {
+                        if (WidgetOptions.read(context, id).drawsRing()) {
                             // A minute-by-minute redraw exhausts Android's background alarm quota.
                             // Keep capacity for prayer boundaries while the launcher ticks the countdown.
                             long nextRing = (now / RING_REFRESH_INTERVAL_MS + 1) * RING_REFRESH_INTERVAL_MS;

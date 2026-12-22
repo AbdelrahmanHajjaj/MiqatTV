@@ -49,7 +49,7 @@ public final class MainActivity extends Activity implements tv.miqat.companion.a
     int networkGeneration;
     PairingUi pairingUi;
     boolean phoneForeground;
-    private static java.lang.ref.WeakReference<MainActivity> resumed=new java.lang.ref.WeakReference<>(null);
+    static java.lang.ref.WeakReference<MainActivity> resumed=new java.lang.ref.WeakReference<>(null);
     private String shownAdhan="";
 
     static void refreshTestPreviews() {
@@ -81,6 +81,9 @@ public final class MainActivity extends Activity implements tv.miqat.companion.a
     Typeface regular, heading;
     private JSONObject colors;
     int ground, surface, accent, ink, muted;
+    /** Accent for controls in the top bar, which joins the dark sky on Home. */
+    int barAccent;
+    private boolean lightTheme;
 
     @Override
     protected void attachBaseContext(android.content.Context base) {
@@ -106,6 +109,8 @@ public final class MainActivity extends Activity implements tv.miqat.companion.a
 
     @Override
     public void onCreate(Bundle state) {
+        lightTheme = lightSaved(this);
+        if (lightTheme) setTheme(R.style.Theme_Companion_Light);
         super.onCreate(state);
         try {
             catalog = new Catalog(this);
@@ -279,14 +284,50 @@ public final class MainActivity extends Activity implements tv.miqat.companion.a
     }
 
     void setPalette(JSONObject palette) {
+        paint(palette);
+        systemBars(ground, ground);
+    }
+
+    /** Colours for the views made next. The system bars keep theirs. */
+    void paint(JSONObject palette) {
         colors = palette;
         ground = color("lapis-900");
         surface = color("lapis-800");
         accent = color("gold-400");
         ink = color("plaster-100");
         muted = color("mist-400");
-        getWindow().setStatusBarColor(ground);
-        getWindow().setNavigationBarColor(ground);
+        barAccent = accent;
+    }
+
+    // One call covers every supported Android version.
+    @SuppressWarnings("deprecation")
+    static void systemBars(android.view.Window window, int status, int navigation) {
+        window.setStatusBarColor(status);
+        window.setNavigationBarColor(navigation);
+        View decor = window.getDecorView();
+        int flags = decor.getSystemUiVisibility()
+                & ~(View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR | View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR);
+        if (tv.miqat.core.LightPalette.INSTANCE.isLight(status)) flags |= View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR;
+        if (tv.miqat.core.LightPalette.INSTANCE.isLight(navigation)) flags |= View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR;
+        decor.setSystemUiVisibility(flags);
+    }
+
+    private void systemBars(int status, int navigation) {
+        systemBars(getWindow(), status, navigation);
+    }
+
+    /** Fields, pickers and dialogs take their colours from the Android theme, which needs a new start. */
+    void look(boolean light) {
+        if (light != lightTheme && !isFinishing() && !isChangingConfigurations()) getWindow().getDecorView().post(this::recreate);
+    }
+
+    private static boolean lightSaved(android.content.Context context) {
+        try {
+            return PhoneStore.read(context).light;
+        } catch (Exception unavailable) {
+            Log.w(TAG, "Appearance preferences invalid", unavailable);
+            return false;
+        }
     }
 
     int color(String key) {
@@ -386,76 +427,110 @@ public final class MainActivity extends Activity implements tv.miqat.companion.a
         if (page.equals(target)
                 && (!Arrays.asList("settings", "phone-settings").contains(target)
                         || section.isEmpty())) return;
-        Runnable change =
-                () -> {
-                    if (tvUpdates.checkingIdentity()) cancelNetwork();
-                    if (page.equals("updates")) tvUpdates.leave();
-                    if (phoneUi != null) {
-                        phoneUi.resetNavigation();
-                    }
-                    if (qibla != null) qibla.stop();
-                    stopAudio();
-                    if (lgSetup != null) lgSetup.close();
-                    pairingUi.cancelPairing();
-                    settingsUi.clearPending();
-                    section = "";
-                    query = "";
-                    page = target;
-                    if (target.equals("settings")) settingsUi.readSettings();
-                    else if (target.equals("overview")) remoteUi.readRemote();
-                    render();
-                };
-        change.run();
+        if (tvUpdates.checkingIdentity()) cancelNetwork();
+        if (page.equals("updates")) tvUpdates.leave();
+        if (phoneUi != null) {
+            phoneUi.resetNavigation();
+        }
+        if (qibla != null) qibla.stop();
+        stopAudio();
+        if (lgSetup != null) lgSetup.close();
+        pairingUi.cancelPairing();
+        settingsUi.clearPending();
+        widgetUi.leave();
+        section = "";
+        query = "";
+        page = target;
+        if (target.equals("settings")) settingsUi.readSettings();
+        else if (target.equals("overview")) remoteUi.readRemote();
+        render();
     }
 
-    void bottomNavigation() {
+    /** Main destinations, in reading order around the prayer page. */
+    private enum Destination {
+        QIBLA("qibla", "compass", "phone_qibla", "qibla.open"),
+        CALENDAR("calendar", "calendar", "phone_calendar_short", "nav.calendar"),
+        PRAYER("prayers", "mihrab", "phone_home", "nav.prayers"),
+        TVS("tvs", "tv", "tvs", "nav.tvs"),
+        SETTINGS("phone-settings", "gear", "phone_settings", "nav.phone-settings");
+
+        final String page, icon, label, tag;
+
+        Destination(String page, String icon, String label, String tag) {
+            this.page = page;
+            this.icon = icon;
+            this.label = label;
+            this.tag = tag;
+        }
+
+        /** The destination a page belongs to, so its place stays marked on every sub-page. */
+        static Destination of(String page) {
+            for (Destination destination : values()) if (destination.page.equals(page)) return destination;
+            return page.equals("widgets") ? PRAYER : TVS;
+        }
+    }
+
+    /** Present on every page. Only first-run setup and Android's own widget setup go without it. */
+    private void navigation(LinearLayout shell) {
+        if (page.equals("onboarding") || widgetUi.configuring()) return;
         LinearLayout nav = new LinearLayout(this);
-        nav.setGravity(Gravity.CENTER_VERTICAL);
-        nav.setOrientation(LinearLayout.HORIZONTAL);
-        nav.setPadding(views.dp(6), views.dp(6), views.dp(6), views.dp(6));
+        nav.setGravity(Gravity.BOTTOM);
         nav.setTag("navigation");
-        nav.setElevation(views.dp(2));
         GradientDrawable material = views.background(surface, 20);
         material.setStroke(views.dp(1), (muted & 0x00ffffff) | 0x33000000);
-        nav.setBackground(material);
-        // Reserve real space for navigation. A floating overlay used to cover Isha.
+        // The prayer button rises above the bar inside space the bar already reserves.
+        nav.setBackground(new android.graphics.drawable.InsetDrawable(material, 0, views.dp(14), 0, 0));
+        nav.setPadding(views.dp(6), 0, views.dp(6), views.dp(4));
         LinearLayout.LayoutParams bar = new LinearLayout.LayoutParams(
                 Math.min(getResources().getDisplayMetrics().widthPixels - views.dp(12), views.dp(480)), -2);
         bar.gravity = Gravity.CENTER_HORIZONTAL;
         bar.bottomMargin = views.dp(4);
-        actionHost.addView(nav, bar);
-        String active = page;
-        String[] targets = {"prayers", "qibla", "tvs", "widgets", "phone-settings"};
-        String[] icons = {"mihrab", "compass", "tv", "folder", "gear"};
-        String[] labels = {t("phone_home"), t("phone_qibla"), t("tvs"), t("phone_widgets_short"), t("phone_settings")};
-        for (int i = 0; i < targets.length; i++) {
-            final String target = targets[i];
-            boolean selected = target.equals(active);
-            int tint = selected ? accent : muted;
-            Button item = views.button(nav, labels[i], () -> tab(target));
-            LinearLayout.LayoutParams slot = new LinearLayout.LayoutParams(0, -2, 1);
-            slot.setMarginStart(views.dp(1));
-            slot.setMarginEnd(views.dp(1));
-            item.setLayoutParams(slot);
-            item.setMinHeight(views.dp(56));
-            item.setPadding(views.dp(2), views.dp(4), views.dp(2), views.dp(4));
-            item.setMaxLines(1);
-            item.setAutoSizeTextTypeUniformWithConfiguration(8, 11, 1, android.util.TypedValue.COMPLEX_UNIT_SP);
-            item.setCompoundDrawablesRelative(null, Icons.get(this, icons[i], tint), null, null);
-            item.setCompoundDrawablePadding(views.dp(4));
-            item.setTag(target.equals("widgets") || target.equals("qibla") ? target + ".open" : "nav." + target);
-            item.setContentDescription(labels[i]);
-            item.setSelected(selected);
-            item.setTypeface(regular, selected ? Typeface.BOLD : Typeface.NORMAL);
-            item.setBackground(
-                    new RippleDrawable(
-                            ColorStateList.valueOf((accent & 0x00ffffff) | 0x33000000),
-                            views.background(selected ? color("lapis-700") : Color.TRANSPARENT, 16),
-                            null));
-            item.setTextColor(tint);
-            item.setEnabled(!networkBusy);
-            item.setAlpha(item.isEnabled() ? 1f : 0.45f);
-        }
+        shell.addView(nav, bar);
+        Destination active = Destination.of(page.equals("widgets") && widgetUi.origin() != null ? widgetUi.origin() : page);
+        for (Destination destination : Destination.values()) navigationItem(nav, destination, destination == active);
+    }
+
+    private void navigationItem(LinearLayout nav, Destination destination, boolean selected) {
+        boolean prayer = destination == Destination.PRAYER;
+        int tint = selected ? accent : muted;
+        Button item = views.button(nav, t(destination.label), () -> {
+            if (settingsUi.hasPending()) confirmDiscard(() -> tab(destination.page));
+            else tab(destination.page);
+        });
+        LinearLayout.LayoutParams slot = new LinearLayout.LayoutParams(0, -2, 1);
+        slot.setMarginStart(views.dp(1));
+        slot.setMarginEnd(views.dp(1));
+        item.setLayoutParams(slot);
+        item.setMinHeight(views.dp(56));
+        item.setPadding(views.dp(2), prayer ? 0 : views.dp(4), views.dp(2), views.dp(4));
+        item.setMaxLines(1);
+        item.setAutoSizeTextTypeUniformWithConfiguration(8, 11, 1, android.util.TypedValue.COMPLEX_UNIT_SP);
+        item.setCompoundDrawablesRelative(
+                null, prayer ? prayerBadge(selected) : Icons.get(this, destination.icon, tint), null, null);
+        item.setCompoundDrawablePadding(views.dp(prayer ? 2 : 4));
+        item.setTag(destination.tag);
+        item.setContentDescription(t(destination.label));
+        item.setSelected(selected);
+        item.setTypeface(regular, selected ? Typeface.BOLD : Typeface.NORMAL);
+        item.setBackground(
+                new RippleDrawable(
+                        ColorStateList.valueOf((accent & 0x00ffffff) | 0x33000000),
+                        views.background(selected && !prayer ? color("lapis-700") : Color.TRANSPARENT, 16),
+                        views.background(Color.WHITE, 16)));
+        item.setTextColor(tint);
+        item.setEnabled(canNavigate());
+        item.setAlpha(item.isEnabled() ? 1f : 0.45f);
+    }
+
+    private android.graphics.drawable.Drawable prayerBadge(boolean selected) {
+        GradientDrawable disc = views.background(selected ? accent : color("lapis-700"), 24);
+        disc.setStroke(views.dp(selected ? 3 : 1), selected ? ground : accent);
+        android.graphics.drawable.LayerDrawable badge = new android.graphics.drawable.LayerDrawable(
+                new android.graphics.drawable.Drawable[] {disc, Icons.get(this, "mihrab", selected ? ground : accent)});
+        int size = views.dp(48), inset = views.dp(12);
+        badge.setLayerInset(1, inset, inset, inset, inset);
+        badge.setBounds(0, 0, size, size);
+        return badge;
     }
 
     void notice(String key) {
@@ -489,7 +564,12 @@ public final class MainActivity extends Activity implements tv.miqat.companion.a
     }
 
     void render(int restoredScroll, boolean restoreClockFocus) {
-        if (phoneUi != null) phoneUi.palette();
+        boolean stylePage = page.equals("phone-settings") && section.equals("appearance");
+        boolean clockPage = page.equals("phone-settings") && section.equals("clock");
+        boolean styling = stylePage || page.equals("onboarding") && onboarding.style();
+        // An unapplied choice must not colour the page that follows.
+        if (!styling && !clockPage) phoneUi.appearance.leaveEditor();
+        phoneUi.palette();
         String location =
                 page.equals("onboarding")
                         ? onboarding.locationKey()
@@ -501,14 +581,10 @@ public final class MainActivity extends Activity implements tv.miqat.companion.a
         renderedLocation = location;
         LinearLayout shell = views.column();
         shell.setBackgroundColor(ground);
-        boolean stylePage = page.equals("phone-settings") && section.equals("appearance");
-        boolean clockPage = page.equals("phone-settings") && section.equals("clock");
-        if (!stylePage && !clockPage && !(page.equals("onboarding") && onboarding.style()))
-            phoneUi.appearance.leaveEditor();
         boolean settingsPage = page.equals("phone-settings") && !clockPage && phoneUi.settings != null;
         boolean homeBackground = page.equals("prayers") && phoneUi.settings != null;
         if (page.equals("onboarding")) onboarding.background(shell);
-        else if (stylePage) phoneUi.appearance.background(shell, phoneUi.settings);
+        else if (stylePage) phoneUi.appearance.background(shell, phoneUi.displayedAppearance);
         else if (settingsPage) phoneUi.appearance.settingsBackground(shell, phoneUi.settings);
         else if (homeBackground) phoneUi.appearance.homeBackground(shell, phoneUi.displayedAppearance);
         shell.setLayoutDirection(ar ? View.LAYOUT_DIRECTION_RTL : View.LAYOUT_DIRECTION_LTR);
@@ -521,7 +597,7 @@ public final class MainActivity extends Activity implements tv.miqat.companion.a
             int headerInset = bodyInset - views.dp(12);
             heading.setPadding(headerInset, 0, headerInset, 0);
         }
-        toolbar(heading);
+        toolbar(heading, homeBackground);
         if (page.equals("tvs")) tvListUi.renderActions(shell, bodyInset);
         body = views.column();
         body.setPadding(bodyInset, views.dp(4), bodyInset, views.dp(homeBackground ? 8 : 12));
@@ -554,6 +630,10 @@ public final class MainActivity extends Activity implements tv.miqat.companion.a
                     int visibility = shortLandscape ? View.GONE : View.VISIBLE;
                     if (heading.getVisibility() != visibility)
                         heading.post(() -> heading.setVisibility(visibility));
+                    // A landscape keyboard leaves too little height for the form and the bar.
+                    View bar = shell.findViewWithTag("navigation");
+                    if (bar != null && bar.getVisibility() != visibility)
+                        bar.post(() -> bar.setVisibility(visibility));
                 });
         if (attachRoot) setContentView(contentRoot);
         ScrollView current = scroll;
@@ -580,11 +660,50 @@ public final class MainActivity extends Activity implements tv.miqat.companion.a
                 });
         actionHost = views.column();
         shell.addView(actionHost, new LinearLayout.LayoutParams(-1, -2));
+        if (phoneUi != null && !page.equals("prayers")) phoneUi.home.leave();
         renderPage();
         renderActions(actionHost);
+        navigation(shell);
         if (views.motionEnabled() && !location.equals(previousLocation)) {
             body.setAlpha(0f);
             body.animate().alpha(1f).setDuration(160).start();
+        }
+    }
+
+    private String pageTitle() {
+        switch (page) {
+            case "tv-setup": return t("tv_setup");
+            case "onboarding": return ar ? "ميقات" : "Miqat";
+            case "qibla": return t("phone_qibla");
+            case "calendar": return t("phone_calendar");
+            case "widgets": return t("phone_widgets");
+            case "prayers": return t("phone_home");
+            case "phone-settings": return phoneUi.sectionTitle();
+            case "overview": return t("remote_title");
+            case "settings":
+                if (section.isEmpty()) return t(page);
+                return section.equals("appearance") ? t("appearance_title") : sectionTitle(section);
+            default: return t(page);
+        }
+    }
+
+    private void toolbar(LinearLayout heading, boolean home) {
+        try {
+            PhoneStore shown = home ? phoneUi.displayedAppearance : null;
+            if (shown == null || !shown.light || !phoneUi.appearance.openSky(shown)) {
+                toolbar(heading);
+                return;
+            }
+            int page = ground;
+            paint(shown.scenic().colors());
+            int sky = ground, tint = accent;
+            heading.setBackgroundColor(sky);
+            toolbar(heading);
+            paint(shown.colors());
+            barAccent = tint;
+            systemBars(sky, page);
+        } catch (Exception unavailable) {
+            throw new IllegalStateException("Home colours unavailable", unavailable);
         }
     }
 
@@ -592,22 +711,15 @@ public final class MainActivity extends Activity implements tv.miqat.companion.a
         LinearLayout toolbar = views.horizontal(shell);
         toolbar.setPadding(views.dp(12), views.dp(6), views.dp(12), views.dp(6));
         toolbar.setMinimumHeight(views.dp(page.equals("prayers") ? 56 : 64));
-        if (page.equals("onboarding")
-                || page.equals("tv-setup")
-                || page.equals("qibla")
-                || page.equals("widgets")
-                || page.equals("pair")
-                || page.equals("lg-setup")
-                || page.equals("updates")
-                || page.equals("overview")
-                || page.equals("settings")
-                || page.equals("phone-settings"))
+        if (!page.equals("prayers") && !page.equals("tvs"))
             views.iconButton(toolbar, "back", t("back"), this::back).setTag("navigation.back");
         View backButton = toolbar.findViewWithTag("navigation.back");
         if (backButton != null) backButton.setEnabled(canNavigate() || page.equals("pair"));
-        if (page.equals("tvs") || page.equals("prayers") || page.equals("phone-settings") && section.isEmpty()) {
+        if (page.equals("tvs") || page.equals("prayers")) {
             ImageView brand = new ImageView(this);
             brand.setImageResource(R.drawable.miqat_mark);
+            // The gold mark fades on a light bar.
+            if (tv.miqat.core.LightPalette.INSTANCE.isLight(ground)) brand.setColorFilter(accent);
             brand.setContentDescription(ar ? "ميقات" : "Miqat");
             LinearLayout.LayoutParams mark =
                     new LinearLayout.LayoutParams(views.dp(40), views.dp(40));
@@ -616,28 +728,8 @@ public final class MainActivity extends Activity implements tv.miqat.companion.a
         }
         LinearLayout titles = views.column();
         toolbar.addView(titles, new LinearLayout.LayoutParams(0, -2, 1));
-        String pageTitle =
-                page.equals("tv-setup")
-                        ? t("tv_setup")
-                        : page.equals("onboarding")
-                                ? (ar ? "ميقات" : "Miqat")
-                                : page.equals("qibla")
-                                        ? t("phone_qibla")
-                                        : page.equals("widgets")
-                                                ? t("phone_widgets")
-                                                : page.equals("prayers")
-                                                        ? t("phone_home")
-                                                        : page.equals("phone-settings")
-                                                                ? phoneUi.sectionTitle()
-                                                                : page.equals("overview")
-                                                                        ? t("remote_title")
-                                                                        : page.equals("settings") && !section.isEmpty()
-                                                                                ? section.equals("appearance")
-                                                                                        ? t("appearance_title")
-                                                                                        : sectionTitle(section)
-                                                                                : t(page);
         TextView title =
-                views.text(pageTitle, page.equals("settings") && !section.isEmpty() ? 22 : 26, ink);
+                views.text(pageTitle(), page.equals("settings") && !section.isEmpty() ? 22 : 26, ink);
         title.setPadding(0, 0, 0, 0);
         title.setTypeface(heading);
         title.setMaxLines(2);
@@ -652,17 +744,14 @@ public final class MainActivity extends Activity implements tv.miqat.companion.a
             titles.addView(greeting);
         }
         if (page.equals("phone-settings") && section.equals("calculation")) {
-            title.setText(t("phone_location_title"));
             title.setTextSize(20);
             phoneUi.locationUi.addDetect(toolbar);
         }
         if (page.equals("prayers")) {
             radio.addHomeControls(toolbar);
+            views.iconButton(toolbar, "widgets", t("phone_widgets"), () -> tab("widgets")).setTag("widgets.open");
         }
-        if (page.equals("prayers") || page.equals("tvs")) {
-            views.iconButton(toolbar, "gear", t("phone_settings"), () -> tab("phone-settings"))
-                    .setTag("phone.settings.shortcut");
-        }
+        if (page.equals("calendar")) phoneUi.calendar.addToday(toolbar);
         String subtitle =
                 Arrays.asList("overview", "settings", "updates").contains(page)
                         ? name(selected) + " · " + t(online() ? "connected" : "disconnected")
@@ -710,6 +799,7 @@ public final class MainActivity extends Activity implements tv.miqat.companion.a
     private void renderPage() {
         switch (page) {
             case "prayers":
+            case "calendar":
             case "phone-settings":
                 phoneUi.render();
                 break;
@@ -772,13 +862,11 @@ public final class MainActivity extends Activity implements tv.miqat.companion.a
             }
         }
         if (editorActions) return;
-        if (page.equals("onboarding")) onboarding.footer(shell);
+        if (phoneUi.appearance.pending()) phoneUi.appearance.footer(shell);
+        else if (page.equals("onboarding")) onboarding.footer(shell);
         else if (page.equals("tv-setup")) tvSetup.footer(shell);
         else if (page.equals("lg-setup") && lgSetup != null) lgSetup.footer(shell);
         else if (page.equals("widgets")) widgetUi.footer(shell);
-        else if (page.equals("prayers")
-                || page.equals("tvs")
-                || page.equals("phone-settings") && !section.equals("clock")) bottomNavigation();
     }
 
     static TextWatcher watcher(Consumer<String> changed) {
@@ -870,7 +958,7 @@ public final class MainActivity extends Activity implements tv.miqat.companion.a
             return;
         }
         if (!PhoneAlarms.notifications(this)) {
-            phoneUi.open("permissions");
+            phoneUi.open("health");
             return;
         }
         startForegroundService(
@@ -905,6 +993,7 @@ public final class MainActivity extends Activity implements tv.miqat.companion.a
                     || page.equals("phone-settings")
                     || page.equals("onboarding")
                     || page.equals("widgets")
+                    || page.equals("calendar")
                     || page.equals("qibla")) render();
             phoneUi.home.start();
             phoneUi.locationUi.refreshTravel();
@@ -1009,8 +1098,11 @@ public final class MainActivity extends Activity implements tv.miqat.companion.a
             tvSetup.back();
             return;
         }
-        if (page.equals("qibla") || page.equals("widgets")) {
-            qibla.stop();
+        if (page.equals("widgets")) {
+            tab(widgetUi.origin());
+            return;
+        }
+        if (page.equals("qibla") || page.equals("calendar")) {
             tab("prayers");
             return;
         }

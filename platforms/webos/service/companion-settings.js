@@ -11,7 +11,7 @@ var fields = {
   'reminders.volume': 'volume', 'reminders.close': 'callClose', 'radio.station': 'station', 'radio.resume': 'radioResume',
   'display.language': 'lang', 'display.digits': 'digits', 'display.clock': 'clock', 'display.size': 'uiScale',
   'display.quick-labels': 'quickLabels', 'display.bar-position': 'dockPosition', 'display.bar-timeout': 'dockAutoHide',
-  'appearance.countdown': 'homeLayout', 'appearance.position': 'archSide', 'appearance.prayers': 'prayerMode',
+  'appearance.mode': 'mode', 'appearance.countdown': 'homeLayout', 'appearance.position': 'archSide', 'appearance.prayers': 'prayerMode',
   'appearance.favourites': 'favouriteRows',
   'appearance.lighting': 'lighting', 'appearance.cycle': 'appearanceCycle',
   'appearance.focus-lighting': 'focusLighting', 'appearance.sky-motion': 'skyMotion', 'appearance.prayer-glow': 'prayerGlow', 'appearance.reduce-motion': 'reduceMotion',

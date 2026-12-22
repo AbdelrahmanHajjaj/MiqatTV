@@ -6,6 +6,12 @@
         <item name="android:colorAccent">@color/companion_gold_400</item>
         <item name="android:windowBackground">@color/companion_lapis_900</item>
     </style>
+    <style name="Theme.Companion.Light" parent="android:style/Theme.Material.Light.NoActionBar">
+        <item name="android:fontFamily">@font/alexandria_regular</item>
+        <item name="android:windowActionModeOverlay">true</item>
+        <item name="android:colorAccent">@color/companion_light_gold_400</item>
+        <item name="android:windowBackground">@color/companion_light_lapis_900</item>
+    </style>
     <style name="MiqatWidgetText">
         <item name="android:fontFamily">@font/alexandria_regular</item>
         <item name="android:textColor">@color/companion_plaster_100</item>

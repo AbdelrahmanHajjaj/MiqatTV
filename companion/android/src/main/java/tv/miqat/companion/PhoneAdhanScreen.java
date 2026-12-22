@@ -114,7 +114,7 @@ public final class PhoneAdhanScreen extends Activity {
             return;
         }
         try {
-            PhoneStore settings = PhoneStore.read(this);
+            PhoneStore settings = PhoneStore.read(this).scenic();
             setVolumeControlStream(PhonePlayback.attributes(settings).getVolumeControlStream());
             if (!manual && !settings.value("reminders.full-screen").equals("true")) {
                 finish();
@@ -126,6 +126,8 @@ public final class PhoneAdhanScreen extends Activity {
             ground = Color.parseColor(colors.getString("lapis-900"));
             ink = Color.parseColor(colors.getString("plaster-100"));
             accent = Color.parseColor(colors.getString("gold-400"));
+            getWindow().setStatusBarColor(ground);
+            getWindow().setNavigationBarColor(ground);
             LinearLayout shell = new LinearLayout(this);
             shell.setOrientation(LinearLayout.VERTICAL);
             shell.setBackground(PhoneMediaArtwork.adhanScreen(this, settings, prayer));

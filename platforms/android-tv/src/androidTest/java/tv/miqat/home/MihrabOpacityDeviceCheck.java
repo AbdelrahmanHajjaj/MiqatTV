@@ -66,7 +66,7 @@ final class MihrabOpacityDeviceCheck {
         SettingsActivity activity=(SettingsActivity)test.startActivitySync(new Intent(test.getTargetContext(),SettingsActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
         test.waitForIdleSync();UiContractDeviceCheck.waitFocus(activity);return activity;
     }
-    private static void enter(Instrumentation test,SettingsActivity activity){repeat(test,activity,KeyEvent.KEYCODE_DPAD_DOWN,4);key(test,activity,KeyEvent.KEYCODE_DPAD_CENTER);repeat(test,activity,KeyEvent.KEYCODE_DPAD_DOWN,index(activity,"appearance.mihrab-opacity"));}
+    private static void enter(Instrumentation test,SettingsActivity activity){repeat(test,activity,KeyEvent.KEYCODE_DPAD_DOWN,3);key(test,activity,KeyEvent.KEYCODE_DPAD_CENTER);repeat(test,activity,KeyEvent.KEYCODE_DPAD_DOWN,index(activity,"appearance.mihrab-opacity")-2/* Cancel and Apply sit outside the list. */);}
     private static int index(SettingsActivity activity,String id){List<?> rows=(List<?>)UiContractDeviceCheck.field(activity,"rows");for(int i=0;i<rows.size();i++)if(((SettingsActivity.Row)rows.get(i)).contract.getId().equals(id))return i;throw new AssertionError("Missing row: "+id);}
     private static SettingsActivity.Row row(SettingsActivity activity,String id){return (SettingsActivity.Row)((List<?>)UiContractDeviceCheck.field(activity,"rows")).get(index(activity,id));}
     private static void repeat(Instrumentation test,SettingsActivity activity,int key,int count){for(int i=0;i<count;i++)key(test,activity,key);}

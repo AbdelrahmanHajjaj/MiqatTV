@@ -16,11 +16,11 @@ class UiContractTest {
 
     @Test fun appearanceKeepsCustomizationInsideTheDisclosureAndApplyLast() {
         assertContentEquals(
-            arrayOf("appearance.presets", "appearance.advanced", "appearance.apply"),
+            arrayOf("appearance.presets", "appearance.advanced", "appearance.cancel", "appearance.apply"),
             UiContract.appearanceRows(false),
         )
         assertContentEquals(
-            arrayOf("appearance.presets", "appearance.advanced", "appearance.theme", "appearance.background", "appearance.apply"),
+            arrayOf("appearance.presets", "appearance.advanced", "appearance.theme", "appearance.background", "appearance.palette", "appearance.cancel", "appearance.apply"),
             UiContract.appearanceRows(true),
         )
     }

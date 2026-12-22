@@ -18,7 +18,11 @@
   var appFocusLighting = window['tv.miqat:core'].tv.miqat.core.AppFocusLighting;
   var themePalette = window['tv.miqat:core'].tv.miqat.core.ThemePalette;
   var appearanceDraft = null, appearanceAdvanced = false;
-  var paletteDraft = null, paletteEditor = false, paletteRole = 0, appliedPaletteKey = '';
+  var appearanceFocus = '', paletteDraft = null, light = false, paintedKey = '';
+  var paletteKinds = {
+    accent: {label: 'paletteAccent', names: 'accentNames', role: 'gold-400', choices: themePalette.accentChoices(), change: 'withAccent', byHue: 'accentOf'},
+    page: {label: 'palettePage', names: 'pageNames', role: 'lapis-700', choices: themePalette.pageChoices(), change: 'withPage', byHue: 'pageOf'}
+  };
   var themeStyle = window.MiqatThemeStyle, themeTemplate = window.MiqatThemeTemplate;
   var homeRotation = null;
   var rotationChoices = appearanceRotation.choices(D.themes, D.backgrounds);
@@ -47,7 +51,8 @@
   var pickerControl = null;
   var onlineId = null, onlineSerial = 0, onlineData = null, onlineError = false;
   var appearanceKeys = A.appearanceKeys;
-  var sections = ['prayer', 'reminders', 'radio', 'display', 'appearance', 'network', 'device', 'tests'];
+  var sections = ['prayer', 'reminders', 'radio', 'appearance', 'display', 'network', 'device', 'tests'];
+  var sectionGroups = ['appearance', 'network'];
   var SYSTEM_FORMAT_TIMEOUT_MS = 6000, APP_HOLD_MS = 600;
   var aboutScroll = 0, aboutText = 'changelog', aboutUpdate = null;
   var firstSettingsRow = '[class~=settings-rows] button:not(:disabled):not([tabindex="-1"])';
@@ -528,27 +533,38 @@
   function backgroundMode(theme, background, preset) {
     return background === 'theme' ? D.presetBackgrounds[backgroundRules.recipeTheme(theme, preset)] : background;
   }
+  function svgImage(svg) { return 'url("data:image/svg+xml,' + encodeURIComponent(svg) + '")'; }
+  function skyline(colors, prayer) {
+    var art = window.MiqatBackgroundArt;
+    if (!light) { return svgImage(art.stillwaterSvg(colors, prayer)); }
+    // The scene in the page's light colours, under a pale veil that keeps text readable.
+    var ground = colors['lapis-900'], accent = colors['gold-400'];
+    function veil(opacity, stop) { return tintColor(rgbColor(ground), opacity) + ' ' + stop + '%'; }
+    return 'linear-gradient(' + [veil(.86, 28), veil(.74, 47), veil(.84, 56)].join(',') + '),' +
+      svgImage(art.stillwaterSvg({'lapis-950': ground, 'lapis-900': accent, 'gold-400': accent}, prayer));
+  }
+  // Custom and light colours need a contrast shade between artwork and text.
+  function shaded(theme) { return theme === 'custom' || light; }
   function backgroundImage(theme, mode, now, complete, colors, home) {
     var image = '';
-    if (mode === 'miqat_signature' && colors['lapis-900'] !== D.palettes.mihrab['lapis-900']) {
-      image = 'url("signature-relief.png")';
-    } else if (D.scenes.indexOf(mode) >= 0) { image = 'url("backgrounds/' + mode + '.jpg")'; }
+    if (mode === 'miqat_signature') { image = skyline(colors, A.next(schedule(now), now).index); }
+    else if (D.scenes.indexOf(mode) >= 0) { image = 'url("backgrounds/' + mode + '.jpg")'; }
     else if (D.patterns.indexOf(mode) >= 0) { image = 'url("' + patternImage(theme, colors, mode) + '")'; }
     else if (mode !== 'plain') {
       var art = window.MiqatBackgroundArt;
-      var svg = mode === 'lattice' ? art.latticeSvg(D.backgroundTile, colors) :
-        art.sceneSvg(mode, colors, A.lighting(prefs, theme), now.getHours() + now.getMinutes() / 60);
-      image = 'url("data:image/svg+xml,' + encodeURIComponent(svg) + '")';
+      image = svgImage(mode === 'lattice' ? art.latticeSvg(D.backgroundTile, colors) :
+        art.sceneSvg(mode, colors, A.lighting(prefs, theme), now.getHours() + now.getMinutes() / 60));
     }
-    if (!complete) { return image; }
-    if (theme === 'custom') {
-      var light = ambientLighting(prefs, theme, mode, colors);
-      if (light && light.opacity) {
-        image = gradient(tintColor(rgbColor(light.color), light.opacity)) + (image ? ',' + image : '');
+    // Home draws its own ambient light and shade.
+    if (!complete || home || light && mode === 'miqat_signature') { return image; }
+    if (shaded(theme)) {
+      var ambient = ambientLighting(prefs, theme, mode, colors);
+      if (ambient && ambient.opacity) {
+        image = gradient(tintColor(rgbColor(ambient.color), ambient.opacity)) + (image ? ',' + image : '');
       }
-      return image && !home ? gradient(customShade(colors)) + ',' + image : image;
+      return image && gradient(customShade(colors)) + ',' + image;
     }
-    return D.scenes.indexOf(mode) >= 0 ? gradient('rgba(0,0,0,.2)') + ',' + image : image;
+    return D.scenes.indexOf(mode) >= 0 && mode !== 'miqat_signature' ? gradient('rgba(0,0,0,.2)') + ',' + image : image;
   }
   function gradient(color) { return 'linear-gradient(' + color + ',' + color + ')'; }
   function tintColor(rgb, alpha) { return 'rgba(' + [rgb >>> 16, (rgb >>> 8) & 255, rgb & 255, alpha].join(',') + ')'; }
@@ -574,18 +590,49 @@
     var draft = currentAppearance(), result = A.prefs(prefs);
     result.preset = draft.preset;
     result.theme = draft.theme;
-    if (draft.theme === 'custom') { result.customPalette = paletteDraft || prefs.customPalette || D.palettes.mihrab; }
+    if (draft.theme === 'custom') { result.customPalette = customColors(draft); }
     result.background = draft.background;
     return result;
   }
-  function clearAppearance() {
-    appearanceDraft = null; paletteDraft = null; paletteEditor = false; paletteRole = 0;
+  function clearAppearance() { appearanceDraft = null; paletteDraft = null; }
+  function authoredColors(theme, custom) { return theme === 'custom' ? custom || D.palettes.mihrab : D.palettes[theme]; }
+  // A new custom theme starts as a copy of the theme on show.
+  function customColors(draft) { return paletteDraft || prefs.customPalette || authoredColors(draft.theme); }
+  function paletteValues(colors) { return D.paletteRoles.map(function (role) { return colors[role]; }); }
+  function paletteOf(values) {
+    return D.paletteRoles.reduce(function (colors, role, index) { colors[role] = values[index]; return colors; }, {});
   }
-  function colorsFor(theme, custom) { return theme === 'custom' ? custom || D.palettes.mihrab : D.palettes[theme]; }
-  function surfaceFor(theme, colors) { return theme === 'custom' ? themeStyle.surface(themeTemplate.tokens, colors, 'classic') : D.surfaces[theme]; }
+  function shownColors(theme, colors) {
+    return !light ? colors : theme === 'mihrab' ? D.lightColors : paletteOf(themePalette.light(D.paletteRoles, paletteValues(colors)));
+  }
+  function colorsFor(theme, custom) { return shownColors(theme, authoredColors(theme, custom)); }
+  function surfaceFor(theme, colors) {
+    return themeStyle.surface(themeTemplate.tokens, colors, theme === 'custom' ? 'classic' : D.surfaces[theme].name);
+  }
+  function currentLook(home) {
+    var look = previewAppearance();
+    if (home) { var shown = homeAppearance(); look.theme = shown.theme; look.background = shown.background; }
+    return look;
+  }
+  function paintTheme(look) {
+    // The clock and the full-screen Adhan stay dark.
+    light = look.mode === 'light' && view !== 'clock' && overlay.className.indexOf('adhan-overlay') < 0;
+    var link = document.getElementById('theme-style');
+    var sheet = look.theme === 'mihrab' || look.theme === 'custom' ? 'style.css' : 'theme-' + look.theme + '.css';
+    // A theme being tried on is painted over the saved one, so the page never waits for its file.
+    if (!appearanceDraft && link.getAttribute('href') !== sheet) { link.setAttribute('href', sheet); }
+    document.getElementById('stage').setAttribute('data-light', String(light));
+    var colors = colorsFor(look.theme, look.customPalette);
+    var key = appearanceDraft || shaded(look.theme) ? look.theme + light + JSON.stringify(colors) : '';
+    if (key === paintedKey) { return; }
+    paintedKey = key;
+    document.getElementById('custom-theme-style').textContent = key ? themeStyle.stylesheet(themeTemplate.css, themeTemplate.tokens,
+      colors, colors, surfaceFor(look.theme, colors), shaded(look.theme) ? {nextPrayerOpacity: customSurfaceOpacity(colors, colors['lapis-800'],
+        themeTemplate.tokens.surface['next-prayer-opacity'].$value)} : null) : '';
+  }
   function themeKey() { return prefs.theme === 'custom' ? JSON.stringify(prefs.customPalette) : prefs.theme; }
   function patternImage(theme, colors, background) {
-    if (theme !== 'custom') { return 'patterns/' + theme + '-' + background + '.svg'; }
+    if (!shaded(theme)) { return 'patterns/' + theme + '-' + background + '.svg'; }
     var svg = themeStyle.pattern(themeTemplate.patterns[background], colors['gold-400'], appearanceLighting.DEFAULT, themeTemplate.tokens);
     return 'data:image/svg+xml,' + encodeURIComponent(svg).replace(/[()']/g, function (c) { return '%' + c.charCodeAt(0).toString(16); });
   }
@@ -658,14 +705,14 @@
     for (var i = start; i < Math.min(list.length, start + 3); i++) {
       var theme = key === 'background' ? draft.theme : list[i].value;
       var background = backgroundMode(theme, key === 'background' ? list[i].value : 'theme', draft.preset);
-      var colors = colorsFor(theme, paletteDraft || prefs.customPalette);
+      var colors = colorsFor(theme, customColors(draft));
       var selected = i === index && (key !== 'preset' || draft.matchesPreset(D.presetBackgrounds[draft.preset]));
       var art = key === 'theme' ? ['lapis-900','lapis-800','gold-400','plaster-100'].map(function (color) {
         return '<span style="background:' + colors[color] + '"></span>';
-      }).join('') : '';
-      cards += '<span class="carousel-card' + (i === index ? ' current' : '') + (selected ? ' selected' : '') + '" data-card="' + list[i].value + '"><span class="carousel-art' + (art ? ' carousel-swatches' : '') + '"' + backgroundAttributes(theme, art ? 'plain' : background, now, false, colors) + '>' + art + '</span><span>' + (selected ? '✓ ' : '') + escape(list[i].label) + '</span></span>';
+      }).join('') : key === 'preset' ? homeModel(theme, background) : '';
+      cards += '<span class="carousel-card' + (i === index ? ' current' : '') + (selected ? ' selected' : '') + '" data-card="' + list[i].value + '"><span class="carousel-art' + (key === 'theme' ? ' carousel-swatches' : '') + '"' + (key === 'preset' ? '' : backgroundAttributes(theme, key === 'theme' ? 'plain' : background, now, false, colors)) + '>' + art + '</span><span>' + (selected ? '✓ ' : '') + escape(list[i].label) + '</span></span>';
     }
-    return '<div class="carousel-row">' + button('carousel', '<span class="row-label">' + escape(label) + '</span><span class="carousel-cards">' + cards + '</span>', key, 'carousel-main', '', control, choiceValues(id, list)) +
+    return '<div class="carousel-row ' + key + '-row">' + button('carousel', '<span class="row-label">' + escape(label) + '</span><span class="carousel-cards">' + cards + '</span>', key, 'carousel-main', '', control, choiceValues(id, list)) +
       arrow(-1, index === 0) + arrow(1, index === list.length - 1) + '</div>';
   }
 
@@ -674,39 +721,55 @@
     var draft = currentAppearance(), list = choices(key), index = carouselIndex(list, draft[key]);
     var next = list[Math.max(0, Math.min(list.length - 1, index + delta))].value;
     if (next === draft[key] && (delta !== 0 || key !== 'preset' || draft.matchesPreset(D.presetBackgrounds[next]))) { return; }
-    if (key !== 'background') { paletteEditor = false; }
-    appearanceDraft = key === 'preset' ? draft.pickPreset(next, D.presetBackgrounds[next]) :
-      key === 'theme' ? draft.pickTheme(next, backgroundMode(draft.theme, draft.background, draft.preset)) : draft.pickBackground(next);
-    companionUiState();
-    render('[data-action=carousel][data-value=' + key + ']');
+    var scene = backgroundMode(draft.theme, draft.background, draft.preset);
+    if (key === 'theme' && next === 'custom') { paletteDraft = customColors(draft); }
+    tryAppearance(key === 'preset' ? draft.pickPreset(next, D.presetBackgrounds[next]) :
+      key === 'theme' ? draft.pickTheme(next, scene) : draft.pickBackground(next), '[data-action=carousel][data-value=' + key + ']');
   }
-
+  function tryAppearance(draft, focus) {
+    appearanceDraft = draft; appearanceFocus = focus;
+    companionUiState(); render(focus);
+  }
+  function dropAppearance() { clearAppearance(); companionUiState(); render(appearanceFocus); }
+  function changedColors(kind, value) {
+    return paletteOf(themePalette[kind.change](D.paletteRoles, paletteValues(customColors(currentAppearance())), value));
+  }
+  function paletteChoice(kind) {
+    var current = customColors(currentAppearance())[kind.role];
+    for (var i = 0; i < kind.choices.length; i++) { if (changedColors(kind, kind.choices[i])[kind.role] === current) { return i; } }
+    return -1;
+  }
   function paletteRows() {
-    var group = {parent: uiContract.bind('appearance.theme', 'choice').id};
-    var html = button('palette-edit', escape(s('phone_theme_edit')) + '<span class="value">' + (paletteEditor ? '−' : '+') + '</span>', '', '', '', group, null, null, paletteEditor);
-    if (!paletteEditor) { return html; }
-    var role = D.paletteRoles[paletteRole], color = previewAppearance().customPalette[role];
-    html += button('palette-role', '<span class="row-label">' + escape(s('paletteColour')) + '</span>' +
-      stepper(escape(s(role)), 'auto'), '', '', '', group);
-    ['paletteRed', 'paletteGreen', 'paletteBlue'].forEach(function (label, index) {
-      html += button('palette-channel-' + index, '<span class="row-label">' + escape(s(label)) + '</span>' +
-        stepper(digits(parseInt(color.slice(1 + index * 2, 3 + index * 2), 16)), 'ltr'), '', '', '', group);
-    });
-    return html;
+    var group = {parent: 'appearance.palette'}, rtl = language() === 'ar';
+    return Object.keys(paletteKinds).map(function (id) {
+      var kind = paletteKinds[id], label = s(kind.label), chosen = paletteChoice(kind);
+      function shown(value) { return shownColors('custom', changedColors(kind, value))[kind.role]; }
+      var stops = [];
+      for (var hue = 0; hue <= 360; hue += 30) { stops.push(shown(themePalette[kind.byHue](Math.min(359, hue)))); }
+      var swatches = kind.choices.map(function (value, index) {
+        return '<span class="swatch' + (index === chosen ? ' selected' : '') + '" data-swatch="' + index + '" title="' + escape(s(kind.names)[index]) +
+          '" style="background:' + shown(value) + '"></span>';
+      }).join('');
+      var colors = customColors(currentAppearance());
+      return button('palette-' + id, '<span class="row-label">' + escape(label) + '</span><span class="value swatches">' + swatches + '</span>', '', 'palette-row',
+        label + (chosen < 0 ? '' : ': ' + s(kind.names)[chosen]), group) +
+        button('palette-' + id + '-hue', '<span class="hue-track" style="background:linear-gradient(to ' + (rtl ? 'left' : 'right') + ',' + stops.join(',') + ')"><span class="hue-thumb" style="' +
+          (rtl ? 'right' : 'left') + ':' + themePalette.hue(colors[kind.role]) / 3.59 + '%;background:' + shownColors('custom', colors)[kind.role] + '"></span></span>',
+        '', 'palette-row', label + ': ' + s('paletteColour'), group);
+    }).join('');
   }
-  function paletteStep(action) { return action === 'palette-role' || action.indexOf('palette-channel-') === 0; }
+  function paletteStep(action) { return /^palette-(accent|page)(-hue)?$/.test(action); }
+  function pickColor(action, value) {
+    if (!loaded || busy || settingsConflict) { return; }
+    var kind = paletteKinds[action.split('-')[1]];
+    if (/-hue$/.test(action)) { value = themePalette[kind.byHue](Math.max(0, Math.min(359, value))); }
+    else { value = kind.choices[Math.max(0, Math.min(kind.choices.length - 1, value))]; }
+    paletteDraft = changedColors(kind, value);
+    tryAppearance(currentAppearance(), action);
+  }
   function changePalette(action, delta) {
-    if (!paletteEditor || settingsConflict) { return; }
-    if (action === 'palette-role') {
-      paletteRole = Math.max(0, Math.min(D.paletteRoles.length - 1, paletteRole + delta));
-    } else {
-      var at = 1 + Number(action.slice(-1)) * 2, role = D.paletteRoles[paletteRole], colors = previewAppearance().customPalette;
-      var color = colors[role], value = Math.max(0, Math.min(255, parseInt(color.slice(at, at + 2), 16) + delta));
-      paletteDraft = D.paletteRoles.reduce(function (copy, key) { copy[key] = colors[key]; return copy; }, {});
-      paletteDraft[role] = color.slice(0, at) + ('0' + value.toString(16).toUpperCase()).slice(-2) + color.slice(at + 2);
-      appearanceDraft = currentAppearance(); companionUiState();
-    }
-    render(action);
+    var kind = paletteKinds[action.split('-')[1]];
+    pickColor(action, /-hue$/.test(action) ? themePalette.hue(customColors(currentAppearance())[kind.role]) + delta * 10 : paletteChoice(kind) + delta);
   }
   function methodName(id) { return D.methodNames[id][language()]; }
   function onOff(value) { return value ? t('مفعّل', 'On') : t('متوقف', 'Off'); }
@@ -736,7 +799,6 @@
     } else if (section === 'radio') {
       result = row('radio.station', 'station', A.station(prefs.station)[language()], 'choice') +
         row('radio.playback', 'radioPlayback', '', 'toggle') +
-        row('radio.play', 'radio-play', '') + row('radio.stop', 'radio-stop', '') +
         row('radio.resume', 'radioResume', onOff(prefs.radioResume), 'toggle');
     } else if (section === 'display') {
       result = row('display.language', 'language', t('العربية', 'English'), 'choice') +
@@ -748,17 +810,17 @@
         row('display.bar-timeout', 'dockAutoHide', prefs.dockAutoHide ? digits(prefs.dockAutoHide) + t(' ثانية', ' sec') : t('يدويًا', 'Manually'), 'choice') +
         row('display.open-bar', 'bar', '') + row('display.open-clock', 'clock-view', '');
     } else if (section === 'appearance') {
-      result = uiContract.appearanceRows(appearanceAdvanced).map(function (id) {
+      result = row('appearance.mode', 'mode', '', 'choice') + uiContract.appearanceRows(appearanceAdvanced).map(function (id) {
         var control = uiContract.control(id);
         if (control.component === 'carousel') {
-          var editor = id === 'appearance.theme' && currentAppearance().theme === 'custom' ? paletteRows() : '';
-          return carousel(id, id === 'appearance.presets' ? 'preset' : id.split('.')[1]) + editor;
+          return carousel(id, id === 'appearance.presets' ? 'preset' : id.split('.')[1]);
         }
+        if (id === 'appearance.palette') { return currentAppearance().theme === 'custom' ? paletteRows() : row(id, 'palette-own', ''); }
         if (control.component === 'disclosure') {
           return button('appearance-customize', escape(controlLabel(control)) + '<span class="value">' + (appearanceAdvanced ? '−' : '+') + '</span>',
             '', '', '', uiContract.bind(id, 'action'), null, null, appearanceAdvanced);
         }
-        if (id === 'appearance.apply') { return row(id, 'appearance-apply', ''); }
+        if (id === 'appearance.cancel' || id === 'appearance.apply') { return ''; }
         throw new Error('Missing appearance row: ' + id);
       }).join('') + '<h3 class="appearance-group">' + escape(s('homeLayout')) + '</h3>' +
         row('appearance.countdown', 'homeLayout', '', 'choice') +
@@ -809,14 +871,23 @@
     return '<p role="status">' + t('تغيرت الإعدادات على التلفاز.', 'Settings changed on the TV.') + '</p>' +
       button('reload-settings', t('تحديث وإلغاء التعديل', 'Reload and discard draft'));
   }
+  // Cancel and Apply stay in view beside the heading while a choice is being tried.
+  function appearanceHead() {
+    return '<div class="appearance-head' + (appearanceDraft ? ' trying' : '') + '"><h2>' + sectionName(section) + '</h2><div class="appearance-bar">' +
+      ['appearance.cancel', 'appearance.apply'].map(function (id) {
+        var control = uiContract.bind(id, 'action');
+        return button(id.replace('.', '-'), escape(controlLabel(control)), '', '', '', control);
+      }).join('') + '</div></div>';
+  }
   var sectionIcons = {prayer: 'compass', reminders: 'bell', radio: 'radio', display: 'input',
     appearance: 'home', network: 'wifi', device: 'gear', tests: 'play'};
   function settingsMarkup() {
     return '<section class="page settings-page' + (section === 'appearance' ? ' appearance-settings' : '') + '"><div class="settings-sidebar" aria-hidden="true"></div><div class="settings-heading">' + button('settings-back', '<img src="mark.png" width="64" height="64" alt="">', '', 'settings-brand', t('رجوع', 'Back')) + '<h1>' + t('الإعدادات', 'Settings') + '</h1></div>' +
       '<nav class="settings-nav" aria-label="' + t('الأقسام', 'Sections') + '">' + sections.map(function (id) {
-        return button('section', icon(sectionIcons[id]) + '<span>' + sectionName(id) + '</span>', id, id === section || section === 'adhan-screen' && id === adhanScreenControl.section || section === 'offsets' && id === offsetsControl.section ? 'selected' : '');
-      }).join('') + '</nav>' + (section === 'appearance' ? '<div class="appearance-preview">' + appearancePreview(previewAppearance()) + '</div>' : '') + '<div class="settings-rows"><h2>' + (section === 'adhan-screen' ? controlLabel(adhanScreenControl) : section === 'offsets' ? controlLabel(offsetsControl) : sectionName(section)) +
-      '</h2>' + (settingsConflict ? settingsConflictMarkup() : '') + settingRows() + '</div></section>';
+        return button('section', icon(sectionIcons[id]) + '<span>' + sectionName(id) + '</span>', id, (sectionGroups.indexOf(id) >= 0 ? 'group-start ' : '') +
+          (id === section || section === 'adhan-screen' && id === adhanScreenControl.section || section === 'offsets' && id === offsetsControl.section ? 'selected' : ''));
+      }).join('') + '</nav>' + (section === 'appearance' ? appearanceHead() : '') + '<div class="settings-rows">' + (section === 'appearance' ? '' : '<h2>' + (section === 'adhan-screen' ? controlLabel(adhanScreenControl) : section === 'offsets' ? controlLabel(offsetsControl) : sectionName(section)) + '</h2>') +
+      (settingsConflict ? settingsConflictMarkup() : '') + settingRows() + '</div></section>';
   }
   function onlineMarkup() {
     var body = '<p role="status">' + escape(s(onlineError ? 'onlineUnavailable' : 'onlineLoading')) + '</p>';
@@ -851,9 +922,10 @@
       }
     });
   }
-  function appearancePreview(p) {
-    var c = colorsFor(p.theme, p.customPalette), rtl = language() === 'ar', name = s('themeNames')[p.theme === 'custom' ? D.themes.length : D.themes.indexOf(p.theme)];
-    var surface = surfaceFor(p.theme, c);
+  // Home in small, in the theme's own colours and the saved layout.
+  function homeModel(theme, mode) {
+    var p = prefs, c = colorsFor(theme), rtl = language() === 'ar', name = s('themeNames')[D.themes.indexOf(theme)];
+    var surface = surfaceFor(theme, c);
     var mihrab = p.homeLayout === 'mihrab', compact = p.homeLayout === 'compact';
     var onRight = p.archSide === 'right' || p.archSide === 'auto' && rtl;
     var archWidth = mihrabWidth(p), x = mihrab && !onRight ? 96 + archWidth + D.homeMihrab.gap : 96;
@@ -864,11 +936,11 @@
     function rect(rx, ry, rw, rh, fill, stroke, prayerCell) {
       return '<rect x="' + rx + '" y="' + ry + '" width="' + rw + '" height="' + rh + '" rx="' + (prayerCell ? surface.prayerRadius : surface.radius === null ? 14 : surface.radius) + '" fill="' + (fill === c['lapis-800'] ? surface.fill : fill) + '"' + (stroke ? ' stroke="' + (surface.stroke ? surface.edge : stroke) + '" stroke-width="' + (surface.stroke || 3) + '"' : '') + '/>';
     }
-    var mode = backgroundMode(p.theme, p.background, p.preset), light = ambientLighting(p, p.theme, mode);
-    var svg = p.theme !== 'custom' && light ? '<rect width="1920" height="1080" fill="' + light.color + '" fill-opacity="' + light.opacity + '"/>' : '';
+    var ambient = shaded(theme) ? null : ambientLighting(p, theme, mode);
+    var svg = ambient ? '<rect width="1920" height="1080" fill="' + ambient.color + '" fill-opacity="' + ambient.opacity + '"/>' : '';
     // Old WebKit clips later controls when the preview SVG uses an image or pattern paint server.
-    var background = backgroundAttributes(p.theme, mode, new Date(), true, c);
-    var centered = centeredLayout(p) && p.theme !== 'custom' && mode === 'miqat_signature';
+    var background = backgroundAttributes(theme, mode, new Date(), true, c);
+    var centered = centeredLayout(p) && mode === 'miqat_signature';
     if (centered) {
       x = 96;
       width = 1728;
@@ -876,12 +948,12 @@
       svg += '<circle cx="960" cy="320" r="284" fill="' + c['lapis-950'] + '" fill-opacity=".44" stroke="' + c['gold-400'] + '" stroke-width="6" stroke-dasharray="1289 496" transform="rotate(140 960 320)"/>' +
         '<text x="960" y="268" text-anchor="middle" font-size="64" fill="' + c['gold-400'] + '">' + escape(s('prayerNames')[3]) + '</text>' +
         '<text x="960" y="423" direction="ltr" text-anchor="middle" font-size="132" fill="' + c['plaster-100'] + '">' + digits('45:00') + '</text>';
-    } else if (mihrab && mode === 'miqat_signature' && p.theme !== 'custom') {
+    } else if (mihrab && mode === 'miqat_signature') {
       var cx = archX + archWidth / 2;
       svg += '<circle cx="' + cx + '" cy="626" r="' + (archWidth / 2 - 10) + '" fill="' + c['lapis-950'] + '" fill-opacity=".44" stroke="' + c['gold-400'] + '" stroke-width="6"/>' +
         '<text x="' + cx + '" y="660" direction="ltr" text-anchor="middle" font-size="98" fill="' + c['plaster-100'] + '">' + digits('45:00') + '</text>';
     } else if (mihrab) {
-      var archOpacity = p.theme === 'custom' ? customSurfaceOpacity(c, surface.archFill, p.mihrabOpacity / 100) : p.mihrabOpacity / 100;
+      var archOpacity = shaded(theme) ? customSurfaceOpacity(c, surface.archFill, p.mihrabOpacity / 100) : p.mihrabOpacity / 100;
       svg += '<path transform="translate(' + archX + ' 124) scale(' + archWidth / D.homeMihrab.width + ' 1)" d="' + D.mihrab.outer + '" fill="' + surface.archFill + '" fill-opacity="' + archOpacity + '" stroke="' + surface.archEdge + '" stroke-width="' + surface.archStroke + '"/>' +
         '<text x="' + (archX + archWidth / 2) + '" y="570" text-anchor="middle" font-size="76" fill="' + c['gold-400'] + '">' + escape(s('nextPrayer')) + '</text>';
     } else if (compact) { svg += rect(96, p.homeBar === 'bottom' ? 916 : p.quickLabels ? 342 : 242, 1728, 100, c['lapis-800'], c['gold-400']); }
@@ -900,9 +972,7 @@
         tileWidth - 24, 96, c['lapis-800'], c['lapis-700']);
     }
     if (!centered) { svg += rect(x, tiles + 276, 300, 76, c['lapis-800']) + rect(x + 320, tiles + 276, 260, 76, c['lapis-800']); }
-    return '<div class="appearance-model"><svg width="1920" height="1080" viewBox="0 0 1920 1080" xmlns="http://www.w3.org/2000/svg"' + background + ' role="img" aria-label="' + escape(t('معاينة تخطيط ', 'Layout preview: ') + name) + '">' + svg + '</svg></div><div class="appearance-caption"><h2>' + escape(name) + '</h2><div class="swatches">' +
-      ['lapis-900', 'lapis-800', 'gold-400', 'plaster-100'].map(function (key) { return '<span style="background:' + c[key] + '"></span>'; }).join('') +
-      '</div>' + (p.theme === 'custom' && paletteEditor ? '<p class="palette-sample" dir="ltr"><span style="background:' + c[D.paletteRoles[paletteRole]] + '"></span>' + c[D.paletteRoles[paletteRole]] + '</p>' : '') + '</div>';
+    return '<svg width="1920" height="1080" viewBox="0 0 1920 1080" xmlns="http://www.w3.org/2000/svg"' + background + ' role="img" aria-label="' + escape(name) + '">' + svg + '</svg>';
   }
   function centeredLayout(p) {
     return p.homeLayout === 'mihrab' && p.archSide === 'auto' && p.favouriteRows !== 'classic' && p.uiScale <= 110;
@@ -917,6 +987,7 @@
     homeNodes[homeNavigation.RADIO] = screen.querySelector('.home-quick [data-action=radio]');
     homeNodes[homeNavigation.NETWORK] = screen.querySelector('.home-quick [data-action=tv-settings]');
     homeNodes[homeNavigation.SETTINGS] = screen.querySelector('.home-quick [data-action=settings]');
+    if (prefs.homeLayout === 'mihrab') { homeNodes[homeNavigation.LOCATION] = screen.querySelector('.city-name'); }
     homeNodes[homeNavigation.ALL_APPS] = screen.querySelector('.home-links [data-action=apps]');
     homeNodes[homeNavigation.WATCH_INPUT] = screen.querySelector('.home-links [data-action=input]');
     var apps = screen.querySelectorAll('.home-apps button');
@@ -997,22 +1068,13 @@
       setTimeout(function () { document.getElementById("splash").style.display = "none"; }, Math.max(0, 600 - (Date.now() - splashStarted)));
     }
     document.documentElement.lang = language(); document.documentElement.dir = language() === 'ar' ? 'rtl' : 'ltr';
-    var look = view === 'home' ? homeAppearance() : prefs;
-    var stage = document.getElementById('stage'), sheet = (look.theme === 'mihrab' || look.theme === 'custom') ? 'style.css' : 'theme-' + look.theme + '.css';
-    if (document.getElementById('theme-style').getAttribute('href') !== sheet) { document.getElementById('theme-style').setAttribute('href', sheet); }
-    var paletteKey = look.theme === 'custom' ? themeKey() : '';
-    if (paletteKey !== appliedPaletteKey) {
-      var custom = prefs.customPalette;
-      document.getElementById('custom-theme-style').textContent = paletteKey ? themeStyle.stylesheet(themeTemplate.css, themeTemplate.tokens,
-        custom, custom, surfaceFor('custom', custom), {nextPrayerOpacity: customSurfaceOpacity(custom, custom['lapis-800'],
-          themeTemplate.tokens.surface['next-prayer-opacity'].$value)}) : '';
-      appliedPaletteKey = paletteKey;
-    }
-    stage.setAttribute('data-layout', prefs.homeLayout); stage.setAttribute('data-side', prefs.archSide);
+    var look = currentLook(view === 'home'), stage = document.getElementById('stage');
+    paintTheme(look);
+        stage.setAttribute('data-layout', prefs.homeLayout); stage.setAttribute('data-side', prefs.archSide);
     stage.setAttribute('data-sky-motion', String(prefs.skyMotion));
     stage.setAttribute('data-prayer-glow', String(prefs.prayerGlow));
     stage.setAttribute('data-reduce-motion', String(prefs.reduceMotion));
-    var background = backgroundMode(look.theme, look.background, prefs.preset);
+    var background = backgroundMode(look.theme, look.background, look.preset);
     stage.setAttribute('data-pattern', background); stage.setAttribute('data-prayers', prefs.prayerMode);
     stage.setAttribute('data-home-bar', prefs.homeBar); stage.setAttribute('data-quick-labels', String(prefs.quickLabels));
     var pairingKey = view === 'pairing' && companion.open && companion.qr ? window.PairingQr.encode(companion.qr) + ':' + themeKey() + ':' + language() + ':' + prefs.uiScale : '';
@@ -1023,26 +1085,25 @@
         html = '<section class="bar ' + prefs.dockPosition + '" aria-label="' + escape(inputName() + ' · ' + city[language()]) + '"><div class="dock-prayers" data-prayers>' + prayers(now) + '</div>' + dockActions() + '</section>';
       } else if (view === 'home') {
         var favourites = favouriteLayout(prefs);
-        var customHome = look.theme === 'custom', homeColors = colorsFor(look.theme, prefs.customPalette);
-        var backgroundStyle = (customHome || background === 'miqat_signature' || D.proceduralBackgrounds.indexOf(background) >= 0) ?
+        var homeColors = colorsFor(look.theme, look.customPalette), shade = shaded(look.theme), water = background === 'miqat_signature';
+        var backgroundStyle = water ? ' style="background:' + homeColors['lapis-900'] + '"' : shade || D.proceduralBackgrounds.indexOf(background) >= 0 ?
           backgroundAttributes(look.theme, background, now, true, homeColors, true) : '';
-        var light = ambientLighting(prefs, look.theme, background, homeColors);
+        var ambient = light ? null : ambientLighting(prefs, look.theme, background, homeColors);
         var archFill = surfaceFor(look.theme, homeColors).archFill, opacity = prefs.mihrabOpacity / 100;
-        if (customHome) { opacity = customSurfaceOpacity(homeColors, archFill, opacity); }
-        var water = !customHome && background === 'miqat_signature';
+        if (shade) { opacity = customSurfaceOpacity(homeColors, archFill, opacity); }
         html = '<section class="page home"' + backgroundStyle + '>' +
-          (water ? '<div class="water-sky" aria-hidden="true"></div>' : '') + (!customHome && light ? '<div class="home-ambient" aria-hidden="true" style="background-color:' + light.color +
-          ';opacity:' + light.opacity + '"></div>' : '') +
+          (water ? '<div class="water-sky" aria-hidden="true"></div>' : '') + (ambient ? '<div class="home-ambient" aria-hidden="true" style="background-color:' + ambient.color +
+          ';opacity:' + ambient.opacity + '"></div>' : '') +
           (prefs.focusLighting ? '<div class="home-focus-light" aria-hidden="true"></div>' : '') +
-          (customHome ? '<div class="home-shade" aria-hidden="true" style="background-color:' + customShade(homeColors) + '"></div>' : '') +
+          (shade && !(light && water) ? '<div class="home-shade" aria-hidden="true" style="background-color:' + customShade(homeColors) + '"></div>' : '') +
           '<div class="signature-title"><img src="mark.png" width="54" height="54" alt="">' + t('ميقات', 'Miqat') + '</div>' +
-          '<div class="arch">' + (water ? '<svg class="water-ring" viewBox="0 0 600 600" aria-hidden="true"><g transform="rotate(140 300 300)" stroke-width="3"><circle cx="300" cy="300" r="286" fill="none" stroke="currentColor" opacity=".36" stroke-dasharray="1298 1800"/><circle data-progress="true" cx="300" cy="300" r="286" fill="none" stroke="currentColor" stroke-linecap="round" stroke-dasharray="0 1800"/><g data-marker="true" fill="currentColor"><circle cx="586" cy="300" r="24" opacity=".2"/><circle cx="586" cy="300" r="12"/></g></g></svg>' : '') + '<svg class="arch-shape" viewBox="0 0 600 900" aria-hidden="true">' +
+          '<div class="arch">' + (water ? '<svg class="water-ring" viewBox="0 0 600 600" aria-hidden="true" style="background:' + tintColor(rgbColor(homeColors['lapis-900']), .5) + '"><g transform="rotate(140 300 300)" stroke-width="3"><circle cx="300" cy="300" r="286" fill="none" stroke="currentColor" opacity=".36" stroke-dasharray="1298 1800"/><g data-marker="true"><circle data-progress="true" cx="300" cy="300" r="286" fill="none" stroke="currentColor" stroke-linecap="round" stroke-dasharray="1298 1800"/><circle cx="586" cy="300" r="24" fill="currentColor" opacity=".2"/><circle cx="586" cy="300" r="12" fill="currentColor"/></g></g></svg>' : '') + '<svg class="arch-shape" viewBox="0 0 600 900" aria-hidden="true">' +
           '<path class="outer" style="fill:' + archFill + ';fill-opacity:' + opacity + '" d="' + D.mihrab.outer + '"/>' +
           // The custom palette contrast calculation assumes a uniform panel behind the countdown.
-          (customHome ? '' : window.MiqatBackgroundArt.callMosque()) +
+          (shade ? '' : window.MiqatBackgroundArt.callMosque()) +
       '<path class="inner" d="' + D.mihrab.inner + '"/></svg>' +
           '<div class="verse" lang="ar" dir="rtl">' + D.sacred.prayerVerse.map(escape).join(' <br>') + '</div>' +
-          '<div class="arch-info"><div class="card-metadata"><div class="card-hijri" data-hijri></div><p class="city-name">' + escape(city[language()]) + '</p></div><p class="eyebrow">' + s('nextPrayer') +
+          '<div class="arch-info"><div class="card-metadata"><div class="card-hijri" data-hijri></div><div class="card-city">' + button('home-city', escape(city[language()]), '', 'city-name', controlLabel(uiContract.bind('prayer.location', 'choice')) + ': ' + city[language()]) + '</div></div><p class="eyebrow">' + s('nextPrayer') +
           '</p><div class="prayer-name" dir="' + (language() === 'ar' ? 'rtl' : 'ltr') + '" data-next-label></div>' +
           '<p class="prayer-time" data-next-time></p><div class="countdown" data-countdown></div></div></div>' +
           '<div class="home-clock courtyard"><div class="clock" data-clock></div><div class="muted header-hijri" data-hijri></div><div class="muted" data-gregorian></div></div>' + homeControls() +
@@ -1072,7 +1133,7 @@
         html = '<section class="page">' + header(t('إذاعة القرآن', 'Quran radio')) + '<div class="media-page radio-player">' + icon('radio') + '<h1>' + escape(station[language()]) +
           '</h1><p>' + escape(station[language() === 'ar' ? 'whereAr' : 'whereEn'] || '') + '</p><p data-radio-status>' +
           playbackStatus(radioPlaying()) + '</p><div class="actions">' +
-          button('radio-play', t('تشغيل', 'Play')) + button('radio-stop', t('إيقاف', 'Stop')) + button('radio-settings', t('اختيار المحطة', 'Choose station')) +
+          '<span data-radio-toggle>' + radioToggle() + '</span>' + button('radio-settings', t('اختيار المحطة', 'Choose station')) +
           button('input', t('العودة للمشاهدة', 'Back to input')) + '</div></div></section>';
       } else if (view === 'apps') {
         var apps = prefs.favourites.map(A.app).concat(D.apps.filter(function (item) { return prefs.favourites.indexOf(item.id) < 0; }));
@@ -1106,7 +1167,7 @@
       }
       if (!pairingControls && view !== 'home' && view !== 'bar' && view !== 'clock' &&
           html.indexOf('<section class="page') === 0) {
-        var artwork = callBackground(A.next(schedule(now), now).index);
+        var artwork = backgroundAttributes(look.theme, background, now, true, colorsFor(look.theme, look.customPalette));
         html = html.replace('>', function () {
           return '><div class="page-landscape" aria-hidden="true"' + artwork + '></div>';
         });
@@ -1196,9 +1257,9 @@
       }
       rows.style.left = (language() === 'ar' ? navInset : contentStart) + 'px';
       rows.style.width = ((large ? width : 1920) - contentStart - navInset) + 'px';
-      if (large) { rows.style.height = (height - (section === 'appearance' ? 420 : 172) - 48) + 'px'; }
-      var preview = content.querySelector('.appearance-preview');
-      if (preview) { preview.style.left = rows.style.left; preview.style.right = 'auto'; preview.style.width = rows.style.width; }
+      if (large) { rows.style.height = (height - (section === 'appearance' ? 268 : 172) - 48) + 'px'; }
+      var head = content.querySelector('.appearance-head');
+      if (head) { head.style.left = rows.style.left; head.style.width = rows.style.width; }
     }
     if (large && content) {
       var grid = content.querySelector('.app-grid'), voices = content.querySelector('.voice-list');
@@ -1322,7 +1383,7 @@
         var element = daylight[backgroundIndex];
         if (element.getAttribute('data-daylight-minute') !== minute) {
           var theme = element.getAttribute('data-daylight-theme');
-          var colors = colorsFor(theme, view === 'settings' ? paletteDraft || prefs.customPalette : prefs.customPalette);
+          var colors = colorsFor(theme, customColors(currentAppearance()));
           element.style.backgroundImage = backgroundImage(theme, 'daylight', now, element.hasAttribute('data-daylight-full'), colors, view === 'home');
           element.setAttribute('data-daylight-minute', minute);
         }
@@ -1343,14 +1404,14 @@
       var next = A.next(schedule(now), now);
       var sky = screen.querySelector('.water-sky');
       if (sky && sky.getAttribute('data-prayer') !== String(next.index)) {
-        var scene = window.MiqatBackgroundArt.stillwaterSvg(colorsFor(homeAppearance().theme, prefs.customPalette), next.index);
-        sky.style.backgroundImage = 'url("data:image/svg+xml,' + encodeURIComponent(scene) + '")';
+        sky.style.backgroundImage = skyline(colorsFor(homeAppearance().theme, prefs.customPalette), next.index);
         sky.setAttribute('data-prayer', String(next.index));
       }
       var arc = screen.querySelector('.water-ring [data-progress]');
       if (arc) {
+        // The bright arc is the time left: it shrinks behind the marker.
         var fraction = A.progress(cachedDay, next, now);
-        arc.setAttribute('stroke-dasharray', Math.round(1298 * fraction) + ' 1800');
+        arc.setAttribute('stroke-dasharray', Math.round(1298 * (1 - fraction)) + ' 1800');
         screen.querySelector('.water-ring [data-marker]').setAttribute('transform', 'rotate(' + (260 * fraction) + ' 300 300)');
       }
       putPrayer('[data-next-label]', next.index, (view === 'bar' ? ' · ' : '') + s('prayerNames')[next.index]);
@@ -1410,6 +1471,7 @@
     if (key === 'theme' || key === 'preset') { return (key === 'theme' ? D.themes.concat('custom') : D.themes).map(function (id, i) { return {value: id, label: s('themeNames')[i]}; }); }
     if (key === 'testPrayer') { return [0, 2, 3, 4, 5].map(function (i) { return {value: i, label: s('prayerNames')[i]}; }); }
     var options = {
+      mode: uiContract.choices('appearance.mode').slice(0, 2).map(function (value, index) { return [value, s('lookModes')[index]]; }),
       language: [['system', t('لغة التلفاز', 'TV language')], ['ar', 'العربية'], ['en', 'English']],
       hanafi: [[false, t('شافعي / قياسي', 'Shafi / Standard')], [true, t('حنفي', 'Hanafi')]],
       remind: [[0, t('متوقف', 'Off')], [5, '5'], [10, '10'], [15, '15'], [20, '20'], [30, '30']],
@@ -1596,7 +1658,11 @@
   function mediaReport(event, detail) {
     if (media) { request('media', {kind: media.kind, event: event, time: isFinite(media.audio.currentTime) ? media.audio.currentTime : 0, detail: detail || ''}); }
   }
-  function dismissOverlay() { clearTimeout(overlayTimer); overlay.innerHTML = ''; overlay.className = ''; screen.style.visibility = ''; companionUiState(); }
+  function dismissOverlay() {
+    clearTimeout(overlayTimer); overlay.innerHTML = '';
+    var adhan = overlay.className.indexOf('adhan-overlay') >= 0; overlay.className = '';
+    if (adhan) { paintTheme(currentLook(view === 'home')); }
+    screen.style.visibility = ''; companionUiState(); }
   function releaseAudioVolume(item, callback) {
     var id = item.volumeId;
     request('audioVolume', {action: 'release', id: id}, function (reply) {
@@ -1716,9 +1782,19 @@
   }
   function radioPlaying() { return !!media && media.kind === 'radio'; }
   function playbackStatus(playing) { return playing ? t('جارٍ التشغيل', 'Playing') : t('متوقفة', 'Stopped'); }
+  function radioToggle() {
+    var playing = radioPlaying(), control = uiContract.bind(playing ? 'radio.stop' : 'radio.play', 'action');
+    return button(playing ? 'radio-stop' : 'radio-play', escape(controlLabel(control)), '', '', '', control);
+  }
   function refreshRadioPlayback() {
     var playing = radioPlaying(), status = screen.querySelector('[data-radio-status]');
     if (status) { status.textContent = playbackStatus(playing); }
+    var toggle = screen.querySelector('[data-radio-toggle]');
+    if (toggle) {
+      var focused = toggle.contains(document.activeElement);
+      toggle.innerHTML = radioToggle();
+      if (focused) { focusControl(toggle.querySelector('button')); }
+    }
     var control = screen.querySelector('[data-action=radioPlayback]');
     if (!control) { return; }
     control.setAttribute('aria-checked', String(playing));
@@ -1731,9 +1807,9 @@
   function callBackground(prayer) {
     var theme = homeAppearance().theme, colors = colorsFor(theme, prefs.customPalette);
     var mode = backgroundMode(theme, prefs.background, prefs.preset);
-    if (theme !== 'custom' && mode === 'miqat_signature') {
-      var sky = encodeURIComponent(window.MiqatBackgroundArt.stillwaterSvg(colors, prayer));
-      return ' style="background-image:url(&quot;data:image/svg+xml,' + sky + '&quot;)"';
+    if (mode === 'miqat_signature') {
+      var shade = theme === 'custom' ? gradient(customShade(colors)) + ',' : '';
+      return ' style="' + escape('background-image:' + shade + skyline(colors, prayer)) + '"';
     }
     return backgroundAttributes(theme, mode, new Date(), true, colors);
   }
@@ -1783,6 +1859,7 @@
     overlay.className = audible && !reminder ? 'audio-overlay' : largeReminder ? 'card-overlay' : 'banner-overlay';
     if (alert.mode === 'adhan') {
       overlay.className += ' adhan-overlay'; screen.style.visibility = 'hidden';
+      paintTheme(currentLook(true));
       overlay.innerHTML = adhanMarkup(alert, label);
     } else {
       overlay.innerHTML = '<div class="alert-content"><section class="alert-box' + (reminder && !largeReminder ? ' banner-box' : '') + '"><p class="eyebrow">' + (alert.test ? t('اختبار · ميقات', 'Test · Miqat') : t('تذكير بالصلاة', 'Prayer reminder')) +
@@ -1869,21 +1946,26 @@
       else { show(settingsParent, 'settings'); }
       return;
     }
-    if (action === 'carousel') { if (value === 'preset') { changeAppearance(value, 0); } return; }
+    if (action === 'carousel') {
+      if (value === 'preset') { changeAppearance(value, 0); }
+      if (appearanceDraft) { focusControl(screen.querySelector('[data-action=appearance-apply]')); }
+      return;
+    }
     if (action === 'carousel-step') { var step = value.split(':'); changeAppearance(step[0], Number(step[1])); return; }
-    if (action === 'palette-edit') { paletteEditor = !paletteEditor; render(action); return; }
-    if (paletteStep(action)) { return; }
+    if (action === 'palette-own') {
+      changeAppearance('theme', D.themes.length); focusControl(screen.querySelector('[data-action=palette-accent]')); return;
+    }
+    if (paletteStep(action)) { if (appearanceDraft) { focusControl(screen.querySelector('[data-action=appearance-apply]')); } return; }
+    if (action === 'appearance-cancel') { if (appearanceDraft) { dropAppearance(); } return; }
     if (action === 'appearance-customize') { appearanceAdvanced = !appearanceAdvanced; render(action); return; }
     if (action === 'appearance-apply') {
       if (!appearanceDraft) { return; }
-      var appearance = previewAppearance();
-      if (appearance.theme === 'custom' && !A.validPalette(appearance.customPalette)) { notify(s('phone_theme_colors_invalid')); return; }
-      savePrefs(appearance, action, null, function () { clearAppearance(); homeRotation = null; });
+      savePrefs(previewAppearance(), appearanceFocus, null, function () { clearAppearance(); homeRotation = null; });
       return;
     }
     if (action === 'reset-layout') {
       var layout = A.prefs(prefs);
-      ['homeLayout', 'archSide', 'homeBar', 'prayerMode', 'favouriteRows'].forEach(function (key) { layout[key] = A.defaults[key]; });
+      ['mode', 'homeLayout', 'archSide', 'homeBar', 'prayerMode', 'favouriteRows'].forEach(function (key) { layout[key] = A.defaults[key]; });
       savePrefs(layout, 'reset-layout'); return;
     }
     if (action === 'preview-voice') {
@@ -1960,7 +2042,8 @@
       return;
     }
     if (action === 'radio-play') { startRadio(); }
-    if (action === 'radio-stop') { radioBeforeCall = false; stopAudio('stopped', true); }
+    if (action === 'radio-stop') { radioBeforeCall = false; returnContext = rememberContext(); stopAudio('stopped', true); }
+    if (action === 'home-city') { settingsParent = 'home'; section = 'prayer'; show('settings'); openPicker('country'); }
     if (action === 'radio-settings') { section = 'radio'; show('settings'); openPicker('station'); }
     if (/^test-(banner|card|adhan|full|spoken|announcement)$/.test(action)) {
       startAlert({mode: action === 'test-full' ? 'adhan' : action.slice(5), prayer: testPrayer, test: true, full: action === 'test-full'});
@@ -2009,6 +2092,17 @@
           var key = stepTarget.getAttribute('data-value'), list = choices(key);
           changeAppearance(key, carouselIndex(list, card) - carouselIndex(list, currentAppearance()[key]));
         }
+        return;
+      }
+      var swatch = stepTarget.getAttribute && stepTarget.getAttribute('data-swatch');
+      if (swatch) {
+        while (stepTarget && stepTarget.tagName !== 'BUTTON') { stepTarget = stepTarget.parentNode; }
+        if (stepTarget) { pickColor(stepTarget.getAttribute('data-action'), Number(swatch)); }
+        return;
+      }
+      if (String(stepTarget.className).indexOf('hue-track') >= 0) {
+        var track = stepTarget.getBoundingClientRect(), share = (event.clientX - track.left) / track.width;
+        pickColor(stepTarget.parentNode.getAttribute('data-action'), Math.round((language() === 'ar' ? 1 - share : share) * 359));
         return;
       }
       var choiceIndex = stepTarget.getAttribute && stepTarget.getAttribute('data-choice-index');
@@ -2077,6 +2171,29 @@
       parent = parent.parentNode;
     }
   }, true);
+  function focusable(el) { return !el.disabled && el.getAttribute('tabindex') !== '-1' && el.offsetWidth > 0; }
+  // The city sits in the countdown panel, past the outer edge of the shared Home grid.
+  function moveHomeGrid(from, horizontal, logicalHorizontal, vertical) {
+    var location = homeNavigation.LOCATION, onRight = prefs.archSide === 'right' || prefs.archSide === 'auto' && language() === 'ar';
+    if (from === location) {
+      return vertical < 0 ? homeNavigation.TODAY : vertical > 0 || horizontal === (onRight ? -1 : 1) ? homeNavigation.initial(homeAppCount, 0) : from;
+    }
+    var to = homeNavigation.move(from, homeAppCount, 0, favouriteLayout(prefs).columns, lastHomeApp, logicalHorizontal, vertical, !!homeNodes[homeNavigation.WATCH_INPUT]);
+    return to === from && horizontal === (onRight ? 1 : -1) ? location : to;
+  }
+  // Settings rows are one column. Cancel and Apply sit above its first row.
+  function moveSettingsRow(current, vertical) {
+    var rows = Array.prototype.filter.call(screen.querySelectorAll('.settings-rows button'), focusable);
+    var index = rows.indexOf(current), inBar = current && current.parentNode.className === 'appearance-bar';
+    if (inBar) { if (vertical > 0) { focusControl(rows[0]); } return vertical > 0; }
+    if (index < 0) { return false; }
+    if (index + vertical < 0) {
+      if (appearanceDraft) { focusControl(screen.querySelector('[data-action=appearance-apply]')); }
+      return !!appearanceDraft;
+    }
+    if (rows[index + vertical]) { focusControl(rows[index + vertical]); }
+    return true;
+  }
   function move(horizontal, vertical, logicalHorizontal) {
     var current = document.activeElement;
     if (view === 'about-text' && vertical) {
@@ -2100,17 +2217,17 @@
         return;
       }
       var target = centeredHome() ? homeNavigation.dockMove(homeNodes.indexOf(current), homeAppCount,
-        0, !!homeNodes[homeNavigation.WATCH_INPUT], lastHomeApp, logicalHorizontal, vertical) : homeNavigation.move(homeNodes.indexOf(current), homeAppCount, 0, favouriteLayout(prefs).columns,
-        lastHomeApp, logicalHorizontal, vertical, !!homeNodes[homeNavigation.WATCH_INPUT]);
+        0, !!homeNodes[homeNavigation.WATCH_INPUT], lastHomeApp, logicalHorizontal, vertical) : moveHomeGrid(homeNodes.indexOf(current), horizontal, logicalHorizontal, vertical);
       if (homeNodes[target] && !homeNodes[target].disabled) { focusControl(homeNodes[target]); }
       return;
     }
+    if (view === 'settings' && vertical && moveSettingsRow(current, vertical)) { return; }
     var items = screen.querySelectorAll('button');
     if (!current || current.tagName !== 'BUTTON') { if (items[0]) { focusControl(items[0]); } return; }
     var from = current.getBoundingClientRect(), x = (from.left + from.right) / 2, y = (from.top + from.bottom) / 2;
     var best = null, score = Infinity;
     for (var i = 0; i < items.length; i++) {
-      if (items[i] === current || items[i].disabled || items[i].getAttribute('tabindex') === '-1') { continue; }
+      if (items[i] === current || !focusable(items[i])) { continue; }
       var rect = items[i].getBoundingClientRect(), dx = (rect.left + rect.right) / 2 - x, dy = (rect.top + rect.bottom) / 2 - y;
       var primary = horizontal ? horizontal * dx : vertical * dy;
       var secondary = Math.abs(horizontal ? dy : dx);
@@ -2176,7 +2293,7 @@
     if (key === 461 || key === 27) {
       if (voicePreview) { stopAudio('stopped', true); }
       if (view === 'favourites') { activate('favourites.cancel'); }
-      else if (view === 'settings' && paletteEditor && inlineKey && inlineKey.indexOf('palette-') === 0) { paletteEditor = false; render('palette-edit'); }
+      else if (view === 'settings' && appearanceDraft) { dropAppearance(); }
       else if (view === 'picker' && picker === 'city') { openPicker('country'); }
       else if (view === 'picker') { activate('settings'); }
       else if (view === 'settings' && section === 'adhan-screen') { section = adhanScreenControl.section; render('adhan-screen'); }

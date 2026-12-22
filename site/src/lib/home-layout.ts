@@ -34,10 +34,19 @@ export function homeLayout(p: Prefs, count: number, rtl: boolean) {
   return { mode, table, count, columns, rows, margin, full, width, x, panelX, panelY, panelWidth, quickY, tableY, labelY, favouritesY, tileWidth, tileHeight, recentLabelY, recentY: recentLabelY + HOME['label-height'] };
 }
 
-export function homePreview(p: Prefs, rtl: boolean) {
+/** Home puts the countdown in the middle of the Miqat skyline when nothing else claims the space. */
+export const centeredHome = (p: Prefs, skyline: boolean) => skyline && homeChoice(p.homeCountdown, 2) === 0
+  && (p.uiScale ?? 100) <= 110 && !p.homeSide && p.homeLayout !== 'classic';
+
+export function homePreview(p: Prefs, rtl: boolean, skyline: boolean) {
   const h = homeLayout(p, 6, rtl);
   const box = (x: number, y: number, w: number, height: number, color = 'lapis-700') => `<rect x="${x}" y="${y}" width="${w}" height="${height}" style="rx:var(--radius-cell)" fill="${color.startsWith('lapis') ? 'var(--surface-fill)' : `var(--color-${color})`}" stroke="var(--surface-edge)" stroke-width="${color.startsWith('lapis') ? 'var(--surface-stroke)' : '0'}"/>`;
   const slots = homePrayers(h.table, -1, 0).length, cw = Math.min(HOME['tile-max-width'], (h.width - (slots - 1) * 12) / Math.max(1, slots));
+  if (centeredHome(p, skyline)) return '<svg viewBox="0 0 1920 1080" aria-hidden="true">'
+    + '<circle cx="960" cy="320" r="250" fill="var(--color-lapis-950)" fill-opacity=".44" stroke="var(--color-gold-400)" stroke-width="8" stroke-dasharray="1134 1800" transform="rotate(140 960 320)"/>'
+    + box(840, 230, 240, 40, 'gold-400') + box(780, 310, 360, 90, 'plaster-100')
+    + Array.from({length: slots}, (_, i) => box(960 + (i - slots / 2) * 288 + 24, 690, 240, 90, 'gold-400')).join('')
+    + Array.from({length: 10}, (_, i) => box(960 + (i - 5) * 170 + 38, 878, 94, 94, 'lapis-800')).join('') + '</svg>';
   return `<svg viewBox="0 0 1920 1080" aria-hidden="true"><g${rtl ? ' transform="translate(1920 0) scale(-1 1)"' : ''}>`
     + box(h.x, 56, 400, 100, 'plaster-100')
     + Array.from({length: 5}, (_, i) => box(h.x + h.width - 472 + i * 100, h.quickY, 72, 72, i === 0 ? 'gold-400' : 'lapis-700')).join('')

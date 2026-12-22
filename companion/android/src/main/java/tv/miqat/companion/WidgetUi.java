@@ -15,8 +15,8 @@ final class WidgetUi {
     private final MainActivity a;
     private WidgetOptions draft;
     private int id = AppWidgetManager.INVALID_APPWIDGET_ID;
-    private boolean configuring, editingExisting;
-    private String style = "appearance.theme";
+    private boolean configuring, editingExisting, customizing;
+    private String style = "appearance.theme", origin = "prayers";
 
     WidgetUi(MainActivity activity) {
         a = activity;
@@ -39,25 +39,57 @@ final class WidgetUi {
         return true;
     }
 
-    boolean cancel() {
+    /** Opens the gallery and remembers where Back returns to. */
+    void open() {
+        origin = a.page;
+        a.navigate("widgets");
+    }
+
+    String origin() {
+        return origin;
+    }
+
+    /** Android opened this page to set up one widget. */
+    boolean configuring() {
+        return configuring;
+    }
+
+    void leave() {
+        if (configuring) return;
+        close();
+        customizing = false;
+        origin = "prayers";
+    }
+
+    private void close() {
+        id = AppWidgetManager.INVALID_APPWIDGET_ID;
         draft = null;
-        if (!configuring) {
-            id = AppWidgetManager.INVALID_APPWIDGET_ID;
-            return false;
+    }
+
+    /** Back: closes Android's setup, or returns from a placed widget to the gallery. */
+    boolean cancel() {
+        boolean placed = id != AppWidgetManager.INVALID_APPWIDGET_ID;
+        if (configuring) a.finish();
+        else {
+            close();
+            if (placed) a.render();
         }
-        a.finish();
-        return true;
+        return placed;
     }
 
     void save(Bundle state) {
         if (draft != null) state.putString("widget-draft", draft.encode());
         state.putInt("widget-edit-id", id);
         state.putString("widget-style-tab", style);
+        state.putString("widget-origin", origin);
+        state.putBoolean("widget-customizing", customizing);
         state.putBoolean("widget-existing", editingExisting);
     }
 
     void restore(Bundle state) {
         style = state.getString("widget-style-tab", "appearance.theme");
+        origin = state.getString("widget-origin", origin);
+        customizing = state.getBoolean("widget-customizing");
         editingExisting = state.getBoolean("widget-existing", editingExisting);
         if (state.containsKey("widget-draft"))
             draft = WidgetOptions.from(a, state.getString("widget-draft"));
@@ -68,8 +100,13 @@ final class WidgetUi {
 
     void render() {
         if (draft == null) draft = defaults();
-        layouts();
-        a.views.segmentedChoices(a.body, "widget.treatment", Arrays.asList(
+        PhoneUi ui = a.phoneUi;
+        ui.startPage();
+        android.view.View preview = preview();
+        types();
+
+        ui.group(a.t("widget_style"));
+        a.views.segmentedChoices(ui.block(), "widget.treatment", Arrays.asList(
                 new Choices.Option("landscape", a.t("widget_landscape")),
                 new Choices.Option("paper", a.t("widget_paper")),
                 new Choices.Option("dial", a.t("widget_dial"))), draft.treatment, value -> {
@@ -77,27 +114,87 @@ final class WidgetUi {
             draft.scene = value.equals("landscape") ? "miqat_signature" : "plain";
             changed();
         });
-        android.view.View preview = preview();
-        appearance(preview);
-        LinearLayout dates = a.views.horizontal(a.body);
-        for (String key : new String[] {"widget_hijri", "widget_date"}) {
-            Switch date =
-                    a.views.toggle(
-                            dates,
-                            a.t(key),
-                            key.equals("widget_date") ? draft.date : draft.hijri,
-                            checked -> {
-                                if (key.equals("widget_date")) draft.date = checked;
-                                else draft.hijri = checked;
-                                changed();
-                            });
-            date.setTag("widget." + key);
-            date.setTextSize(13);
-            a.views.flex(date);
+        Button customize = a.views.button(ui.block(), a.t("widget_customize") + (customizing ? "  −" : "  +"), () -> {
+            customizing = !customizing;
+            a.render();
+        });
+        customize.setTag("widget.customize");
+        if (customizing) {
+            appearance(ui.block(), preview);
+            details(ui.block());
         }
-        a.body.addView(a.views.text(a.t("widget_text_size"), 13, a.muted));
+        ui.endGroup();
+        if (id == AppWidgetManager.INVALID_APPWIDGET_ID) placed();
+    }
+
+    private void types() {
+        a.body.addView(a.views.groupTitle(a.t("widget_type")));
+        WidgetType selected = WidgetType.of(draft);
+        LinearLayout row = null;
+        for (WidgetType type : WidgetType.values()) {
+            if (type.ordinal() % 3 == 0) {
+                row = a.views.horizontal(a.body);
+                row.setGravity(android.view.Gravity.FILL_VERTICAL);
+            }
+            tile(row, type, type == selected);
+        }
+        TextView hint = a.views.text(a.t("widget_resize_hint"), 12, a.muted);
+        hint.setPadding(a.views.dp(4), a.views.dp(6), a.views.dp(4), 0);
+        a.body.addView(hint);
+    }
+
+    private void tile(LinearLayout row, WidgetType type, boolean selected) {
+        LinearLayout tile = a.views.column();
+        tile.setGravity(android.view.Gravity.CENTER_HORIZONTAL);
+        tile.setPadding(a.views.dp(6), a.views.dp(10), a.views.dp(6), a.views.dp(10));
+        android.graphics.drawable.GradientDrawable panel = a.views.panel(18);
+        if (selected) panel.setStroke(a.views.dp(2), a.accent);
+        tile.setBackground(new android.graphics.drawable.RippleDrawable(
+                android.content.res.ColorStateList.valueOf((a.accent & 0xffffff) | 0x22000000), panel, null));
+        tile.addView(type.sketch(a, a.muted, a.accent), new LinearLayout.LayoutParams(-1, a.views.dp(48)));
+        TextView name = a.views.text(a.t(type.label), 13, selected ? a.accent : a.ink);
+        name.setGravity(android.view.Gravity.CENTER);
+        name.setTextAlignment(android.view.View.TEXT_ALIGNMENT_CENTER);
+        name.setMaxLines(2);
+        tile.addView(name);
+        TextView size = a.views.text(cells(type), 11, a.muted);
+        size.setGravity(android.view.Gravity.CENTER);
+        size.setTextAlignment(android.view.View.TEXT_ALIGNMENT_CENTER);
+        tile.addView(size);
+        tile.setTag(type.tag());
+        tile.setContentDescription(a.t(type.label) + ", " + cells(type));
+        tile.setFocusable(true);
+        tile.setSelected(selected);
+        tile.setOnClickListener(ignored -> {
+            if (selected) return;
+            draft.layout = type.layout;
+            draft.format = type.format;
+            changed();
+        });
+        LinearLayout.LayoutParams slot = new LinearLayout.LayoutParams(0, -1, 1);
+        slot.setMargins(a.views.dp(3), a.views.dp(3), a.views.dp(3), a.views.dp(3));
+        row.addView(tile, slot);
+    }
+
+    private String cells(WidgetType type) {
+        return "\u2066" + a.phoneUi.digits(type.columns + " × " + type.rows) + "\u2069";
+    }
+
+    private void details(LinearLayout parent) {
+        for (String key : new String[] {"widget_hijri", "widget_date"})
+            a.views.toggle(parent, a.t(key), key.equals("widget_date") ? draft.date : draft.hijri, checked -> {
+                if (key.equals("widget_date")) draft.date = checked;
+                else draft.hijri = checked;
+                changed();
+            }).setTag("widget." + key);
+        if (WidgetType.of(draft) == WidgetType.NEXT)
+            a.views.toggle(parent, a.t("widget_fixed"), draft.format.equals("one"), fixed -> {
+                draft.format = fixed ? "one" : "auto";
+                changed();
+            }).setTag("widget.format.one");
+        parent.addView(a.views.text(a.t("widget_text_size"), 13, a.muted));
         a.views.segmentedChoices(
-                a.body,
+                parent,
                 "widget.size",
                 Arrays.asList(
                         new Choices.Option("100", a.phoneUi.digits("100%")),
@@ -107,51 +204,28 @@ final class WidgetUi {
                     draft.size = Integer.parseInt(value);
                     changed();
                 });
-        if (!configuring) placed();
-    }
-
-    private void layouts() {
-        a.body.addView(a.views.text(a.t("widget_initial_layout"), 13, a.muted));
-        List<Choices.Option> layouts = new ArrayList<>();
-        for (String layout : WidgetOptions.LAYOUTS)
-            layouts.add(
-                    new Choices.Option(
-                            layout,
-                            a.t("widget_" + (layout.equals("strip") ? "compact" : layout))));
-        a.views.segmentedChoices(
-                a.body,
-                "widget.layout",
-                layouts,
-                draft.layout,
-                selected -> {
-                    draft.layout = selected;
-                    draft.format = "auto";
-                    changed();
-                });
-        if (draft.layout.equals("next")) {
-            a.views.segmentedChoices(a.body, "widget.format", Arrays.asList(
-                    new Choices.Option("one", a.t("widget_one")),
-                    new Choices.Option("auto", a.t("widget_next")),
-                    new Choices.Option("wide", a.t("widget_wide")),
-                    new Choices.Option("pair", a.t("widget_pair"))), draft.format, value -> {
-                draft.format = value;
-                changed();
-            });
-        }
-        if (!draft.layout.equals("circle"))
-            a.body.addView(a.views.text(a.t("widget_resize_hint"), 12, a.muted));
     }
 
     private int width() {
         if (draft != null && draft.layout.equals("next")
                 && (draft.format.equals("auto") || draft.format.equals("one"))) return 80;
         if (draft != null && draft.layout.equals("circle")) return WidgetOptions.CIRCLE_SIZE;
-        return Math.max(
-                140,
-                Math.round(
-                                a.getResources().getDisplayMetrics().widthPixels
-                                        / a.getResources().getDisplayMetrics().density)
-                        - 48);
+        return Math.max(140, page());
+    }
+
+    /** The placed widget's own size, limited to what fits on this page. */
+    private int[] placedSize() {
+        if (id == AppWidgetManager.INVALID_APPWIDGET_ID || configuring && !editingExisting) return null;
+        Bundle bounds = AppWidgetManager.getInstance(a).getAppWidgetOptions(id);
+        int width = bounds.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH);
+        int height = bounds.getInt(AppWidgetManager.OPTION_APPWIDGET_MAX_HEIGHT);
+        if (width <= 0 || height <= 0) return null;
+        return new int[] {Math.min(width, page()), Math.min(height, 420)};
+    }
+
+    private int page() {
+        android.util.DisplayMetrics screen = a.getResources().getDisplayMetrics();
+        return Math.round(screen.widthPixels / screen.density) - 48;
     }
 
     private android.view.View preview() {
@@ -159,6 +233,15 @@ final class WidgetUi {
         preview.setTag("widget.preview");
         preview.setPadding(a.views.dp(4), a.views.dp(8), a.views.dp(4), a.views.dp(8));
         preview.setGravity(android.view.Gravity.CENTER_HORIZONTAL);
+        int[] placed = placedSize();
+        if (placed != null) {
+            // A placed widget previews at the size it has on the home screen.
+            android.view.View rendered = WidgetRenderer.create(a.getApplicationContext(), draft, placed[0], placed[1])
+                    .apply(a.getApplicationContext(), preview);
+            preview.addView(rendered, new LinearLayout.LayoutParams(a.views.dp(placed[0]), a.views.dp(placed[1])));
+            a.body.addView(preview);
+            return rendered;
+        }
         boolean fixedPreview = draft.layout.equals("next") || draft.layout.equals("circle");
         int height = fixedPreview ? draft.height() :
                 Math.round(
@@ -177,7 +260,15 @@ final class WidgetUi {
         return rendered;
     }
 
-    private void appearance(android.view.View preview) {
+    private void appearance(LinearLayout parent, android.view.View preview) {
+        parent.addView(a.views.text(a.t("lookRow"), 13, a.muted));
+        a.views.segmentedChoices(parent, "widget.look", Arrays.asList(
+                new Choices.Option("app", a.t("widget_match_app")),
+                new Choices.Option("light", a.t("phone_look_light")),
+                new Choices.Option("dark", a.t("phone_look_dark"))), draft.look, value -> {
+            draft.look = value;
+            changed();
+        });
         boolean circle = draft.layout.equals("circle");
         List<Choices.Option> styles = new ArrayList<>(Arrays.asList(
                 new Choices.Option("appearance.theme", a.t("widget_theme")),
@@ -185,7 +276,7 @@ final class WidgetUi {
         if (!circle) styles.add(new Choices.Option("shape", a.t("widget_shape")));
         String selectedStyle = circle && style.equals("shape") ? "appearance.theme" : style;
         a.views.segmentedChoices(
-                a.body,
+                parent,
                 "widget.style",
                 styles,
                 selectedStyle,
@@ -199,7 +290,7 @@ final class WidgetUi {
                 for (String shape : WidgetOptions.SHAPES)
                     shapes.add(new Choices.Option(shape, a.t("widget_shape_" + shape)));
                 a.views.segmentedChoices(
-                        a.body,
+                        parent,
                         "widget.shape",
                         shapes,
                         draft.shape,
@@ -208,11 +299,10 @@ final class WidgetUi {
                             changed();
                         });
             } else
-                a.phoneUi.appearance.rail(
-                        a.body,
+                a.phoneUi.appearance.picker.widget(
+                        parent,
                         selectedStyle,
                         selectedStyle.equals("appearance.theme") ? draft.theme : draft.scene,
-                        true,
                         selected -> {
                             draft.treatment = "custom";
                             if (selectedStyle.equals("appearance.theme")) draft.theme = selected;
@@ -223,10 +313,10 @@ final class WidgetUi {
             Log.w(TAG, "Widget settings failed", unavailable);
             a.notice("phone_settings_failed");
         }
-        opacity(preview);
+        opacity(parent, preview);
     }
 
-    private void opacity(android.view.View preview) {
+    private void opacity(LinearLayout parent, android.view.View preview) {
         TextView opacity =
                 a.views.text(
                         String.format(
@@ -235,7 +325,7 @@ final class WidgetUi {
                                 a.phoneUi.digits(Integer.toString(draft.opacity))),
                         14,
                         a.muted);
-        a.body.addView(opacity);
+        parent.addView(opacity);
         SeekBar slider = new SeekBar(a);
         slider.setId(android.view.View.generateViewId());
         opacity.setLabelFor(slider.getId());
@@ -245,7 +335,7 @@ final class WidgetUi {
         slider.setProgressTintList(android.content.res.ColorStateList.valueOf(a.accent));
         slider.setThumbTintList(android.content.res.ColorStateList.valueOf(a.accent));
         slider.setTag("widget.opacity");
-        a.body.addView(slider, new LinearLayout.LayoutParams(-1, a.views.dp(48)));
+        parent.addView(slider, new LinearLayout.LayoutParams(-1, a.views.dp(48)));
         slider.setOnSeekBarChangeListener(
                 new SeekBar.OnSeekBarChangeListener() {
                     private boolean tracking;
@@ -274,25 +364,19 @@ final class WidgetUi {
     private void placed() {
         int[] ids = PrayerWidget.ids(a);
         if (ids.length == 0) return;
-        a.views.button(
-                a.body,
-                a.t("widget_configure"),
-                () -> {
-                    List<Choices.Option> choices = new ArrayList<>();
-                    for (int placed : ids)
-                        choices.add(
-                                new Choices.Option(
-                                        Integer.toString(placed),
-                                        a.t("phone_widgets") + " · " + placed));
-                    a.phoneUi.picker(
-                            a.t("widget_configure"),
-                            choices,
-                            selected -> {
-                                id = Integer.parseInt(selected);
-                                draft = WidgetOptions.read(a, id);
-                                a.render();
-                            });
-                });
+        a.phoneUi.group(a.t("widget_yours"));
+        Map<WidgetType, Integer> seen = new EnumMap<>(WidgetType.class);
+        for (int placed : ids) {
+            WidgetType type = WidgetType.of(WidgetOptions.read(a, placed));
+            int number = seen.merge(type, 1, Integer::sum);
+            String name = a.t(type.label) + (number == 1 ? "" : " " + a.phoneUi.digits(Integer.toString(number)));
+            a.views.navigationRow(a.body, "widgets", name, "", () -> {
+                id = placed;
+                draft = WidgetOptions.read(a, placed);
+                a.render();
+            }).setTag("widget.placed." + placed);
+        }
+        a.phoneUi.endGroup();
     }
 
     private WidgetOptions defaults() {
@@ -324,8 +408,11 @@ final class WidgetUi {
     }
 
     void footer(LinearLayout shell) {
-        if (id != AppWidgetManager.INVALID_APPWIDGET_ID && !configuring) return;
         LinearLayout actions = a.views.actionBar(shell);
+        if (id != AppWidgetManager.INVALID_APPWIDGET_ID && !configuring) {
+            a.views.primaryAction(actions, a.t("done"), this::cancel).setTag("widget.done");
+            return;
+        }
         a.views.primaryAction(actions, a.t(editingExisting ? "widget_update" : "widget_add"), this::add).setTag("widget.add");
     }
 
@@ -354,7 +441,7 @@ final class WidgetUi {
         Bundle extras = new Bundle();
         extras.putParcelable(
                 AppWidgetManager.EXTRA_APPWIDGET_PREVIEW,
-                WidgetRenderer.initial(a, draft, width(), draft.height()));
-        manager.requestPinAppWidget(PrayerWidget.component(a, draft.layout), extras, callback);
+                PrayerWidget.preview(a, draft, width(), draft.height()));
+        manager.requestPinAppWidget(PrayerWidget.component(a, draft), extras, callback);
     }
 }

@@ -11,7 +11,12 @@ extension View {
                               shade: 0.82, whiteChrome: true)
                     .ignoresSafeArea()
             }
-            .toolbarColorScheme(.dark, for: .navigationBar)
+            .toolbarColorScheme(preferences.light ? .light : .dark, for: .navigationBar)
+    }
+
+    /// A filled button whose label stays readable on every theme's accent.
+    func miqatProminent(_ preferences: PhonePreferences) -> some View {
+        buttonStyle(.borderedProminent).foregroundStyle(PhoneAppearance.color("lapis-900", preferences: preferences))
     }
 }
 
@@ -32,37 +37,42 @@ struct PhoneSettings: View {
                 NavigationLink {
                     AlertSettings(preferences: $preferences, schedule: schedule, notifications: notifications)
                 } label: {
-                    Label(preferences.text("phone_audio"), systemImage: "bell")
+                    summary("phone_audio", preferences.text(preferences.alertsEnabled ? "on" : "off"), systemImage: "bell")
                 }
                 NavigationLink {
                     LocationSettings(preferences: $preferences, schedule: schedule)
                 } label: {
-                    Label(preferences.text("phone_calculation"), systemImage: "location")
+                    summary("phone_calculation", preferences.locationConfirmed ? preferences.city.name(preferences.arabic)
+                        : preferences.text("phone_confirm_location"), systemImage: "location")
                 }
                 NavigationLink {
                     FastingSettings(preferences: $preferences, notifications: notifications)
                 } label: {
-                    Label(preferences.text("phone_fasting"), systemImage: "moon")
+                    summary("phone_fasting", preferences.text(preferences.fastingAlerts.enabled ? "on" : "off"), systemImage: "moon")
                 }
             }
             Section(preferences.text("phone_settings_app")) {
                 NavigationLink {
                     PhoneAppearanceEditor(preferences: $preferences, schedule: schedule, openHome: openHome)
                 } label: {
-                    Label(preferences.text("phone_appearance"), systemImage: "paintbrush")
+                    summary("appearance_title", PhoneAppearance.themeName(preferences.theme, preferences: preferences),
+                            systemImage: "paintbrush")
+                }
+                NavigationLink {
+                    PhoneDisplaySettings(preferences: $preferences, schedule: schedule)
+                } label: {
+                    Label(preferences.text("phone_display_language"), systemImage: "textformat.size")
                 }
                 PhoneUi.bindFilesOpen().link(preferences, systemImage: "doc.badge.gearshape") {
                     PhoneSettingsFiles(preferences: $preferences, notifications: notifications)
                 }
             }
             Section(preferences.text("phone_settings_support")) {
-                if !preferences.setupFinished {
-                    Button(action: startSetup) {
-                        Label(preferences.text("setup_start"), systemImage: "arrow.counterclockwise")
-                    }
-                }
                 PhoneUi.bindDeviceHealth().link(preferences, systemImage: "heart.text.square") {
                     PhoneDeviceHealth(preferences: $preferences, schedule: schedule, notifications: notifications)
+                }
+                Button(action: repeatSetup) {
+                    Label(preferences.text("setup_again"), systemImage: "arrow.counterclockwise")
                 }
                 PhoneUi.bindDeviceAbout().link(preferences, systemImage: "info.circle") {
                     AboutMiqat(preferences: preferences)
@@ -92,6 +102,28 @@ struct PhoneSettings: View {
         .alert(preferences.text("phone_reset_cleanup_failed"), isPresented: $resetFailed) {
             Button(preferences.text("done"), role: .cancel) {}
         }
+    }
+
+    private func summary(_ title: String, _ value: String, systemImage: String) -> some View {
+        HStack {
+            Label(preferences.text(title), systemImage: systemImage)
+            Spacer()
+            Text(value).foregroundStyle(.secondary).lineLimit(1)
+        }
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(preferences.text(title))
+        .accessibilityValue(value)
+    }
+
+    /// A finished guide starts again at the location step and keeps every saved choice.
+    private func repeatSetup() {
+        if preferences.setupLocationContinued == true {
+            var next = preferences
+            next.setupLocationContinued = nil
+            next.setupAlerts = next.alertsEnabled
+            preferences = next
+        }
+        startSetup()
     }
 }
 
@@ -186,9 +218,23 @@ struct DisplaySettings: View {
                 (value: choice, label: digitLabels[choice] ?? choice)
             })
         }
-        PhoneUi.bindAppearanceSkyMotion().toggle($preferences)
-        PhoneUi.bindAppearancePrayerGlow().toggle($preferences)
         PhoneUi.bindAppearanceReduceMotion().toggle($preferences)
+    }
+}
+
+private struct PhoneDisplaySettings: View {
+    @Binding var preferences: PhonePreferences
+    let schedule: PrayerSchedule
+
+    var body: some View {
+        Form {
+            DisplaySettings(preferences: $preferences)
+            PhoneUi.bindDisplayOpenClock().link(preferences, systemImage: "clock") {
+                PhoneClockScreen(preferences: preferences, schedule: schedule)
+            }
+        }
+        .miqatSettingsSurface(preferences)
+        .navigationTitle(preferences.text("phone_display_language"))
     }
 }
 
@@ -199,6 +245,7 @@ struct PhoneAppearanceEditor: View {
     var openHome: (() -> Void)?
     @State private var draft: AppearanceDraft?
     @State private var advanced = false
+    @State private var making = false
     @State private var paletteDraft: PhoneCustomTheme?
     @State private var paletteEditor: PaletteEditor?
     @State private var importingPalette = false
@@ -210,9 +257,17 @@ struct PhoneAppearanceEditor: View {
         let draft: TVThemeDraft
     }
 
-    private var selection: AppearanceDraft {
-        draft ?? AppearanceDraft(preset: preferences.appearancePreset ?? "mihrab",
-                                theme: preferences.theme, background: preferences.background)
+    private var saved: AppearanceDraft {
+        AppearanceDraft(preset: preferences.appearancePreset ?? "mihrab",
+                        theme: preferences.theme, background: preferences.background)
+    }
+
+    private var selection: AppearanceDraft { draft ?? saved }
+
+    private var pending: Bool {
+        guard let draft else { return false }
+        if let paletteDraft, paletteDraft != preferences.customTheme { return true }
+        return draft != saved
     }
 
     private func presetBackground(_ id: String) -> String {
@@ -230,27 +285,83 @@ struct PhoneAppearanceEditor: View {
         return result
     }
 
+    /// Cancel and Apply stay in reach while a choice waits.
+    private func pendingBar(_ preview: PhonePreferences) -> some View {
+        HStack(spacing: 24) {
+            ForEach(SharedPhoneAppearanceRow.allCases, id: \.self) { row in
+                switch row {
+                case .appearanceCancel:
+                    PhoneUi.bindAppearanceCancel().button(preferences, action: drop)
+                        .buttonStyle(.bordered)
+                case .appearanceApply:
+                    PhoneUi.bindAppearanceApply().button(preferences) {
+                        importTask?.cancel()
+                        preferences = preview
+                        if preferences == preview { drop() }
+                    }
+                    .miqatProminent(preview)
+                default:
+                    EmptyView()
+                }
+            }
+        }
+        .controlSize(.large)
+        .frame(maxWidth: .infinity)
+        .padding(12)
+        .background(PhoneAppearance.color("lapis-900", preferences: preview))
+    }
+
     var body: some View {
-        let ground = PhoneAppearance.color("lapis-900", preferences: preferences)
         let current = selection
         let preview = appearance(current)
-        let previewGround = PhoneAppearance.color("lapis-900", preferences: preview)
-        let ink = PhoneAppearance.color("plaster-100", preferences: preview)
+        let ground = PhoneAppearance.color("lapis-900", preferences: preview)
         Form {
-            NavigationLink {
-                PrayerHome(preferences: .constant(preview), schedule: schedule, preview: true)
-            } label: {
-                Label(preferences.text("appearancePreview"), systemImage: "eye")
-                    .font(.headline)
-                    .foregroundStyle(ink)
-                    .frame(maxWidth: .infinity, minHeight: 86, alignment: .leading)
-                    .padding(.horizontal, 16)
-                    .background {
-                        PhoneBackdrop(preferences: preview, scene: preview.background, shade: 0.74, portrait: false, ambientLighting: true)
-                    }
-                    .clipShape(.rect(cornerRadius: 16))
+            sections(current, preview: preview)
+        }
+        .foregroundStyle(PhoneAppearance.color("plaster-100", preferences: preview))
+        .tint(PhoneAppearance.color("gold-400", preferences: preview))
+        .scrollContentBackground(.hidden)
+        .background {
+            PhoneBackdrop(preferences: preview, scene: preview.background, shade: 0.76, whiteChrome: true)
+                .ignoresSafeArea()
+        }
+        .safeAreaInset(edge: .bottom, spacing: 0) {
+            if pending { pendingBar(preview) }
+        }
+        .navigationTitle(preferences.text(finish == nil ? "appearance_title" : "setup_appearance"))
+        .toolbarBackground(ground, for: .navigationBar)
+        .toolbarBackground(.visible, for: .navigationBar)
+        .toolbarColorScheme(preview.light ? .light : .dark, for: .navigationBar)
+        .sheet(item: $paletteEditor) { editor in
+            PhoneThemeEditor(preferences: preferences, draft: editor.draft) { stage($0) }
+        }
+        .fileImporter(isPresented: $importingPalette, allowedContentTypes: [.json]) { result in
+            switch result {
+            case .success(let url): importPalette(url)
+            case .failure(let error as CocoaError) where error.code == .userCancelled: return
+            case .failure(let error):
+                PhoneThemeFile.logFailure("picker", error: error)
+                importFailed = true
+            }
+        }
+        .onAppear { making = preferences.theme == "custom" }
+        .onDisappear(perform: drop)
+    }
+
+    private func sections(_ current: AppearanceDraft, preview: PhonePreferences) -> some View {
+        Group {
+            Section {
+                let mode = PhoneUi.bindAppearanceMode()
+                VStack(alignment: .leading) {
+                    Text(mode.title(preferences)).accessibilityHidden(true)
+                    mode.picker(preferences, selection: $preferences.mode, options: mode.choices.map { choice in
+                        let label = PhoneData.choiceLabels[mode.definition.id]?[choice]
+                        return (value: choice, label: label.map { preferences.text($0) } ?? choice)
+                    })
+                }
             }
             Section {
+                AppearanceSample(preferences: preview, saved: preferences, schedule: schedule)
                 ForEach(SharedPhoneAppearanceRow.allCases, id: \.self) { row in
                     switch row {
                     case .appearancePresets:
@@ -258,26 +369,11 @@ struct PhoneAppearanceEditor: View {
                     case .appearanceAdvanced:
                         PhoneUi.bindAppearanceAdvanced().disclosure(preferences, expanded: $advanced) {
                             ForEach(SharedPhoneCustomizeRow.allCases, id: \.self) { item in
-                                customizeRail(item, current: current, ground: previewGround)
+                                customizeRail(item, current: current)
                             }
                         }
-                    case .appearanceApply:
-                        PhoneUi.bindAppearanceApply().button(preferences) {
-                            importTask?.cancel()
-                            preferences = preview
-                            if preferences == preview {
-                                draft = nil
-                                paletteDraft = nil
-                            }
-                        }.disabled(draft == nil)
-                    }
-                }
-            }
-            Section(preferences.text("phone_display")) {
-                DisplaySettings(preferences: $preferences)
-                if finish == nil {
-                    PhoneUi.bindDisplayOpenClock().link(preferences, systemImage: "clock") {
-                        PhoneClockScreen(preferences: preferences, schedule: schedule)
+                    case .appearanceCancel, .appearanceApply:
+                        EmptyView()
                     }
                 }
             }
@@ -288,12 +384,7 @@ struct PhoneAppearanceEditor: View {
                 Toggle(preferences.text("phone_home_background"), isOn: $preferences.showArtwork)
                 if let openHome {
                     PhoneUi.bindAppearanceHome().button(preferences) {
-                        importTask?.cancel()
-                        importTask = nil
-                        importingPalette = false
-                        importFailed = false
-                        draft = nil
-                        paletteDraft = nil
+                        drop()
                         advanced = false
                         openHome()
                     }
@@ -302,8 +393,13 @@ struct PhoneAppearanceEditor: View {
                     PhoneUi.bindAppearanceReset().button(preferences) { preferences.resetHomeLayout() }
                 }
             }
-            if finish == nil {
-                Section(preferences.text("phone_advanced")) {
+            if let finish {
+                Section(preferences.text("phone_display")) { DisplaySettings(preferences: $preferences) }
+                Button(preferences.text("setup_finish"), action: finish)
+            } else {
+                Section(preferences.text("phone_light_motion")) {
+                    PhoneUi.bindAppearanceSkyMotion().toggle($preferences)
+                    PhoneUi.bindAppearancePrayerGlow().toggle($preferences)
                     let light = PhoneUi.bindAppearanceLighting()
                     light.stepper(value: $preferences.lighting) {
                         LabeledContent(light.definition.title(preferences),
@@ -320,69 +416,69 @@ struct PhoneAppearanceEditor: View {
                     }
                 }
             }
-            if let finish { Button(preferences.text("setup_finish"), action: finish) }
         }
-        .scrollContentBackground(.hidden)
-        .background {
-            PhoneBackdrop(preferences: preferences, scene: preferences.background, shade: 0.76, whiteChrome: true)
-                .ignoresSafeArea()
-        }
-        .navigationTitle(preferences.text(finish == nil ? "phone_appearance" : "setup_appearance"))
-        .toolbarBackground(ground, for: .navigationBar)
-        .toolbarBackground(.visible, for: .navigationBar)
-        .toolbarColorScheme(.dark, for: .navigationBar)
-        .sheet(item: $paletteEditor) { editor in
-            PhoneThemeEditor(preferences: preferences, draft: editor.draft) { stage($0) }
-        }
-        .fileImporter(isPresented: $importingPalette, allowedContentTypes: [.json]) { result in
-            switch result {
-            case .success(let url): importPalette(url)
-            case .failure(let error as CocoaError) where error.code == .userCancelled: return
-            case .failure(let error):
-                PhoneThemeFile.logFailure("picker", error: error)
-                importFailed = true
-            }
-        }
-        .onDisappear { importTask?.cancel() }
+        .listRowBackground(PhoneAppearance.color("lapis-800", preferences: preview))
+    }
+
+    private func drop() {
+        importTask?.cancel()
+        importTask = nil
+        importFailed = false
+        draft = nil
+        paletteDraft = nil
     }
 
     private func presetRail(current: AppearanceDraft) -> some View {
         rail(PhoneUi.bindAppearancePresets(), itemKind: "preset",
              selected: current.matchesPreset(presetBackground: presetBackground(current.preset)) ? current.preset : nil,
-             anchor: current.preset,
-             name: { PhoneAppearance.themeName($0, preferences: preferences) },
+             anchor: current.preset, preview: appearance(current), width: 132,
              change: { id in
                  importTask?.cancel()
                  draft = current.pickPreset(id: id, background: presetBackground(id))
              }) { id in
-            let preset = current.pickPreset(id: id, background: presetBackground(id))
-            PhoneBackdrop(preferences: appearance(preset), scene: preset.background, shade: 0, portrait: false, maxPixelSize: 240)
+            ThemeMiniature(preferences: appearance(current.pickPreset(id: id, background: presetBackground(id))))
         }
     }
 
     @ViewBuilder
-    private func customizeRail(_ row: SharedPhoneCustomizeRow, current: AppearanceDraft, ground: Color) -> some View {
+    private func customizeRail(_ row: SharedPhoneCustomizeRow, current: AppearanceDraft) -> some View {
+        let preview = appearance(current)
         switch row {
         case .appearanceTheme:
-            let preview = appearance(current)
             rail(PhoneUi.bindAppearanceTheme(), itemKind: "theme", selected: current.theme, anchor: current.theme,
-                 name: { PhoneAppearance.themeName($0, preferences: preferences) },
+                 preview: preview, width: 104,
                  change: { id in
                      importTask?.cancel()
-                     if id == "custom", preview.customTheme == nil { editPalette(preview) }
+                     making = id == "custom"
+                     if making { makeOwn(current) }
                      else { draft = current.pickTheme(id: id, resolvedBackground: current.background) }
                  }) { id in
-                let colors = id == "custom" ? preview.customTheme?.draft?.colors
-                    ?? PhoneAppearance.colors(preview) : PhoneAppearance.catalog.themes[id]?.colors
-                HStack(spacing: 0) {
-                    ForEach(["lapis-900", "lapis-800", "gold-400", "plaster-100"], id: \.self) { role in
-                        PhoneAppearance.color(colors?[role] ?? PhoneAppearance.catalog.themes["mihrab"]?.colors[role]) ?? ground
-                    }
-                }
+                let unmade = id == "custom" && preview.customTheme?.draft == nil
+                ThemeSwatches(preferences: unmade ? preview
+                    : appearance(current.pickTheme(id: id, resolvedBackground: current.background)))
             }
-            if current.theme == "custom" {
-                Button(preferences.text("phone_theme_edit")) { editPalette(preview) }
-                    .accessibilityIdentifier("appearance.theme.edit")
+        case .appearanceBackground:
+            rail(PhoneUi.bindAppearanceBackground(), itemKind: "background", selected: current.background,
+                 anchor: current.background, preview: preview, width: 104,
+                 change: { id in
+                     importTask?.cancel()
+                     draft = current.pickBackground(id: id)
+                 }) { id in
+                PhoneBackdrop(preferences: PhoneAppearance.tone(preview, over: id), scene: id, shade: 0,
+                              portrait: false, maxPixelSize: 240)
+                    .frame(height: 60)
+            }
+        case .appearancePalette:
+            PhoneUi.bindAppearancePalette().disclosure(preferences, expanded: Binding(get: { making }, set: { open in
+                making = open
+                if open && current.theme != "custom" { makeOwn(current) }
+            })) {
+                PalettePickers(preferences: preview, change: stage)
+                Button(preferences.text("phone_theme_edit")) {
+                    importTask?.cancel()
+                    paletteEditor = PaletteEditor(draft: PhoneAppearance.editable(preview))
+                }
+                .accessibilityIdentifier("appearance.theme.edit")
             }
             Button(preferences.text("phone_theme_import")) {
                 importTask?.cancel()
@@ -392,33 +488,25 @@ struct PhoneAppearanceEditor: View {
             if importFailed {
                 Text(preferences.text("phone_theme_file_invalid")).foregroundStyle(.secondary)
             }
-        case .appearanceBackground:
-            rail(PhoneUi.bindAppearanceBackground(), itemKind: "background", selected: current.background,
-                 anchor: current.background,
-                 name: { PhoneAppearance.backgroundName($0, preferences: preferences) },
-                 change: { id in
-                     importTask?.cancel()
-                     draft = current.pickBackground(id: id)
-                 }) { id in
-                PhoneBackdrop(preferences: appearance(current), scene: id, shade: 0, portrait: false, maxPixelSize: 240)
-            }
         }
     }
 
-    private func editPalette(_ preview: PhonePreferences) {
+    /// Selects the custom theme. The first one starts from the colours on screen.
+    private func makeOwn(_ current: AppearanceDraft) {
         importTask?.cancel()
-        var start = preview.customTheme?.draft ?? TVThemeDraft(version: 1)
-        var source = preview
-        if source.customTheme != nil { source.theme = "custom" }
-        let colors = PhoneAppearance.colors(source)
-        start.colors = colors.filter { PhoneAppearance.catalog.themeKeys.contains($0.key) }
-        paletteEditor = PaletteEditor(draft: start)
+        let preview = appearance(current)
+        if preview.customTheme?.draft == nil {
+            guard let palette = PhoneAppearance.acceptTheme(PhoneAppearance.editable(preview)) else { return }
+            paletteDraft = palette
+        }
+        draft = current.pickTheme(id: "custom", resolvedBackground: current.background)
     }
 
     private func stage(_ palette: PhoneCustomTheme) {
         let current = selection
         paletteDraft = palette
         draft = current.pickTheme(id: "custom", resolvedBackground: current.background)
+        making = true
         importFailed = false
     }
 
@@ -446,32 +534,34 @@ struct PhoneAppearanceEditor: View {
 
     @ViewBuilder
     private func rail<Swatch: View>(_ binding: PhoneChoiceBinding, itemKind: String, selected: String?, anchor: String,
-                                    name: @escaping (String) -> String,
+                                    preview: PhonePreferences, width: CGFloat,
                                     change: @escaping (String) -> Void,
                                     @ViewBuilder swatch: @escaping (String) -> Swatch) -> some View {
         let row = PhoneData.rows[binding.definition.storageId]
         let visible = selected.map { row?.presented($0) ?? $0 }
+        let accent = PhoneAppearance.color("gold-400", preferences: preview)
+        let ink = PhoneAppearance.color("plaster-100", preferences: preview)
+        let tile = PhoneAppearance.color("lapis-900", preferences: preview)
         Text(binding.title(preferences)).font(.headline)
         binding.identify(ScrollViewReader { reader in
             ScrollView(.horizontal) {
-                LazyHStack(alignment: .top, spacing: 9) {
+                LazyHStack(alignment: .top, spacing: 8) {
                     ForEach(binding.choices, id: \.self) { id in
                         Button { change(id) } label: {
-                            VStack(alignment: .leading, spacing: 5) {
-                                swatch(id)
-                                    .frame(height: 46)
-                                    .clipShape(.rect(cornerRadius: 8))
-                                    .overlay(alignment: .topTrailing) {
-                                        if id == visible {
-                                            Image(systemName: "checkmark.circle.fill")
-                                                .symbolRenderingMode(.palette)
-                                                .foregroundStyle(.white, .black)
-                                                .padding(5)
-                                        }
-                                    }
-                                Text(name(id)).font(.caption).lineLimit(2)
+                            VStack(spacing: 5) {
+                                swatch(id).clipShape(.rect(cornerRadius: 12))
+                                Text(itemKind == "background" ? PhoneAppearance.backgroundName(id, preferences: preferences)
+                                     : PhoneAppearance.themeName(id, preferences: preferences))
+                                    .font(.caption).lineLimit(2).multilineTextAlignment(.center)
+                                    .foregroundStyle(id == visible ? accent : ink)
                             }
-                            .frame(width: 110, alignment: .leading)
+                            .padding(4)
+                            .padding(.bottom, 2)
+                            .frame(width: width)
+                            .background(tile, in: .rect(cornerRadius: 16))
+                            .overlay {
+                                if id == visible { RoundedRectangle(cornerRadius: 16).strokeBorder(accent, lineWidth: 3) }
+                            }
                         }
                         .buttonStyle(.plain)
                         .accessibilityAddTraits(id == visible ? .isSelected : [])
@@ -492,7 +582,8 @@ private struct PhoneClockScreen: View {
     @ScaledMetric(relativeTo: .largeTitle) private var faceSize: CGFloat = 64
 
     var body: some View {
-        let ink = PhoneAppearance.color("plaster-100", preferences: preferences)
+        let tone = PhoneAppearance.tone(preferences, over: preferences.background)
+        let ink = PhoneAppearance.color("plaster-100", preferences: tone)
         TimelineView(.periodic(from: .now, by: 1)) { timeline in
             ScrollView {
                 VStack(spacing: 20) {
@@ -510,7 +601,7 @@ private struct PhoneClockScreen: View {
                         Text(preferences.prayerNames()[Int(next.next)] + " · " + preferences.time(date)).font(.title2)
                     } else {
                         Text(preferences.text("phone_unavailable"))
-                            .foregroundStyle(PhoneAppearance.secondaryArtworkText(preferences))
+                            .foregroundStyle(PhoneAppearance.secondaryArtworkText(tone))
                     }
                 }
                 .multilineTextAlignment(.center)
@@ -520,8 +611,10 @@ private struct PhoneClockScreen: View {
         }
         .foregroundStyle(ink)
         .background {
-            PhoneBackdrop(preferences: preferences, scene: preferences.background, shade: 0.76).ignoresSafeArea()
+            PhoneBackdrop(preferences: tone, scene: preferences.background, shade: 0.76).ignoresSafeArea()
         }
+        .environment(\.colorScheme, tone.light ? .light : .dark)
+        .toolbarColorScheme(tone.light ? .light : .dark, for: .navigationBar)
         .navigationTitle(preferences.text("clockScreen"))
     }
 }

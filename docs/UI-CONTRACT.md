@@ -53,8 +53,10 @@ policy. Its control catalog describes changes the phone can send to the TV.
   1. The room bearing
   (0–359°) uses its compass card with a 5° horizontal step; clockwise stays physical
   Right in either language and an unset bearing stays unset until confirmed.
-- Appearance starts with Presets. Customize reveals Theme and Background carousels;
-  Apply theme saves the previewed pair and leaving discards an unapplied preview.
+- Appearance starts with Dark or Light, then Themes. Customize reveals the Colours and
+  Background carousels and **Make your own**. A choice recolours the whole page; Cancel
+  and Apply theme appear while it is unsaved, and leaving discards it. On a TV, OK on a
+  choice or Up from the first row moves to Apply theme.
   Other appearance and Home layout controls save immediately.
 - Prayer time offsets belong to Reminders & adhan on TVs and the preview, and to
   Prayer alerts on the phone. They stay available when alerts are off.
@@ -121,9 +123,10 @@ and disclosure screens. `UiContract` exposes these fields and semantic value
 domains to JVM and ES5 callers.
 
 The Android phone interface requires a typed method for each presented control.
-Android uses catalog 19 but writes the schema 18 values map so 0.8.1 can still read prayer settings.
-The optional motion object holds two booleans. A save in 0.8.1 drops that object, restoring
-the motion defaults on upgrade. The separate installation consent flag remains authoritative.
+Android uses catalog 20 but writes the schema 18 values map so 0.8.1 can still read prayer settings.
+The optional `motion` object holds two booleans and `look` holds the light or dark choice. A save
+in 0.8.1 drops both, restoring
+their defaults on upgrade. The separate installation consent flag remains authoritative.
 A saved choice outside the current menu displays the row default and retains
 its raw value. iPhone also reads defaults and validates saved choices from
 storage. Its Swift protocol still includes typed stubs for unavailable controls.

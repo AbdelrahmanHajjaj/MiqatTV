@@ -60,7 +60,7 @@ struct YourTVs: View {
             } label: {
                 actionLabel("pair")
             }
-            .buttonStyle(.borderedProminent)
+            .miqatProminent(preferences)
             NavigationLink {
                 setupOptions
             } label: {
@@ -152,12 +152,12 @@ struct YourTVs: View {
     private func thumbnail(_ name: String) -> some View {
         VStack(alignment: .leading, spacing: 8) {
             RoundedRectangle(cornerRadius: 12)
-                .fill(Color.accentColor.opacity(0.12))
+                .fill(TintShapeStyle().opacity(0.12))
                 .aspectRatio(16.0 / 9.0, contentMode: .fit)
                 .overlay {
                     Image(systemName: "tv")
                         .font(.system(size: 28, weight: .medium))
-                        .foregroundStyle(Color.accentColor)
+                        .foregroundStyle(.tint)
                 }
                 .accessibilityHidden(true)
             Text(name)
@@ -545,14 +545,14 @@ struct TVDetails: View {
                         ZStack {
                             Circle().stroke(Color.secondary.opacity(0.3), lineWidth: 2)
                             Circle().trim(from: 0, to: CGFloat(percent) / 100)
-                                .stroke(Color.accentColor, style: StrokeStyle(lineWidth: 2, lineCap: .round))
+                                .stroke(.tint, style: StrokeStyle(lineWidth: 2, lineCap: .round))
                                 .rotationEffect(.degrees(-90))
                         }
                     } else {
                         ProgressView().controlSize(.small)
                     }
                 case .checked:
-                    Image(systemName: "checkmark.circle.fill").foregroundStyle(Color.accentColor)
+                    Image(systemName: "checkmark.circle.fill").foregroundStyle(.tint)
                 case .failed:
                     Image(systemName: "xmark.circle.fill").foregroundStyle(.red)
                 case .skipped:

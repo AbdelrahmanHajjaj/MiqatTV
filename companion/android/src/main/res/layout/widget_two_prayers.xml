@@ -1,4 +1,5 @@
 <FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools"
     android:id="@+id/widget_root"
     android:layout_width="match_parent"
     android:layout_height="match_parent">
@@ -21,7 +22,7 @@
             android:maxLines="1"
             android:autoSizeTextType="uniform"
             android:autoSizeMinTextSize="5sp"
-            android:autoSizeMaxTextSize="18sp"
+            android:autoSizeMaxTextSize="44sp"
             android:autoSizeStepGranularity="1sp"
             android:layout_alignParentBottom="true" />
         <TextView
@@ -32,7 +33,7 @@
             android:maxLines="1"
             android:autoSizeTextType="uniform"
             android:autoSizeMinTextSize="5sp"
-            android:autoSizeMaxTextSize="16sp"
+            android:autoSizeMaxTextSize="44sp"
             android:autoSizeStepGranularity="1sp"
             android:layout_above="@id/widget_title" />
         <LinearLayout
@@ -47,25 +48,31 @@
                 android:layout_width="0dp"
                 android:layout_height="match_parent"
                 android:layout_weight="1">
-                <ImageView
-                    android:id="@+id/widget_next_icon"
-                    android:layout_width="18dp"
-                    android:layout_height="18dp"
-                    android:importantForAccessibility="no"
-                    android:contentDescription="@null"
-                    android:layout_marginTop="2dp"
-                    android:layout_alignParentStart="true" />
-                <TextView
-                    android:id="@+id/widget_next_label"
+                <!-- RemoteViews needs a separate image to tint the prayer icon. -->
+                <LinearLayout
+                    android:id="@+id/widget_next_heading"
                     android:layout_width="match_parent"
-                    android:layout_height="23dp" style="@style/MiqatWidgetText"
+                    android:layout_height="wrap_content"
                     android:gravity="center"
-                    android:maxLines="1"
-                    android:autoSizeTextType="uniform"
-                    android:autoSizeMinTextSize="5sp"
-                    android:autoSizeMaxTextSize="17sp"
-                    android:autoSizeStepGranularity="1sp"
-                    android:layout_toEndOf="@id/widget_next_icon" />
+                    android:orientation="horizontal"
+                    tools:ignore="UseCompoundDrawables">
+                    <ImageView
+                        android:id="@+id/widget_next_icon"
+                        android:layout_width="18dp"
+                        android:layout_height="18dp"
+                        android:layout_marginEnd="4dp"
+                        android:importantForAccessibility="no"
+                        android:contentDescription="@null" />
+                    <TextView
+                        android:id="@+id/widget_next_label"
+                        style="@style/MiqatWidgetText"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:height="23dp"
+                        android:gravity="center"
+                        android:maxLines="1"
+                        android:textSize="14sp" />
+                </LinearLayout>
                 <TextView
                     android:id="@+id/widget_next_time"
                     android:layout_width="match_parent"
@@ -74,9 +81,10 @@
                     android:maxLines="1"
                     android:autoSizeTextType="uniform"
                     android:autoSizeMinTextSize="5sp"
-                    android:autoSizeMaxTextSize="25sp"
+                    android:autoSizeMaxTextSize="90sp"
                     android:autoSizeStepGranularity="1sp"
-                    android:layout_below="@id/widget_next_label" />
+                    android:paddingHorizontal="4dp"
+                    android:layout_below="@id/widget_next_heading" />
             </RelativeLayout>
             <FrameLayout
                 android:layout_width="0dp"
@@ -96,7 +104,7 @@
                     android:maxLines="1"
                     android:autoSizeTextType="uniform"
                     android:autoSizeMinTextSize="5sp"
-                    android:autoSizeMaxTextSize="17sp"
+                    android:autoSizeMaxTextSize="60sp"
                     android:autoSizeStepGranularity="1sp"
                     android:layoutDirection="ltr"
                     android:textDirection="ltr"
@@ -107,25 +115,31 @@
                 android:layout_width="0dp"
                 android:layout_height="match_parent"
                 android:layout_weight="1">
-                <ImageView
-                    android:id="@+id/widget_following_icon"
-                    android:layout_width="18dp"
-                    android:layout_height="18dp"
-                    android:importantForAccessibility="no"
-                    android:contentDescription="@null"
-                    android:layout_marginTop="2dp"
-                    android:layout_alignParentEnd="true" />
-                <TextView
-                    android:id="@+id/widget_following_label"
+                <!-- RemoteViews needs a separate image to tint the prayer icon. -->
+                <LinearLayout
+                    android:id="@+id/widget_following_heading"
                     android:layout_width="match_parent"
-                    android:layout_height="23dp" style="@style/MiqatWidgetText"
+                    android:layout_height="wrap_content"
                     android:gravity="center"
-                    android:maxLines="1"
-                    android:autoSizeTextType="uniform"
-                    android:autoSizeMinTextSize="5sp"
-                    android:autoSizeMaxTextSize="17sp"
-                    android:autoSizeStepGranularity="1sp"
-                    android:layout_toStartOf="@id/widget_following_icon" />
+                    android:orientation="horizontal"
+                    tools:ignore="UseCompoundDrawables">
+                    <ImageView
+                        android:id="@+id/widget_following_icon"
+                        android:layout_width="18dp"
+                        android:layout_height="18dp"
+                        android:layout_marginEnd="4dp"
+                        android:importantForAccessibility="no"
+                        android:contentDescription="@null" />
+                    <TextView
+                        android:id="@+id/widget_following_label"
+                        style="@style/MiqatWidgetText"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:height="23dp"
+                        android:gravity="center"
+                        android:maxLines="1"
+                        android:textSize="14sp" />
+                </LinearLayout>
                 <TextView
                     android:id="@+id/widget_following_time"
                     android:layout_width="match_parent"
@@ -134,9 +148,10 @@
                     android:maxLines="1"
                     android:autoSizeTextType="uniform"
                     android:autoSizeMinTextSize="5sp"
-                    android:autoSizeMaxTextSize="25sp"
+                    android:autoSizeMaxTextSize="90sp"
                     android:autoSizeStepGranularity="1sp"
-                    android:layout_below="@id/widget_following_label" />
+                    android:paddingHorizontal="4dp"
+                    android:layout_below="@id/widget_following_heading" />
             </RelativeLayout>
         </LinearLayout>
         <LinearLayout android:id="@+id/widget_prayers" android:layout_width="match_parent"

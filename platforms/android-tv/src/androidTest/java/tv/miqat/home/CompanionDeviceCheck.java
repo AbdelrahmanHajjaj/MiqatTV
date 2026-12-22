@@ -370,7 +370,7 @@ final class CompanionDeviceCheck {
             check("custom".equals(reloaded.getString("appearance.theme"))
                 && savedTheme.equals(reloaded.getString("appearance.custom-theme")), "The paired phone reads the saved custom theme");
             check(Integer.valueOf(35).equals(ThemeSpec.checked(savedTheme).getLighting()), "Saved lighting is accepted by the native theme reader");
-            Appearance.Style style = Appearance.style(app, prefs.getString("theme", ""), prefs.getString("background", ""), prefs.getInt("lighting", -1));
+            Appearance.Style style = Appearance.style(app, Appearance.saved(app), prefs.getInt("lighting", -1));
             check(style.lighting == 35 && "solid".equals(style.mode), "The native appearance loads the paired custom theme from storage");
             String strictTheme = "{\n  \"lighting\" : 40, \"background\" : \"solid\", \"version\" : 1\n}";
             custom.put("appearance.custom-theme", strictTheme);

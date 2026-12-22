@@ -23,10 +23,12 @@ import tv.miqat.audio.MediaPause;
  * The call to prayer (design/Home.dc.html, mode "now"): over whatever was on, the arch, حي على الصلاة, the prayer
  * and its time, and the adhan, which starts by itself (Settings → Adhan). The focused button stops or plays it
  * again; Back or Dismiss closes, and so does leaving the screen. It closes by itself 1, 5 or 10 minutes after it
- * opens, or when the adhan ends (Settings → Reminders → Close the call screen; 10 minutes by default). It runs in
+ * opens, or when the adhan ends (Settings → Reminders → Close the adhan screen; 10 minutes by default). It runs in
  * its own task, so closing returns to the app that was playing.
  */
 public class NowActivity extends Screen {
+
+    @Override boolean alwaysDark() { return true; }
 
     static final String SCHEDULED_CALL = "scheduledCall";
 

@@ -9,10 +9,11 @@ public final class ClockActivity extends Screen {
     private MiqatClockFace face;
     private tv.miqat.ui.Stillwater sky;
 
+    @Override boolean alwaysDark() { return true; }
+
     @Override void build() {
         newRoot(false);
-        sky = Appearance.signature() ? new tv.miqat.ui.Stillwater(
-                Palette.LAPIS_950, Palette.LAPIS_700, Palette.GOLD_200, 0) : null;
+        sky = Appearance.signature() ? Appearance.skyline(0) : null;
         if (sky == null) root.setBackgroundColor(Tokens.SCREENSAVER_GROUND);
         else root.setBackground(new android.graphics.drawable.LayerDrawable(
                 new android.graphics.drawable.Drawable[]{sky,

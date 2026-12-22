@@ -391,7 +391,7 @@ final class InstallationCheck {
             }
         } finally {
             phone.phones.remove(saved);
-            ports.edit().remove("port-127.0.0.2").remove("port-127.0.0.3").apply();
+            ports.edit().remove("port-127.0.0.2").remove("port-127.0.0.3").commit();
         }
     }
 
