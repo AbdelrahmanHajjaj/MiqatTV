@@ -1928,9 +1928,9 @@ final class PhoneUiCheck {
         on(test, () -> {
             a.getWindow().getDecorView().findViewWithTag("phone.radio.open").performClick();
             View popup = a.radio.popup.getWindow().getDecorView();
-            Switch playback = popup.findViewWithTag("radio.playback");
+            check(popup.findViewWithTag("radio.playback") == null, "Duplicate Radio switch");
             Switch resume = popup.findViewWithTag("radio.resume");
-            check(playback.isShown() && !playback.isChecked() && !PhoneRadio.hasSession(),
+            check(popup.findViewWithTag("radio.play").isShown() && !PhoneRadio.hasSession(),
                     "Opening Radio started a session");
             check(resume.isShown() && !resume.isChecked() && resume.getText().toString().equals(
                     a.ar ? "الاستئناف بعد الأذان" : "Resume after Adhan"), "Radio auto-resume must start off");

@@ -13,6 +13,8 @@ public final class PhoneApplication extends Application implements UpdateJob.Pre
         registerActivityLifecycleCallbacks(new tv.miqat.companion.about.UpdateVisits());
     }
 
+    @Override public boolean waitForIdlePhone() { return true; }
+
     @Override public boolean updatePlaybackActive() {
         return PhonePlayback.playing() || PhoneRadio.requested();
     }

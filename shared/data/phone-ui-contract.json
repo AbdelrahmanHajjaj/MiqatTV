@@ -670,6 +670,7 @@
     "platforms": {
       "android-phone": {
         "excluded": [
+          {"id": "radio.playback", "reason": "Play, Pause and Stop already control the phone stream."},
           {"id": "reminders.screen", "reason": "TV playback screen settings are local to the TV."},
           {"id": "reminders.adhan-circle", "reason": "Phone frame selection is on the playback screen."},
           {"id": "reminders.adhan-background", "reason": "Phone Adhan playback always has a full background."},

@@ -198,6 +198,8 @@ public class SettingsActivity extends Screen {
 
         sectionLabel = text(displayBold, 38, Palette.GOLD_200);
         place(sectionLabel, contentStart, headerTop, ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        // Keep Amiri's tall font metrics inside the header above the settings card.
+        lineHeight(sectionLabel, 1.3f);
 
         // Save feedback sits below the settings rows.
         saved = text(ui500, 22, Palette.GOLD_400);

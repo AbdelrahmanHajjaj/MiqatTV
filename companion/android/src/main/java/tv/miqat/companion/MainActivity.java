@@ -418,32 +418,29 @@ public final class MainActivity extends Activity implements tv.miqat.companion.a
         GradientDrawable material = views.background(surface, 20);
         material.setStroke(views.dp(1), (muted & 0x00ffffff) | 0x33000000);
         nav.setBackground(material);
-        FrameLayout.LayoutParams bar =
-                new FrameLayout.LayoutParams(
-                        Math.min(
-                                getResources().getDisplayMetrics().widthPixels - views.dp(12),
-                                views.dp(480)),
-                        -2,
-                        Gravity.BOTTOM | Gravity.CENTER_HORIZONTAL);
+        // Reserve real space for navigation. A floating overlay used to cover Isha.
+        LinearLayout.LayoutParams bar = new LinearLayout.LayoutParams(
+                Math.min(getResources().getDisplayMetrics().widthPixels - views.dp(12), views.dp(480)), -2);
+        bar.gravity = Gravity.CENTER_HORIZONTAL;
         bar.bottomMargin = views.dp(4);
-        contentRoot.addView(nav, bar);
-        scroll.setClipToPadding(false);
-        nav.addOnLayoutChangeListener(
-                (v, left, top, right, bottom, oldLeft, oldTop, oldRight, oldBottom) ->
-                        scroll.setPadding(0, 0, 0, bottom - top + views.dp(28)));
+        actionHost.addView(nav, bar);
         String active = page;
-        String[] targets = {"prayers", "qibla", "tvs", "widgets"};
-        String[] icons = {"mihrab", "compass", "tv", "folder"};
-        String[] labels = {t("phone_home"), t("phone_qibla"), t("tvs"), t("phone_widgets_short")};
+        String[] targets = {"prayers", "qibla", "tvs", "widgets", "phone-settings"};
+        String[] icons = {"mihrab", "compass", "tv", "folder", "gear"};
+        String[] labels = {t("phone_home"), t("phone_qibla"), t("tvs"), t("phone_widgets_short"), t("phone_settings")};
         for (int i = 0; i < targets.length; i++) {
             final String target = targets[i];
             boolean selected = target.equals(active);
             int tint = selected ? accent : muted;
             Button item = views.button(nav, labels[i], () -> tab(target));
-            views.flex(item);
+            LinearLayout.LayoutParams slot = new LinearLayout.LayoutParams(0, -2, 1);
+            slot.setMarginStart(views.dp(1));
+            slot.setMarginEnd(views.dp(1));
+            item.setLayoutParams(slot);
             item.setMinHeight(views.dp(56));
-            item.setTextSize(11);
-            item.setPadding(views.dp(4), views.dp(4), views.dp(4), views.dp(4));
+            item.setPadding(views.dp(2), views.dp(4), views.dp(2), views.dp(4));
+            item.setMaxLines(1);
+            item.setAutoSizeTextTypeUniformWithConfiguration(8, 11, 1, android.util.TypedValue.COMPLEX_UNIT_SP);
             item.setCompoundDrawablesRelative(null, Icons.get(this, icons[i], tint), null, null);
             item.setCompoundDrawablePadding(views.dp(4));
             item.setTag(target.equals("widgets") || target.equals("qibla") ? target + ".open" : "nav." + target);
@@ -456,7 +453,6 @@ public final class MainActivity extends Activity implements tv.miqat.companion.a
                             views.background(selected ? color("lapis-700") : Color.TRANSPARENT, 16),
                             null));
             item.setTextColor(tint);
-            if (target.equals("settings")) views.bindAction(item, "open-settings");
             item.setEnabled(!networkBusy);
             item.setAlpha(item.isEnabled() ? 1f : 0.45f);
         }
@@ -528,7 +524,7 @@ public final class MainActivity extends Activity implements tv.miqat.companion.a
         toolbar(heading);
         if (page.equals("tvs")) tvListUi.renderActions(shell, bodyInset);
         body = views.column();
-        body.setPadding(bodyInset, views.dp(4), bodyInset, views.dp(12));
+        body.setPadding(bodyInset, views.dp(4), bodyInset, views.dp(homeBackground ? 8 : 12));
         body.setBackgroundColor(
                 page.equals("onboarding") || settingsPage || homeBackground ? Color.TRANSPARENT : ground);
         String screen =
@@ -537,7 +533,7 @@ public final class MainActivity extends Activity implements tv.miqat.companion.a
             throw new IllegalStateException("Unknown companion screen: " + screen);
         body.setTag(screen);
         body.setLayoutDirection(ar ? View.LAYOUT_DIRECTION_RTL : View.LAYOUT_DIRECTION_LTR);
-        scroll = new ScrollView(this);
+        scroll = homeBackground ? new PhoneHome.HomeScroll(this) : new ScrollView(this);
         scroll.setVerticalScrollBarEnabled(false);
         // The prayer artwork fills its card. Stretching a short Home page to the viewport
         // would let that layer take the timetable's space during the second measurement.
@@ -665,7 +661,7 @@ public final class MainActivity extends Activity implements tv.miqat.companion.a
         }
         if (page.equals("prayers") || page.equals("tvs")) {
             views.iconButton(toolbar, "gear", t("phone_settings"), () -> tab("phone-settings"))
-                    .setTag("nav.phone-settings");
+                    .setTag("phone.settings.shortcut");
         }
         String subtitle =
                 Arrays.asList("overview", "settings", "updates").contains(page)
@@ -782,7 +778,7 @@ public final class MainActivity extends Activity implements tv.miqat.companion.a
         else if (page.equals("widgets")) widgetUi.footer(shell);
         else if (page.equals("prayers")
                 || page.equals("tvs")
-                || page.equals("phone-settings") && section.isEmpty()) bottomNavigation();
+                || page.equals("phone-settings") && !section.equals("clock")) bottomNavigation();
     }
 
     static TextWatcher watcher(Consumer<String> changed) {

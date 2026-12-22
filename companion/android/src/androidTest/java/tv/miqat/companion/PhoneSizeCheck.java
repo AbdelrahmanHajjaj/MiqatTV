@@ -74,7 +74,7 @@ final class PhoneSizeCheck {
                                                 && visible.height() == nav.getHeight(),
                                         "Navigation clipped at " + expected);
                                 for (String destination :
-                                        new String[] {"nav.prayers", "qibla.open", "nav.tvs", "widgets.open"}) {
+                                        new String[] {"nav.prayers", "qibla.open", "nav.tvs", "widgets.open", "nav.phone-settings"}) {
                                     TextView button =
                                             a.getWindow()
                                                     .getDecorView()

@@ -16,7 +16,6 @@ final class Icon extends View {
     private final RectF r = new RectF();
     private final android.graphics.Path path = new android.graphics.Path();
     private final android.graphics.Path cut = new android.graphics.Path();
-    private static final float[] RADIO_WAVES = {8f, 11f};
 
     Icon(Context c, int kind, float strokeOn24) {
         super(c);
@@ -102,15 +101,22 @@ final class Icon extends View {
             path.offset(4 * k, 1 * k);
             c.drawPath(path, p);
         } else if (kind == RADIO) {
-            MiqatShape.set(path, 10 * k, 15 * k, false);
-            path.offset(7 * k, 4 * k);
+            // Match the open mihrab and detached waves in shared/design/icons.json.
+            path.reset();
+            path.moveTo(3 * k, 5.5f * k);
+            path.quadTo(-k, 12 * k, 3 * k, 18.5f * k);
+            path.moveTo(5 * k, 9 * k);
+            path.quadTo(3 * k, 12 * k, 5 * k, 15 * k);
+            path.moveTo(19 * k, 9 * k);
+            path.quadTo(21 * k, 12 * k, 19 * k, 15 * k);
+            path.moveTo(21 * k, 5.5f * k);
+            path.quadTo(25 * k, 12 * k, 21 * k, 18.5f * k);
+            path.moveTo(8.2f * k, 19 * k);
+            path.lineTo(8.2f * k, 10.5f * k);
+            path.cubicTo(8.2f * k, 8 * k, 10.5f * k, 7.4f * k, 12 * k, 5.5f * k);
+            path.cubicTo(13.5f * k, 7.4f * k, 15.8f * k, 8 * k, 15.8f * k, 10.5f * k);
+            path.lineTo(15.8f * k, 19 * k);
             c.drawPath(path, p);
-            c.drawArc(10 * k, 11 * k, 14 * k, 15 * k, 25, 235, false, p);
-            for (float rad : RADIO_WAVES) {
-                r.set((12 - rad) * k, (12 - rad) * k, (12 + rad) * k, (12 + rad) * k);
-                c.drawArc(r, -40, 80, false, p);
-                c.drawArc(r, 140, 80, false, p);
-            }
         } else if (kind == PLAY) {
             // A filled triangle pointing to the reading direction's end, as media players do in either language.
             path.reset();

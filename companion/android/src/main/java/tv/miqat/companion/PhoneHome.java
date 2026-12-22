@@ -25,6 +25,48 @@ final class PhoneHome {
         this.ui = ui;
     }
 
+    /** Prefer a full prayer table. Measure the actual text, event and alert rows first.
+     *  Leave the whole page in one native scroll view if those cannot fit safely. */
+    static final class HomeScroll extends ScrollView {
+        private final MainActivity activity;
+
+        HomeScroll(MainActivity activity) {
+            super(activity);
+            this.activity = activity;
+        }
+
+        @Override protected void onMeasure(int width, int height) {
+            super.onMeasure(width, height);
+            if (MeasureSpec.getMode(height) != MeasureSpec.EXACTLY || getChildCount() == 0) return;
+            View content = getChildAt(0);
+            LinearLayout table = content.findViewWithTag("phone.prayers");
+            if (table == null || table.getChildCount() == 0) return;
+            View dial = content.findViewWithTag("phone.dial");
+            int rows = (table.getChildCount() + 1) / 2;
+            int normal = activity.views.dp(56);
+            int fullDial = activity.views.dp(220);
+            int excess = content.getMeasuredHeight() - getMeasuredHeight()
+                    + (normal - table.getChildAt(0).getMinimumHeight()) * rows
+                    + (dial == null ? 0 : fullDial - dial.getMeasuredHeight());
+            int reduction = Math.min(normal - activity.views.dp(48),
+                    (Math.max(0, excess) + rows - 1) / rows);
+            int rowHeight = normal - reduction;
+            boolean changed = table.getChildAt(0).getMinimumHeight() != rowHeight;
+            if (changed) {
+                for (int i = 0; i < table.getChildCount(); i += 2) table.getChildAt(i).setMinimumHeight(rowHeight);
+            }
+            if (dial != null) {
+                int dialHeight = Math.max(activity.views.dp(176), fullDial - Math.max(0, excess - reduction * rows));
+                if (dial.getLayoutParams().height != dialHeight) {
+                    dial.getLayoutParams().height = dialHeight;
+                    dial.requestLayout();
+                    changed = true;
+                }
+            }
+            if (changed) super.onMeasure(width, height);
+        }
+    }
+
     private TextView countdown, status, clockTime;
     private PlaybackWave playback;
     private tv.miqat.ui.Stillwater.Dial dial;
@@ -171,6 +213,7 @@ final class PhoneHome {
             bounds.leftMargin = -a.body.getPaddingLeft();
             bounds.rightMargin = -a.body.getPaddingRight();
             bounds.topMargin = -a.body.getPaddingTop();
+            bounds.bottomMargin = 0;
             hero.setPadding(a.views.dp(20), 0, a.views.dp(20), a.views.dp(8));
             View sky = new View(a);
             sky.setBackground(new tv.miqat.ui.Stillwater(a.ground, a.surface, a.accent, selection.getNext().getNext()));
@@ -217,6 +260,7 @@ final class PhoneHome {
         LinearLayout group = a.views.column();
         group.setGravity(Gravity.CENTER);
         dial = new tv.miqat.ui.Stillwater.Dial(a.ground, a.accent);
+        group.setTag("phone.dial");
         group.setBackground(dial);
         LinearLayout.LayoutParams size = new LinearLayout.LayoutParams(-1, a.views.dp(220));
         hero.addView(group, size);
@@ -313,7 +357,6 @@ final class PhoneHome {
         entry.setTextAlignment(View.TEXT_ALIGNMENT_VIEW_START);
         entry.setPaddingRelative(a.views.dp(4), a.views.dp(4), a.views.dp(4), a.views.dp(4));
         LinearLayout.LayoutParams size = new LinearLayout.LayoutParams(-1, -2);
-        size.topMargin = a.views.dp(10);
         entry.setLayoutParams(size);
     }
 
@@ -373,7 +416,7 @@ final class PhoneHome {
     private void alertStatus() {
         String state = PhoneAlarms.status(a, ui.settings);
         LinearLayout alerts = a.views.horizontal(a.body);
-        alerts.setPadding(0, 0, 0, a.views.dp(8));
+        alerts.setPadding(0, 0, 0, a.views.dp(6));
         status = a.views.text(state.equals("phone_location_needed") ? "" : a.t(state), 12, a.muted);
         status.setTag("phone.status");
         status.setVisibility(state.equals("phone_alerts_ready") || state.equals("phone_location_needed") ? View.GONE : View.VISIBLE);

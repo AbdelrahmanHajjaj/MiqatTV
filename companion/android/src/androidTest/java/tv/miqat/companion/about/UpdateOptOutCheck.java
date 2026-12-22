@@ -108,7 +108,7 @@ public final class UpdateOptOutCheck extends URLStreamHandler {
         test.waitForIdleSync();
         JobScheduler scheduler = context.getSystemService(JobScheduler.class);
         JobInfo deferred = scheduler.getPendingJob(UpdateJob.MANUAL);
-        if (deferred == null || !deferred.getExtras().getBoolean("deferred") || !deferred.isPersisted()
+        if (deferred == null || !deferred.isRequireDeviceIdle() || !deferred.getExtras().getBoolean("deferred") || !deferred.isPersisted()
                 || !installer.getMySessions().isEmpty() || !activity.hasWindowFocus())
             throw new AssertionError("A scheduled update must defer installation while Miqat is visible");
         awaitCleared(context);
@@ -222,7 +222,7 @@ public final class UpdateOptOutCheck extends URLStreamHandler {
             long deadline = SystemClock.elapsedRealtime() + 10_000;
             while (jobs.getPendingJob(UpdateJob.MANUAL) == null && SystemClock.elapsedRealtime() < deadline) SystemClock.sleep(25);
             JobInfo transfer = jobs.getPendingJob(UpdateJob.MANUAL);
-            if (transfer == null || !transfer.isPersisted() || transfer.getExtras().containsKey("code"))
+            if (transfer == null || !transfer.isPersisted() || !transfer.isRequireDeviceIdle() || transfer.getExtras().containsKey("code"))
                 throw new AssertionError("Today's automatic transfer did not survive reboot after dispatch");
             shell(test, "run -f", UpdateJob.MANUAL);
             if (!gate.entered.await(10, TimeUnit.SECONDS)) throw new AssertionError("The automatic transfer did not start");
