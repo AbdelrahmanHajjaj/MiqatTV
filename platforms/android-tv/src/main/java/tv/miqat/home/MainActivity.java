@@ -286,7 +286,7 @@ public class MainActivity extends Screen implements tv.miqat.companion.about.Upd
         title.setText(rtl ? "ميقات" : "Miqat");
         title.setGravity(Gravity.CENTER_VERTICAL);
         ImageView mark = new ImageView(this);
-        mark.setImageResource(R.drawable.miqat_icon);
+        mark.setImageResource(R.drawable.miqat_mark);
         place(mark, margin, 51, 62, 62);
         place(title, margin + 76, 48, 124, 70);
         divider(margin + 196, 64, 1, 36);

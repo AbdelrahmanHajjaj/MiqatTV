@@ -55,6 +55,10 @@ dates, storage, scheduling, playback and UI stay in this shell.
   If Android needs approval, open the notification or **Check for updates**.
   The changelog stays under **About Miqat → Changelog**. Manual installs can
   open Android's approval screen and offer a retry on your next visit.
+- **Reminders & adhan → Adhan screen** controls the frame, the full-screen
+  background and when the player closes. Turn off the full-screen background
+  to see the current programme around the frame. During playback, OK stops the
+  Adhan. Back or **Dismiss** closes the player.
 - **Reminders & adhan → Adhan volume** runs from 0 to 100% in 5% steps. It
   applies to scheduled Adhan, tests and voice previews. At 100% playback follows
   the TV media volume.

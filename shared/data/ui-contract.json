@@ -139,6 +139,12 @@
     ]
   },
   {
+    "id": "reminders.screen",
+    "kind": "action",
+    "label": "adhanScreen",
+    "save": "action"
+  },
+  {
     "id": "reminders.close",
     "kind": "choice",
     "label": "callCloseRow",
@@ -149,6 +155,18 @@
       "5",
       "10"
     ]
+  },
+  {
+    "id": "reminders.adhan-circle",
+    "kind": "toggle",
+    "label": "adhanCircle",
+    "save": "immediate"
+  },
+  {
+    "id": "reminders.adhan-background",
+    "kind": "toggle",
+    "label": "adhanBackground",
+    "save": "immediate"
   },
   {
     "id": "reminders.per-prayer",

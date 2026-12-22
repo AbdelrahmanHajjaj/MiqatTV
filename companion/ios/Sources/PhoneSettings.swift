@@ -3,6 +3,18 @@ import SwiftUI
 import UniformTypeIdentifiers
 import UserNotifications
 
+extension View {
+    func miqatSettingsSurface(_ preferences: PhonePreferences) -> some View {
+        scrollContentBackground(.hidden)
+            .background {
+                PhoneBackdrop(preferences: preferences, scene: preferences.showArtwork ? preferences.background : "plain",
+                              shade: 0.82, whiteChrome: true)
+                    .ignoresSafeArea()
+            }
+            .toolbarColorScheme(.dark, for: .navigationBar)
+    }
+}
+
 struct PhoneSettings: View {
     @EnvironmentObject private var audio: PhoneAdhan
     @EnvironmentObject private var radio: QuranRadio
@@ -60,6 +72,7 @@ struct PhoneSettings: View {
                 Button(preferences.text("phone_reset"), role: .destructive) { reset = true }
             }
         }
+        .miqatSettingsSurface(preferences)
         .navigationTitle(preferences.text("phone_settings"))
         .alert(preferences.text("phone_reset"), isPresented: $reset) {
             Button(preferences.text("phone_reset"), role: .destructive) {
@@ -117,6 +130,7 @@ private struct PhoneDeviceHealth: View {
                 }
             }
         }
+        .miqatSettingsSurface(preferences)
         .navigationTitle(PhoneUi.bindDeviceHealth().title(preferences))
     }
 
@@ -589,6 +603,7 @@ struct PrayerOffsets: View {
                 editorRevision += 1
             }
         }
+        .miqatSettingsSurface(preferences)
         .navigationTitle(PhoneUi.bindPrayerOffsets().title(preferences))
     }
 }
@@ -664,6 +679,7 @@ struct AboutMiqat: View {
                 })
             }
         }
+        .miqatSettingsSurface(preferences)
         .navigationTitle(PhoneUi.bindDeviceAbout().title(preferences))
     }
 }

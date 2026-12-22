@@ -158,6 +158,12 @@ class AndroidUiRenderers {
         }
         if (tiles && build.calls("rows.addAll").stream().anyMatch(call ->
                 call.getArguments().get(0) instanceof SwitchExpressionTree pages
+                    && pages.getCases().stream().anyMatch(page -> page.getExpressions().stream().anyMatch(key -> string(key).equals("adhan-screen"))
+                        && page.getBody() instanceof MethodInvocationTree rowsCall && rowsCall.getMethodSelect().toString().equals("adhanScreenRows")))) {
+            collectRows(method("SettingsActivity.adhanScreenRows"));
+        }
+        if (tiles && build.calls("rows.addAll").stream().anyMatch(call ->
+                call.getArguments().get(0) instanceof SwitchExpressionTree pages
                     && pages.getCases().stream().anyMatch(page -> page.getExpressions().stream().anyMatch(key -> string(key).equals("tests"))
                         && page.getBody() instanceof MethodInvocationTree rowsCall && rowsCall.getMethodSelect().toString().equals("testRows")))) {
             var tests = method("SettingsActivity.testRows");

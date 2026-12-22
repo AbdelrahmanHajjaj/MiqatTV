@@ -58,6 +58,11 @@ policy. Its control catalog describes changes the phone can send to the TV.
   Other appearance and Home layout controls save immediately.
 - Prayer time offsets belong to Reminders & adhan on TVs and the preview, and to
   Prayer alerts on the phone. They stay available when alerts are off.
+- **Adhan screen** groups automatic closing, circular frame and background
+  settings under Reminders on TV. LG always uses the full background.
+  The version 1 remote editor keeps automatic closing under Reminders.
+- Segmented choices stay in one horizontal group. Use a dedicated page for
+  related controls, with Back returning to the row that opened it.
 - `display.size` is one global control, 80–150% in steps of 10, default 100. It
   scales app-owned text and controls on every screen, including prayer bars, alerts
   and pickers; video is not scaled. Above 110% shells reflow and scroll rather than

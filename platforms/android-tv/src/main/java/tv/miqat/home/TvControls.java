@@ -28,7 +28,10 @@ final class TvControls extends DeclaredUiGaps {
     @Override public AndroidUiBinding bindRemindersVoice(Choice control) { return control.list(); }
     @Override public AndroidUiBinding bindRemindersFajrVoice(Choice control) { return control.list(); }
     @Override public AndroidUiBinding bindRemindersVolume(NumberControl control) { return control.stepper(); }
+    @Override public AndroidUiBinding bindRemindersScreen(Action control) { return control.button(); }
     @Override public AndroidUiBinding bindRemindersClose(Choice control) { return control.segments(); }
+    @Override public AndroidUiBinding bindRemindersAdhanCircle(Toggle control) { return control.switchRow(); }
+    @Override public AndroidUiBinding bindRemindersAdhanBackground(Toggle control) { return control.switchRow(); }
     @Override public AndroidUiBinding bindRemindersPerPrayer(Action control) { return control.button(); }
     @Override public AndroidUiBinding bindTestsOpen(Action control) { return control.button(); }
     @Override public AndroidUiBinding bindTestsPrayer(Choice control) { return control.list(); }

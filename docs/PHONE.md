@@ -84,7 +84,7 @@ band on Home or the notification for controls, and use **Stop** or dismiss the
 notification. Starting media in another app does not end it.
 
 **Show adhan screen** opens the Adhan screen when it starts; **Allow adhan on the
-lock screen** shows it over the lock screen. Swipe the bottom handle to stop.
+lock screen** shows it over the lock screen. Tap **Stop Adhan and close** to end playback.
 **Stop with volume keys on adhan screen** is optional.
 
 Allow notifications for alerts. On Android 12, grant exact timing under **Prayer
@@ -120,7 +120,7 @@ while idle; after a force stop, open Miqat to resume them.
 ## Appearance
 
 **Settings → Appearance & display** sets the palette, background, digits, clock
-format, text size (80–150%) and Home artwork. Language is on the main Settings page.
+format, language, text size (80–150%) and Home artwork.
 Under **Customize**, select **Custom** to edit the palette or **Import theme file**
 to choose an existing Miqat JSON theme. **Apply theme** saves the preview. The
 palette stays on the phone when you sync settings with a TV.

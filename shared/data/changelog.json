@@ -1,24 +1,10 @@
 {
   "title": {"ar": "ميقات {version}", "en": "Miqat {version}"},
-  "unreleased": [
-    {"en": "Large text fits better on Android TV’s Today and Adhan screens. Custom colours are clearer on LG TVs.", "ar": "تحسّن عرض النص الكبير في شاشتَي اليوم والأذان على تلفاز أندرويد، وأصبحت الألوان المخصّصة أوضح على تلفزيونات إل جي."},
-    {"en": "The phone and Android TV appearance previews now show the centered Signature countdown. Selected settings are easier to spot on phones and TVs.", "ar": "تعرض معاينة المظهر على الهاتف وتلفاز أندرويد العدّ التنازلي في وسط خلفية بصمة ميقات. وأصبح الخيار المحدّد أوضح في إعدادات الهاتف والتلفاز."},
-    {"en": "Miqat’s new icon combines the prayer niche with a crescent countdown dial.", "ar": "تجمع أيقونة ميقات الجديدة بين المحراب وهلال يشير إلى الوقت المتبقي للصلاة."}
-  ],
+  "unreleased": [],
   "releases": [
-    {"version": "0.9.0", "highlights": [
-      {"en": "Miqat Signature now follows the upcoming prayer, from a golden midday sky to a starry night.", "ar": "تتغيّر خلفية ميقات المميّزة مع الصلاة القادمة، من سماء الظهر الذهبية إلى نجوم الليل."},
-      {"en": "The TV launcher brings the countdown to the centre, with prayer times and shortcuts below.", "ar": "يتوسّط العد التنازلي شاشة التلفاز الرئيسية، وتحته مواقيت الصلاة والاختصارات."},
-      {"en": "See two upcoming prayers, a countdown and the optional Hijri date in the wide Next prayer widget on Android.", "ar": "اعرض الصلاتين القادمتين والعد التنازلي والتاريخ الهجري الاختياري في أداة الصلاة القادمة العريضة على أندرويد."}
-    ], "changes": [
-      {"en": "The Signature landscape now shares one four-minaret mosque across Home and widgets. TV shortcuts have smaller icons and a clear focus ring.", "ar": "توحّد منظر المسجد بمآذنه الأربع في خلفية ميقات المميّزة على الشاشة الرئيسية والأدوات. وأصبحت اختصارات التلفاز أصغر مع إطار واضح للتحديد."},
-      {"en": "Updated the clock, prayer alerts, Radio, Qibla, calendar, settings, TV setup, remote and recovery screens.", "ar": "تجدّدت شاشات الساعة وتنبيهات الصلاة والإذاعة والقبلة والتقويم والإعدادات وإعداد التلفاز والتحكّم به واستكشاف المشكلات."},
-      {"en": "With automatic updates enabled, Android phones and TVs check every six hours when online.", "ar": "عند تفعيل التحديث التلقائي، تتحقّق هواتف وتلفزيونات أندرويد من التحديثات كل ست ساعات عند الاتصال بالإنترنت."},
-      {"en": "Control star twinkle and the countdown glow separately, or reduce all motion.", "ar": "تحكّم في وميض النجوم وتوهّج العد التنازلي كلّ على حدة، أو قلّل الحركة بالكامل."},
-      {"en": "On Android phones, open Qibla and widgets from the bottom bar and choose a landscape, paper or dial widget.", "ar": "على هواتف أندرويد، افتح القبلة والأدوات من الشريط السفلي واختر أداة بمنظر طبيعي أو بخلفية ورقية أو بمؤشر دائري."},
-      {"en": "Choose a large TV reminder card independently of the prayer bar.", "ar": "اختر بطاقة تذكير كبيرة على التلفاز بشكل مستقل عن شريط الصلاة."},
-      {"en": "Quran Radio has a new mihrab icon with broadcast waves.", "ar": "أيقونة جديدة لإذاعة القرآن على شكل محراب تحيط به موجات البث."},
-      {"en": "The Kaaba stays upright at the tip of the Android Qibla needle.", "ar": "تظل الكعبة مستقيمة عند طرف مؤشر القبلة على أندرويد."}
+    {"version": "0.9.0", "changes": [
+      {"en": "Miqat has a new look on phones and TVs, with redesigned widgets and a choice of mihrab or circle on the Adhan screen.", "ar": "تصميم جديد لميقات على الهاتف والتلفاز، مع أدوات محدّثة وإمكانية اختيار المحراب أو الدائرة لشاشة الأذان."},
+      {"en": "Automatic updates on Android now check every six hours.", "ar": "عند تفعيل التحديث التلقائي، يتحقّق ميقات من التحديثات كل ست ساعات على أندرويد."}
     ]},
     {"version": "0.8.1", "changes": [
       {"en": "Fixed a blank TV tab on Android phones when only one TV was paired. A TV alone in the last row now appears too.",

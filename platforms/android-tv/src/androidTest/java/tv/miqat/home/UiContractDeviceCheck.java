@@ -152,6 +152,9 @@ final class UiContractDeviceCheck {
                             check(offset.contract.getId().equals("prayer.offsets") && offset.tile.isFocused(),
                                 "Back from offsets restores focus in Reminders & adhan");
                         });
+                        onMain(test, () -> row(active[0], "reminders.screen").open());
+                        collect(test, active[0], bound, "adhan-screen", layout);
+                        key(test, active[0], KeyEvent.KEYCODE_BACK);
                         checkPrayerTests(test, active[0], prefs, bound, layout);
                         key(test, active[0], KeyEvent.KEYCODE_BACK);
                     }
@@ -1296,6 +1299,9 @@ final class UiContractDeviceCheck {
                         "Automatic updates schedule one check six hours after enabling");
             });
             key(test, about, KeyEvent.KEYCODE_BACK);
+            // Predictive Back can complete after the instrumentation queue becomes idle.
+            long deadline = SystemClock.uptimeMillis() + 5000;
+            while (!about.isDestroyed() && SystemClock.uptimeMillis() < deadline) SystemClock.sleep(25);
             check(about.isFinishing() && scheduler.getPendingJob(UpdateJob.DAILY) != null,
                     "Automatic updates stay scheduled after Back");
             reopened = (AboutActivity) test.startActivitySync(new Intent(test.getTargetContext(), AboutActivity.class)
@@ -1625,7 +1631,7 @@ final class UiContractDeviceCheck {
                     for (Object item : rows) checkDefault(settings, (SettingsActivity.Row) item, layout);
                 });
                 if (index == 1) {
-                    for (String page : new String[] {"prayer.offsets", "tests.open"}) {
+                    for (String page : new String[] {"prayer.offsets", "reminders.screen", "tests.open"}) {
                         onMain(test, () -> row(settings, page).open());
                         onMain(test, () -> {
                             for (Object item : (List<?>) field(settings, "rows")) checkDefault(settings, (SettingsActivity.Row) item, layout);

@@ -32,6 +32,9 @@
   "aboutVerifyingUpdate": {"ar": "جارٍ التحقّق من التحديث…", "en": "Verifying update…"},
   "aboutChangelog": {"ar": "سجل التغييرات", "en": "Changelog"},
   "aboutCredits": {"ar": "شكر وتقدير", "en": "Credits"},
+  "adhanScreen": {"ar": "شاشة الأذان", "en": "Adhan screen"},
+  "adhanCircle": {"ar": "إطار دائري للأذان", "en": "Circular Adhan frame"},
+  "adhanBackground": {"ar": "خلفية كاملة لشاشة الأذان", "en": "Full-screen Adhan background"},
   "pauseMediaForAdhan": {
     "ar": "إيقاف الوسائط الأخرى مؤقتًا عند الأذان",
     "en": "Pause other media for Adhan"

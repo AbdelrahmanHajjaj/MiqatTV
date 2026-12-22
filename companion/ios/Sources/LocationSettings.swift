@@ -247,6 +247,7 @@ struct LocationSettings: View {
                 }
             }
         }
+        .miqatSettingsSurface(preferences)
         .navigationTitle(preferences.text(setup ? "setup_essentials" : "phone_location_title"))
         .sheet(isPresented: $showCoordinates) {
             NavigationStack { AdvancedLocation(preferences: $preferences) }
@@ -299,6 +300,7 @@ struct CityPicker: View {
             }
         }
         .searchable(text: $query, prompt: preferences.text("phone_search"))
+        .miqatSettingsSurface(preferences)
         .navigationTitle(preferences.text("phone_choose_city"))
     }
 
@@ -350,6 +352,7 @@ struct AdvancedLocation: View {
                 choosingZone = false
             }
         }
+        .miqatSettingsSurface(preferences)
         .navigationTitle(preferences.text("phone_custom_location"))
         .toolbar {
             ToolbarItem(placement: .cancellationAction) {
@@ -398,6 +401,7 @@ private struct PrayerTimeZonePicker: View {
             }
             .accessibilityAddTraits(id == zone ? .isSelected : [])
         }
+        .miqatSettingsSurface(preferences)
         .navigationTitle(preferences.text("phone_zone"))
         .searchable(text: $query, prompt: preferences.text("phone_search"))
     }

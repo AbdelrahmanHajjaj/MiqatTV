@@ -211,6 +211,7 @@ function phoneCatalog(platform, profile) {
   validateStations(stations);
   const themeGlassOpacity=tokens.surface.glass.opacity.$value;
   const phone = {contract,cities,voices,stations,backgrounds,backgroundArt,themeGlassOpacity,hijriEvents,
+    adhanCall:read('shared/data/sacred-text.json').adhanCall,
     prayerVerse:read('shared/data/sacred-text.json').prayerVerse};
   if (platform === 'ios') phone.themeOrder = choices.themes;
   const themeBackgrounds = uiChoices(controls.find(control => control.id === 'appearance.background'))
@@ -434,7 +435,7 @@ export function generate(platforms = ['android','lg'], {wireOnly = false} = {}) 
     if (choiceArrays[c.id]) return indexed(choiceArrays[c.id], index);
     if (c.id === 'appearance.position') return index < 3 ? indexed('homeSides', index) : indexed('homeBars', index - 3);
     if (c.id === 'display.language') return [pair('لغة التلفاز','TV language'),pair('العربية','Arabic'),pair('الإنجليزية','English')][index];
-    if (c.id === 'display.digits') return [label('automatic'),pair('0123456789','0123456789'),pair('٠١٢٣٤٥٦٧٨٩','٠١٢٣٤٥٦٧٨٩')][index];
+    if (c.id === 'display.digits') return [label('automatic'),pair('0123','0123'),pair('٠١٢٣','٠١٢٣')][index];
     if (c.id === 'display.bar-timeout') return value === '0' ? pair('دائماً','Always') : pair(value + ' ثانية', value + ' seconds');
     if (c.id === 'tests.prayer') return indexed('prayerNames', Number(value));
     if (c.id === 'device.startup-input') {
@@ -469,7 +470,7 @@ export function generate(platforms = ['android','lg'], {wireOnly = false} = {}) 
     const unsupported = new Map([...gaps, ...tvProfile.layout.platforms[target].excluded].map(x=>[x.id, x.reason]));
     const localAppearance = id => ['appearance.advanced', 'appearance.apply', 'appearance.presets'].includes(id);
     // Older version-1 clients reject unknown IDs even when a control is unavailable.
-    const tvOnlySettings = ['reminders.pause-media', 'about.auto-updates'];
+    const tvOnlySettings = ['reminders.pause-media', 'reminders.screen', 'reminders.adhan-circle', 'reminders.adhan-background', 'about.auto-updates'];
     const entries = all.filter(c => !wireOnly || !tvOnlySettings.includes(c.id)).map(c=>{
       const onDevice = tvOnlySettings.includes(c.id) || platform === 'lg' && c.section === 'favourites' && c.kind === 'action';
       const localPlayback = platform === 'lg' && c.id === 'radio.playback';
@@ -487,7 +488,9 @@ export function generate(platforms = ['android','lg'], {wireOnly = false} = {}) 
         def = '0';
       }
       const save = c.id === 'appearance.theme' || c.id === 'appearance.background' ? 'immediate' : c.save;
-      return {...c, save, options, default:def ?? (c.kind==='toggle' ? String(trueIds.includes(c.id)) : c.kind==='number' ? '0' : options[0]?.value || ''),
+      // Only auto-close is editable remotely. Preserve its existing section for v1 editors.
+      const section = c.section === 'adhan-screen' ? 'reminders' : c.section;
+      return {...c, section, save, options, default:def ?? (c.kind==='toggle' ? String(trueIds.includes(c.id)) : c.kind==='number' ? '0' : options[0]?.value || ''),
         available:!unsupported.has(c.id) && !localAppearance(c.id) && !onDevice && !localPlayback,
         reason:unsupported.get(c.id) || (localAppearance(c.id) ? 'This action belongs to the Appearance preview on the TV.' :
           localPlayback ? 'Use the Play and Stop actions for this TV.' : onDevice ? 'Change this setting on the TV.' : '')};

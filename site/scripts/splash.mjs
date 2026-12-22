@@ -23,6 +23,10 @@ const banner = wide('<g transform="translate(182 220) scale(.625)">' + mark + '<
   '<circle cx="196" cy="76" r="36"/><path d="M232 38V151"/>' +
   '<circle cx="296" cy="76" r="36"/><path d="M332 38V114 M376 12V89Q376 119 409 109 M354 42H407"/></g>');
 for (const [input, output, width, height] of [
+  // In-app surfaces show the theme behind C2. Only launcher icons keep the tile.
+  [transparent, 'platforms/android-tv/src/main/res/drawable-nodpi/miqat_mark.png', 160, 160],
+  [transparent, 'platforms/webos/app/mark.png', 160, 160],
+  [transparent, 'site/public/branding/transparent.png', 160, 160],
   [transparent, 'shared/design/assets/qr-mark.png', 1254, 1254],
   [master, 'site/public/branding/mark.png', 256, 256],
   [splash, 'shared/design/artwork/splash.png', 1920, 1080],

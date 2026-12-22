@@ -465,6 +465,9 @@ function readUiBindings(appDir, source = fs.readFileSync(path.join(appDir, 'app.
   ui.click('choose', methodId);
   assert.equal(service.state.prefs.method, methodId, 'LG calculation method did not save');
   section(core.UiContract.control('prayer.offsets').section);
+  open('reminders.screen');
+  capture('settings/adhan-screen');
+  ui.key('keydown', 27);
   open('prayer.offsets');
   capture('settings/offsets');
   section('device');

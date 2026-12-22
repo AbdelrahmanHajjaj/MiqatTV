@@ -97,7 +97,7 @@ struct PhoneChoiceBinding {
     func picker<Value: LosslessStringConvertible & Hashable>(_ preferences: PhonePreferences, selection source: Binding<Value>,
                                  options: [(value: Value, label: String)]) -> some View {
         let selection = presented(source)
-        return ViewThatFits(in: .horizontal) {
+        return ScrollView(.horizontal) {
             identify(Picker(title(preferences), selection: selection) {
                 ForEach(options.indices, id: \.self) { index in
                     Text(options[index].label).tag(options[index].value)
@@ -105,26 +105,6 @@ struct PhoneChoiceBinding {
             }
             .pickerStyle(.segmented)
             .fixedSize(horizontal: true, vertical: false))
-            identify(VStack(alignment: .leading, spacing: 0) {
-                ForEach(options.indices, id: \.self) { index in
-                    let selected = options[index].value == selection.wrappedValue
-                    Button {
-                        selection.wrappedValue = options[index].value
-                    } label: {
-                        HStack {
-                            Text(options[index].label)
-                            Spacer()
-                            if selected { Image(systemName: "checkmark").foregroundStyle(.tint).accessibilityHidden(true) }
-                        }
-                        .frame(minHeight: 44)
-                        .contentShape(Rectangle())
-                    }
-                    .buttonStyle(.plain)
-                    .accessibilityAddTraits(selected ? .isSelected : [])
-                }
-            }
-            .accessibilityElement(children: .contain)
-            .accessibilityLabel(title(preferences)))
         }
     }
 

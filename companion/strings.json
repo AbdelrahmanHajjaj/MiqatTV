@@ -94,7 +94,6 @@
   "phone_adhan_controls":{"en":"Adhan controls","ar":"التحكم في الأذان"},
   "phone_full_screen":{"en":"Show adhan screen","ar":"عرض شاشة الأذان"},
   "phone_full_screen_access":{"en":"Allow adhan on the lock screen","ar":"السماح بعرض الأذان على شاشة القفل"},
-  "phone_swipe_stop":{"en":"Swipe up to stop","ar":"اسحب لأعلى لإيقاف الأذان"},
   "phone_stop_close":{"en":"Stop adhan and close","ar":"إيقاف الأذان وإغلاق الشاشة"},
   "phone_keep_playing":{"en":"Keep playing","ar":"متابعة الأذان"},
   "phone_travel_refresh":{"en":"Update location on opening","ar":"تحديث الموقع عند الفتح"},

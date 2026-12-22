@@ -215,7 +215,6 @@ final class PhoneUi {
                     .navigationRow(
                             app, "folder", a.t("phone_widgets"), "", () -> a.navigate("widgets"))
                     .setTag("phone.section.widgets");
-            a.languageChoices(app);
             String filesId = PhoneControls.id("files.open", Widget.BUTTON);
             a.views.navigationRow(app, "folder", a.t(data.actionLabel(filesId)), "", () -> open("settings_files"))
                     .setTag(filesId);
@@ -301,6 +300,7 @@ final class PhoneUi {
         if (a.section.equals("appearance")) {
             appearance.editor(a.body);
             a.body.addView(a.views.heading(a.t("phone_display")));
+            a.languageChoices(a.body);
         }
         org.json.JSONArray rows = data.source.getJSONObject("contract").getJSONObject("settingsRows").optJSONArray(a.section);
         if (rows != null)
@@ -772,22 +772,9 @@ final class PhoneUi {
                 choices.add(new Choices.Option(option, value(id, option)));
             row.setOrientation(LinearLayout.VERTICAL);
             title.setLayoutParams(new LinearLayout.LayoutParams(-1, -2));
-            if (id.equals("prayer.high-latitude"))
-                a.views.verticalChoices(
-                        row,
-                        "phone." + id + ".choices",
-                        choices,
-                        saved,
-                        choice -> save(id, choice));
-            else
-                a.views.segmentedChoices(
-                        row,
-                        "phone." + id + ".choices",
-                        choices,
-                        saved,
-                        choice -> {
-                            if (!choice.equals(saved)) save(id, choice);
-                        });
+            a.views.segmentedChoices(row, "phone." + id + ".choices", choices, saved, choice -> {
+                if (!choice.equals(saved)) save(id, choice);
+            });
             return;
         }
         summary(
@@ -815,9 +802,10 @@ final class PhoneUi {
     }
 
     void summary(LinearLayout row, String id, String value, Runnable edit) {
-        TextView selected = a.views.text(value + "  ›", 14, a.muted);
-        selected.setPadding(0, 0, 0, 0);
+        TextView selected = a.views.text(value + (a.ar ? "  ‹" : "  ›"), 14, a.accent);
+        selected.setPaddingRelative(a.views.dp(8), 0, 0, 0);
         selected.setMinHeight(a.views.dp(48));
+        selected.setTextAlignment(View.TEXT_ALIGNMENT_VIEW_END);
         selected.setGravity(Gravity.CENTER_VERTICAL | Gravity.END);
         selected.setMaxLines(2);
         selected.setEllipsize(android.text.TextUtils.TruncateAt.END);
@@ -905,7 +893,7 @@ final class PhoneUi {
         row.setBackground(a.views.background(a.surface, 18));
         LinearLayout track = a.views.horizontal(row);
         track.setLayoutParams(new LinearLayout.LayoutParams(a.views.dp(144), -2));
-        track.setBackground(a.views.background(a.ground, 14));
+        track.setBackground(a.views.background(a.ground, 28));
         EditText input = new EditText(a);
         input.setImeOptions(android.view.inputmethod.EditorInfo.IME_FLAG_NO_FULLSCREEN
                 | android.view.inputmethod.EditorInfo.IME_ACTION_DONE);
@@ -959,7 +947,9 @@ final class PhoneUi {
             button.setLayoutParams(new LinearLayout.LayoutParams(a.views.dp(48), a.views.dp(48)));
             button.setBackground(new RippleDrawable(
                     android.content.res.ColorStateList.valueOf((a.accent & 0xffffff) | 0x33000000),
-                    a.views.background(Color.TRANSPARENT, 14), null));
+                    new InsetDrawable(a.views.background(a.surface, 20), a.views.dp(5)), null));
+            button.setTextColor(a.accent);
+            button.setTextSize(18);
             button.setTag("phone." + id + (direction < 0 ? ".minus" : ".plus"));
             button.setContentDescription(
                     a.t(direction < 0 ? "decrease" : "increase") + " " + label);

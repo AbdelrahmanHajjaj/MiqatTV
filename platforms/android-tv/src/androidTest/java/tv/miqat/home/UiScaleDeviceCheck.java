@@ -26,6 +26,7 @@ import java.util.function.Supplier;
 /** Real Android view/window sizing; media stays disabled and all original preferences are restored. */
 final class UiScaleDeviceCheck {
     static void run(Instrumentation test, String refresh) {
+        boolean settingsOnly = refresh.equals("settings");
         boolean refreshOnly = refresh.equals("focused");
         boolean forceRefresh = refreshOnly || refresh.equals("both");
         SharedPreferences prefs = Prefs.of(test.getTargetContext());
@@ -46,7 +47,7 @@ final class UiScaleDeviceCheck {
                 check(rejected, "Invalid size must not be saved");
             }
             String[] languages = refreshOnly ? new String[] {"en"} : new String[] {"en", "ar"};
-            int[] sizes = refreshOnly ? new int[] {150} : new int[] {150, 80, 90, 100, 110, 120, 130, 140};
+            int[] sizes = refreshOnly ? new int[] {150} : settingsOnly ? new int[] {100, 150, 80} : new int[] {150, 80, 90, 100, 110, 120, 130, 140};
             for (String language : languages) for (int size : sizes) {
                 prefs.edit().putString("locale", language).putString("clock", "12").putString("digits", "")
                     .putInt("ui_scale", 100).putInt("appearance_cycle", 0).putBoolean("reduce_motion", false)
@@ -84,6 +85,28 @@ final class UiScaleDeviceCheck {
                     check((int) UiContractDeviceCheck.field(settings, "section") == section
                                     && !(boolean) UiContractDeviceCheck.field(settings, "onNav"),
                             "Enter Settings section " + section + " in " + language + " at " + size + "%");
+                    if (settingsOnly) {
+                        SystemClock.sleep(200);
+                        capture(test, language, size, "settings-" + section + "-first");
+                    }
+                    if (settingsOnly && section == 1) {
+                        for (String id : new String[] {"prayer.offsets", "reminders.screen", "tests.open"}) {
+                            afterLayout(test, settings, () -> {
+                                for (Object item : (java.util.List<?>) UiContractDeviceCheck.field(settings, "rows")) {
+                                    SettingsActivity.Row row = (SettingsActivity.Row) item;
+                                    if (id.equals(row.contract.getId())) {
+                                        row.tile.requestFocus();
+                                        row.open();
+                                        return;
+                                    }
+                                }
+                                throw new AssertionError("Missing Settings page " + id);
+                            });
+                            SystemClock.sleep(250);
+                            capture(test, language, size, "settings-sub-" + id);
+                            key(test, settings, KeyEvent.KEYCODE_BACK);
+                        }
+                    }
                     if (section == 0) {
                         key(test, settings, KeyEvent.KEYCODE_DPAD_CENTER);
                         modal(test, settings, "chooser"); key(test, settings, KeyEvent.KEYCODE_BACK);
@@ -91,11 +114,13 @@ final class UiScaleDeviceCheck {
                     int rows = ((java.util.List<?>) UiContractDeviceCheck.field(settings, "rows")).size();
                     for (int i = 1; i < rows; i++) key(test, settings, KeyEvent.KEYCODE_DPAD_DOWN);
                     SystemClock.sleep(200); test.waitForIdleSync();
+                    if (settingsOnly) capture(test, language, size, "settings-" + section + "-last");
                     afterLayout(test, settings, () -> pageBounds(settings, size));
                     key(test, settings, KeyEvent.KEYCODE_BACK);
                     if (section < 6) key(test, settings, KeyEvent.KEYCODE_DPAD_DOWN);
                 }
                 finish(test, settings); active[0] = null;
+                if (settingsOnly) continue;
                 for (Class<? extends Screen> type : Arrays.asList(MainActivity.class, AllAppsActivity.class, PrayerDayActivity.class, NowActivity.class, OnlinePrayerActivity.class)) {
                     Screen screen = launch(test, type); active[0] = screen;
                     if (screen instanceof AllAppsActivity) {
@@ -149,7 +174,7 @@ final class UiScaleDeviceCheck {
                 check(Prefs.uiScale(test.getTargetContext()) == size, "Size survives activity reopening");
                 Bundle progress = new Bundle(); progress.putString("stream", "PASS: native pages " + language + " " + size + "% save/cancel/focus/geometry.\n"); test.sendStatus(0, progress);
             }
-            result.putString("stream", refreshOnly ? "PASS: forced Home rebuild and All apps reload at 150%.\n"
+            result.putString("stream", settingsOnly ? "Settings pages captured in both languages at 80, 100 and 150%.\n" : refreshOnly ? "PASS: forced Home rebuild and All apps reload at 150%.\n"
                 : "Native global-size pages passed, including settings preservation and real view transforms.\n");
             code = Activity.RESULT_OK;
         } catch (Throwable error) { result.putString("stream", android.util.Log.getStackTraceString(error)); }

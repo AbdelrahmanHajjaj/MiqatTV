@@ -254,6 +254,9 @@ final class Text {
     String announceHelp() { return ar ? "«حان الآن موعد صلاة …» للصلاة التي أذانها متوقف" : "Says «حان الآن موعد صلاة …» when a prayer's adhan is off"; }
     String adhanRow() { return ar ? "الأذان" : "Adhan"; }
     String adhanHelp() { return ar ? "يُشغَّل عند دخول الوقت · يمكن إيقافه لكل صلاة" : "Plays when the time begins · can be muted per prayer"; }
+    String adhanScreen() { return ar ? "شاشة الأذان" : "Adhan screen"; }
+    String adhanCircle() { return ar ? "إطار دائري للأذان" : "Circular Adhan frame"; }
+    String adhanBackground() { return ar ? "خلفية كاملة لشاشة الأذان" : "Full-screen Adhan background"; }
     String pauseMediaForAdhan() { return ar ? "إيقاف الوسائط الأخرى مؤقتًا عند الأذان" : "Pause other media for Adhan"; }
     String language() { return ar ? "اللغة" : "Language"; }
     String languageHelp() { return ar ? "«التلفاز» يتبع لغة التلفاز" : "“TV” follows the TV's language"; }

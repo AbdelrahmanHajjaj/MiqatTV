@@ -175,6 +175,9 @@ for (const [property, source, width, height] of [
   assert.equal(png.readUInt32BE(20), height, property + ' height');
   assert.equal(png[25], 2, property + ' uses opaque RGB');
 }
+const headerMark = fs.readFileSync(path.join(out, 'app/mark.png'));
+assert.equal(headerMark[25], 6, 'the in-app C2 mark needs an alpha channel');
+assert.doesNotMatch(appSource, /src=["']icon(?:-large)?[.]png/, 'launcher tiles must stay out of themed screens');
 assert.deepEqual(fs.readFileSync(path.join(out, 'service/trust/usertrust-rsa.pem')),
   fs.readFileSync(path.join(__dirname, 'service/trust/usertrust-rsa.pem')), 'package the exact verified public HTTPS root');
 for (const file of ['trust/isrg-root-x1.pem', 'licenses/update-ca.txt']) {

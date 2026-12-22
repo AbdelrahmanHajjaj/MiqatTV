@@ -281,6 +281,76 @@ const server = http.createServer((req, res) => {
     await page.reload();
     await inputRestored();
     const beforeSpacing = await page.evaluate(() => localStorage.getItem('fixture'));
+    const settingsReview = process.argv.includes('--settings-review');
+    if (settingsReview || process.argv.includes('--adhan-frames')) {
+      for (const lang of ['ar','en']) for (const uiScale of [80,90,100,110,120,130,140,150]) {
+        await page.evaluate(({lang,uiScale}) => localStorage.setItem('fixture', JSON.stringify({
+          prefs:window.Miqat.prefs({lang,uiScale,background:'miqat_signature'}),input:'HDMI_1'
+        })), {lang,uiScale});
+        await page.reload(); await inputRestored(); await page.keyboard.press('Enter');
+        await page.locator('[data-action=settings]').click();
+        if (settingsReview) {
+          if (![80,100,150].includes(uiScale)) continue;
+          const sections = page.locator('[data-action=section]');
+          const count = await sections.count();
+          assert.ok(count > 0);
+          for (let i = 0; i < count; i++) {
+            const name = await sections.nth(i).getAttribute('data-value');
+            await sections.nth(i).click();
+            await page.evaluate(() => document.fonts.ready);
+            const rows = page.locator('.settings-rows button:enabled:visible');
+            for (const end of ['first','last']) {
+              if (await rows.count()) await rows[end]().focus();
+              await page.waitForTimeout(250);
+              assert.ok(await page.locator('.settings-nav .selected').evaluate(el => {
+                const rail = el.parentElement.getBoundingClientRect(), item = el.getBoundingClientRect();
+                return item.top >= rail.top - 1 && item.bottom <= rail.bottom + 1;
+              }), 'Active section clipped: ' + [lang,uiScale,name,end].join('-'));
+              if (capture) await page.screenshot({path:path.join(shots, ['section',lang,uiScale,i,name,end].join('-')+'.png')});
+            }
+            if (name === 'reminders') {
+              for (const action of ['offsets','adhan-screen']) {
+                await page.locator('[data-action=' + action + ']').click();
+                await page.waitForTimeout(250);
+                if (capture) await page.screenshot({path:path.join(shots,['section',lang,uiScale,'sub',action].join('-')+'.png')});
+                await page.keyboard.press('Escape');
+                assert.equal(await page.locator(':focus').getAttribute('data-action'),action);
+              }
+            }
+          }
+          console.log('Captured Settings',lang,uiScale,count);
+          continue;
+        }
+        for (const circle of [false,true]) {
+          await page.locator('[data-action=section][data-value=reminders]').click();
+          await page.locator('[data-action=adhan-screen]').click();
+          const setting = page.locator('[data-ui="reminders.adhan-circle"]');
+          const current = await page.evaluate(() => localStorage.getItem('miqat-adhan-frame') === 'circle');
+          if (circle !== current) await setting.click();
+          assert.equal(await setting.getAttribute('aria-checked'), String(circle));
+          await page.locator('[data-action=section][data-value=tests]').click();
+          await page.locator('[data-action=test-adhan]').click();
+          await page.waitForFunction(() => document.querySelector('audio')?.getAttribute('src'));
+          await page.evaluate(() => document.fonts.ready);
+          const label = [lang,uiScale,circle ? 'circle' : 'mihrab'].join('-');
+          assert.equal(await page.locator('.call-art').getAttribute('data-round'),String(circle),label);
+          assert.equal(await page.locator('.call-verse').innerText(),sacred.adhanCall);
+          assert.match(await page.locator('#overlay').evaluate(el => getComputedStyle(el).backgroundColor), /^rgb\(/, label);
+          assert.match(await page.locator('.adhan-overlay .alert-content').evaluate(el => getComputedStyle(el).backgroundImage), /svg/, label);
+          assert.equal(await page.locator('.call-column button').count(), 1, label);
+          await fits('.call-column button,.call-verse,.call-name,.call-time,.call-status');
+          assert.ok((await page.locator('.call-frame').boundingBox()).y >= 40, label + ' crown stays visible');
+          if (capture) await page.screenshot({path:path.join(shots,'player-' + label + '.png')});
+          await page.locator('.call-dismiss').focus();
+          await page.keyboard.press('Enter');
+          await inputRestored();
+          assert.equal(await page.locator('.call-frame').count(),0);
+        }
+        console.log('PASS: both Adhan frames',lang,uiScale);
+      }
+      assert.deepEqual(errors,[]);
+      return;
+    }
     if (process.argv.includes('--visual-matrix')) {
       // Rotate settings across the complete theme and background catalogs in each language.
       const themes = require('../../shared/design/themes.json').filter(theme => theme !== 'custom');
@@ -2232,6 +2302,11 @@ const server = http.createServer((req, res) => {
       await page.locator('[data-action=section][data-value=reminders]').click();
       await page.locator('[data-action=offsets]').click();
       await collect('offsets');
+      await page.keyboard.press('Escape');
+      await page.locator('[data-action=adhan-screen]').click();
+      await collect('adhan-screen');
+      await page.keyboard.press('Escape');
+      assert.equal(await page.locator(':focus').getAttribute('data-action'), 'adhan-screen');
       await page.locator('[data-action=section][data-value=prayer]').click();
       await page.locator('[data-action=prayer-day]').click();
       const prayerBindings = await capture('prayer-day', '[data-action=bell]');
@@ -2590,10 +2665,10 @@ const server = http.createServer((req, res) => {
     assert.equal(await page.locator('[data-action=quiet-input]').innerText(), 'Mute HDMI');
     if(capture)await page.screenshot({path: path.join(shots, 'adhan-test-en.png')});
     assert.equal(await page.locator('.call-frame').count(), 1, 'adhan uses the Android mihrab layout');
-    assert.equal(await page.locator('#overlay').evaluate(el => getComputedStyle(el).backgroundColor), 'rgba(0, 0, 0, 0)', 'only the adhan mihrab has a background');
+    assert.match(await page.locator('#overlay').evaluate(el => getComputedStyle(el).backgroundColor), /^rgb\(/, 'Adhan covers HDMI with an opaque background');
     assert.equal(await page.locator('#screen').evaluate(el => getComputedStyle(el).visibility), 'hidden', 'adhan hides the originating page outside its mihrab');
     assert.equal(await page.locator('.call-verse').innerText(), 'حَيَّ عَلَى الصَّلَاةِ');
-    assert.deepEqual(await page.locator('.call-column button').allTextContents(), ['Close'], 'Close is the only adhan control');
+    assert.deepEqual(await page.locator('.call-column button').allTextContents(), ['Close'], 'Only playback controls appear during the Adhan');
     await page.locator('[data-action=dismiss-alert]').click();
     await inputRestored();
     assert.equal(await page.locator(':focus').getAttribute('data-action'), 'test-adhan', 'adhan returns to the original test row');
@@ -2761,7 +2836,7 @@ const server = http.createServer((req, res) => {
     await page.locator('[data-action=section][data-value=tests]').click();
     await page.locator('[data-action=test-adhan]').click();
     await page.waitForFunction(() => document.querySelector('audio') && document.querySelector('audio').getAttribute('src'));
-    assert.equal(await page.locator('#overlay').evaluate(el => getComputedStyle(el).backgroundColor), 'rgba(0, 0, 0, 0)', 'Arabic adhan keeps the same transparent outer area');
+    assert.match(await page.locator('#overlay').evaluate(el => getComputedStyle(el).backgroundColor), /^rgb\(/, 'Adhan covers HDMI with an opaque background');
     assert.equal(await page.locator('#screen').evaluate(el => getComputedStyle(el).visibility), 'hidden', 'Arabic adhan hides the originating page');
     assert.deepEqual(await page.locator('.call-column button').allTextContents(), ['إغلاق']);
     if(capture)await page.screenshot({path: path.join(shots, 'adhan-test-ar.png')});

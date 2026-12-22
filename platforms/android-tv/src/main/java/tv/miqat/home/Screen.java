@@ -50,6 +50,7 @@ abstract class Screen extends Activity {
     /** {@link Prefs#key} when the screen was last built. */
     private String builtSettings;
     private String backgroundKey;
+    private boolean interior;
 
     private final Runnable everySecond = new Runnable() {
         @Override
@@ -57,7 +58,7 @@ abstract class Screen extends Activity {
             if (root != null && backgroundKey != null) {
                 String key = Appearance.backgroundKey(Screen.this);
                 if (!key.equals(backgroundKey)) {
-                    setPageBackground(Appearance.background(Screen.this));
+                    setPageBackground(interior ? interiorBackground() : Appearance.background(Screen.this));
                     backgroundKey = key;
                 }
             }
@@ -217,11 +218,26 @@ abstract class Screen extends Activity {
     // ---------------------------------------------------------------- shared layout
 
     /** Fonts for the current language, and an empty root laid out in its direction over the star lattice. */
+    /** Interior screens use a still, shaded version of the same artwork as Home. */
     void newRoot() {
-        newRoot(true);
+        newRoot(false);
+        interior = true;
+        backgroundKey = Appearance.backgroundKey(this);
+        root.setBackground(interiorBackground());
+    }
+
+    private android.graphics.drawable.Drawable interiorBackground() {
+        android.graphics.drawable.Drawable scene = Appearance.signature()
+                ? new tv.miqat.ui.Stillwater(Palette.LAPIS_950, Palette.LAPIS_700,
+                        Palette.GOLD_200, new PrayerDay(this, new Date()).nextIndex)
+                : Appearance.background(this);
+        return new android.graphics.drawable.LayerDrawable(
+                new android.graphics.drawable.Drawable[]{scene, new android.graphics.drawable.ColorDrawable(
+                        (Palette.LAPIS_950 & 0xffffff) | 0x99000000)});
     }
 
     void newRoot(boolean appearanceBackground) {
+        interior = false;
         viewport = null;
         ui400 = getResources().getFont(R.font.alexandria_regular);
         ui500 = getResources().getFont(R.font.alexandria_medium);

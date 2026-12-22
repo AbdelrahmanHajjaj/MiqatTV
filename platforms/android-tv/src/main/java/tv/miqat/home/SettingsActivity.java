@@ -166,7 +166,6 @@ public class SettingsActivity extends Screen {
         chooser = null;
         chooserBack = null;
         newRoot();
-        root.setBackgroundColor(Palette.LAPIS_900);
         readClockFormat();
         largeUi = Ui.factor(this) > 1.1f;
         canvasHeight = getResources().getDisplayMetrics().heightPixels / Ui.scale;
@@ -174,18 +173,18 @@ public class SettingsActivity extends Screen {
         contentStart = largeUi ? sideStart + 504 : Tokens.LAYOUT_SETTINGS_CONTENT_START;
         contentWidth = largeUi ? 1920 - sideStart - contentStart : Tokens.LAYOUT_SETTINGS_ROW_WIDTH;
         headerTop = largeUi ? canvasHeight / 2 * (1 - 1 / Ui.factor(this)) + Tokens.SPACE_2 / Ui.factor(this) : 56;
-        rowsTop = largeUi ? headerTop + 104 : ROWS_TOP;
+        rowsTop = largeUi ? headerTop + 104 : ROWS_TOP + 28;
 
         View side = new View(this);
         side.setBackground(new GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM,
-                new int[]{Palette.LAPIS_950, Palette.LAPIS_900}));
+                new int[]{Palette.LAPIS_950, (Palette.LAPIS_900 & 0xffffff) | 0x99000000}));
         place(side, 0, 0, largeUi ? sideStart + 464 : Tokens.LAYOUT_SETTINGS_SIDEBAR_WIDTH, 1080);
 
         LinearLayout head = new LinearLayout(this);
         head.setGravity(Gravity.CENTER_VERTICAL);
-        Icon mihrab = new Icon(this, Icon.MIHRAB, 1.3f);
-        mihrab.setColor(Palette.GOLD_400);
-        head.addView(mihrab, new LinearLayout.LayoutParams(Ui.ipx(36), Ui.ipx(46)));
+        android.widget.ImageView mark = new android.widget.ImageView(this);
+        mark.setImageResource(R.drawable.miqat_mark);
+        head.addView(mark, new LinearLayout.LayoutParams(Ui.ipx(64), Ui.ipx(64)));
         TextView title = text(displayBold, 52, Palette.PLASTER_100);
         title.setText(t.settings());
         LinearLayout.LayoutParams tlp = new LinearLayout.LayoutParams(-2, -2);
@@ -197,8 +196,7 @@ public class SettingsActivity extends Screen {
 
         for (int i = 0; i < SECTIONS; i++) nav[i] = navItem(i);
 
-        sectionLabel = caps(text(ui400, Tokens.FONT_SIZE_LABEL, Palette.MIST_400));
-        sectionLabel.setAllCaps(!t.ar);
+        sectionLabel = text(displayBold, 38, Palette.GOLD_200);
         place(sectionLabel, contentStart, headerTop, ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
 
         // Save feedback sits below the settings rows.
@@ -243,17 +241,25 @@ public class SettingsActivity extends Screen {
         }
     }
 
+    private static final int[] SECTION_ICONS = {Icon.COMPASS, Icon.BELL, Icon.RADIO,
+            Icon.INPUT, Icon.HOME, Icon.WIFI, Icon.GEAR};
+    private final Icon[] navIcons = new Icon[SECTIONS];
+
     private FocusTile navItem(int i) {
         FocusTile b = new FocusTile(this, 14);
-        b.setFocusScale(1.04f);
+        Icon symbol = navIcons[i] = new Icon(this, SECTION_ICONS[i], 1.65f);
+        FrameLayout.LayoutParams iconSlot = new FrameLayout.LayoutParams(Ui.ipx(32), Ui.ipx(32),
+                Gravity.START | Gravity.CENTER_VERTICAL);
+        iconSlot.setMarginStart(Ui.ipx(22));
+        b.addView(symbol, iconSlot);
         TextView v = text(ui400, 26, Palette.MIST_400);
         v.setText(sectionName(i));
         v.setGravity(Gravity.CENTER_VERTICAL | Gravity.START);
-        v.setPadding(Ui.ipx(24), 0, Ui.ipx(24), 0);
+        v.setPaddingRelative(Ui.ipx(76), 0, Ui.ipx(12), 0);
         v.setSingleLine(true);
         b.addView(v, new FrameLayout.LayoutParams(-1, -1));
         navLabel[i] = v;
-        b.outlined(false).setLook(f -> styleNav(i));
+        b.setFocusScale(1f).setLook(f -> styleNav(i));
         b.setOnFocusChangeListener((view, focused) -> {
             if (!focused) return;
             // Rebuilding rows can briefly focus the sidebar before restoring the row.
@@ -267,16 +273,18 @@ public class SettingsActivity extends Screen {
         return b;
     }
 
-    /** The open section keeps a gold inset ring when focus is in its rows; focused, it is the gold tile. */
+    /** The selected section stays tinted. Only the remote target gets a focus ring. */
     private void styleNav(int i) {
         boolean focused = nav[i] != null && nav[i].isFocused();
         boolean open = i == section;
-        if (nav[i] != null) nav[i].setRest(open ? Palette.LAPIS_800 : 0, Palette.GOLD_400, open ? 2 : 0);
+        if (nav[i] != null) nav[i].setRest(open ? Palette.LAPIS_800 : 0, 0, 0);
+        navIcons[i].setColor(focused ? Palette.LAPIS_950 : open ? Palette.GOLD_400 : Palette.MIST_400);
         navLabel[i].setTextColor(focused ? Palette.LAPIS_900 : (open ? Palette.GOLD_200 : Palette.MIST_400));
     }
 
     private void showSection() {
         sectionLabel.setText(switch (remindersPage) {
+            case "adhan-screen" -> t.adhanScreen();
             case "offsets" -> t.prayerOffsets();
             case "tests" -> t.testPrayerAlerts();
             default -> sectionName(section);
@@ -317,17 +325,17 @@ public class SettingsActivity extends Screen {
             rowScroll.setPadding(edge, edge, edge, edge);
             rowList = new LinearLayout(this);
             rowList.setOrientation(LinearLayout.VERTICAL);
+            rowList.setBackground(round((Palette.LAPIS_900 & 0xffffff) | 0xe6000000, 36));
             rowList.setClipChildren(false);
             rowList.setClipToPadding(false);
             rowList.setPadding(padding - edge, padding - edge, padding - edge, padding - edge);
             rowScroll.addView(rowList);
             float outside = Tokens.LAYOUT_SETTINGS_SCROLL_PADDING + FocusTile.REACH;
-            float top = largeUi ? rowsTop + (section == APPEARANCE ? 224 : 0) : section == APPEARANCE ? Tokens.LAYOUT_SETTINGS_APPEARANCE_TOP : ROWS_TOP;
+            float top = largeUi ? rowsTop + (section == APPEARANCE ? 224 : 0) : section == APPEARANCE ? Tokens.LAYOUT_SETTINGS_APPEARANCE_TOP + 28 : rowsTop;
             float height = largeUi ? canvasHeight - headerTop - top + outside : section == APPEARANCE ? Tokens.LAYOUT_SETTINGS_APPEARANCE_ROWS_HEIGHT
                 : getResources().getDisplayMetrics().heightPixels / Ui.scale / Ui.factor(this) - top - Tokens.SPACE_SAFE_BLOCK;
             place(rowScroll, contentStart - outside, top - outside, contentWidth + 2 * outside, height);
         }
-        setPageBackground(new android.graphics.drawable.ColorDrawable(Palette.LAPIS_900));
         buildRows();
         fitRows();
         refresh();
@@ -337,6 +345,7 @@ public class SettingsActivity extends Screen {
         rowList.removeAllViews();
         rows.clear();
         rows.addAll(switch (remindersPage) {
+            case "adhan-screen" -> adhanScreenRows();
             case "offsets" -> offsetRows();
             case "tests" -> testRows();
             default -> rowsFor(section);
@@ -622,18 +631,9 @@ public class SettingsActivity extends Screen {
                     String valueOf(int n) { return t.d(n + "%"); }
                     void setAmount(int n) { prefs().edit().putInt(Prefs.ADHAN_VOLUME, n).apply(); }
                 },
-                new Row("reminders.close") {
-                    final int[] minutes = {0, 1, 5, 10};
-                    String[] keys() { return numberKeys(minutes); }
-                    String label() { return t.callCloseRow(); }
-                    String help() { return t.callCloseHelp(); }
-                    String[] segs() { return digits(t.callCloseChoices()); }
-                    int selected() {
-                        int m = Prefs.callCloseMinutes(c);
-                        for (int i = 0; i < minutes.length; i++) if (minutes[i] == m) return i;
-                        return minutes.length - 1;
-                    }
-                    void select(int i) { Prefs.setCallCloseMinutes(c, minutes[i]); }
+                new Row("reminders.screen") {
+                    String label() { return t.adhanScreen(); }
+                    void open() { openRemindersPage("adhan-screen"); }
                 },
                 new Row("reminders.per-prayer") {
                     String label() { return t.perPrayerAdhan(); }
@@ -1066,20 +1066,32 @@ public class SettingsActivity extends Screen {
                 || !UiContract.INSTANCE.numberEditor(r.contract.getId()).equals("inline"))) {
             throw new IllegalArgumentException("Wrong UI number bounds: " + r.contract.getId());
         }
-        r.tile = new FocusTile(this, 16);
+        // One continuous list. Only the remote target gets a surface and a keyline.
+        r.tile = new FocusTile(this, 22) {
+            final Paint divider = new Paint();
+            @Override protected void onDraw(Canvas canvas) {
+                super.onDraw(canvas);
+                if (!isFocused() && i + 1 < rows.size() && r.kind != CAROUSEL) {
+                    divider.setColor(Palette.LINE_SOFT);
+                    divider.setStrokeWidth(Math.max(1, Ui.px(1)));
+                    canvas.drawLine(Ui.px(38), getHeight() - 1, getWidth() - Ui.px(38), getHeight() - 1, divider);
+                }
+            }
+        };
         r.tile.setTag(r);
-        r.tile.setFocusScale(Tokens.FOCUS_SCALE_SETTINGS_ROW);
-        r.tile.outlined(false).setRest(Palette.LAPIS_800, Palette.LINE_SOFT, 1);
-        if (r.kind == CAROUSEL) {
-            r.tile.setFocusDecoration(false);
-            r.tile.setFocusScale(1f);
-            r.tile.setRest(0, 0, 0);
-        }
+        r.tile.setFocusScale(1f);
+        r.tile.setFocusDecoration(false);
+        r.tile.setRest(0, 0, 0);
         LinearLayout line = new LinearLayout(this);
         line.setGravity(Gravity.CENTER_VERTICAL);
-        boolean stacked = largeUi || r.kind == SEG || r.kind == CAROUSEL;
+        boolean inlineChoice = !largeUi && r.kind == SEG && r.segs().length <= 3
+                && !r.contract.getId().equals("appearance.position");
+        boolean trailingAction = r.kind == VALUE && r.value().isEmpty();
+        boolean stacked = (largeUi && r.kind != TOGGLE && !trailingAction)
+                || (r.kind == SEG && !inlineChoice) || r.kind == CAROUSEL;
+        boolean flexible = stacked || largeUi || inlineChoice;
         if (stacked) line.setOrientation(LinearLayout.VERTICAL);
-        line.setPadding(Ui.ipx(28), stacked ? Ui.ipx(12) : 0, Ui.ipx(28), stacked ? Ui.ipx(12) : 0);
+        line.setPadding(Ui.ipx(28), flexible ? Ui.ipx(12) : 0, Ui.ipx(28), flexible ? Ui.ipx(12) : 0);
         LinearLayout words = new LinearLayout(this);
         words.setOrientation(LinearLayout.VERTICAL);
         r.label = text(ui500, Tokens.FONT_SIZE_BODY, Palette.PLASTER_100);
@@ -1095,10 +1107,11 @@ public class SettingsActivity extends Screen {
         r.control = new LinearLayout(this);
         r.control.setGravity(Gravity.CENTER_VERTICAL);
         LinearLayout.LayoutParams clp = new LinearLayout.LayoutParams(stacked ? -1 : -2, -2);
+        if (inlineChoice) clp.width = Ui.ipx(contentWidth * .59f);
         if (stacked) clp.topMargin = Ui.ipx(12); else clp.setMarginStart(Ui.ipx(24));
         line.addView(r.control, clp);
-        r.tile.addView(line, new FrameLayout.LayoutParams(-1, stacked ? -2 : -1));
-        if (stacked) r.tile.setMinimumHeight(Ui.ipx(ROW_H + 2 * FocusTile.REACH));
+        r.tile.addView(line, new FrameLayout.LayoutParams(-1, flexible ? -2 : -1));
+        if (flexible) r.tile.setMinimumHeight(Ui.ipx(ROW_H + 2 * FocusTile.REACH));
         if (r.prayer() >= 0 && !largeUi) {
             r.help.setGravity(Gravity.CENTER);
             r.tile.addView(r.help, new FrameLayout.LayoutParams(Ui.ipx(Tokens.LAYOUT_SETTINGS_OFFSET_TIME_WIDTH), -2, Gravity.CENTER));
@@ -1110,7 +1123,7 @@ public class SettingsActivity extends Screen {
             else if (r.kind == VALUE) r.open();
         });
         if (rowScroll != null) {
-            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-1, stacked ? -2 : Ui.ipx(ROW_H + 2 * FocusTile.REACH));
+            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-1, flexible ? -2 : Ui.ipx(ROW_H + 2 * FocusTile.REACH));
             if (i > 0) lp.topMargin = Ui.ipx(ROW_GAP - 2 * FocusTile.REACH);
             rowList.addView(r.tile, lp);
         } else placeTile(r.tile, Tokens.LAYOUT_SETTINGS_CONTENT_START, ROWS_TOP + i * (ROW_H + ROW_GAP), Tokens.LAYOUT_SETTINGS_ROW_WIDTH, ROW_H);
@@ -1130,14 +1143,16 @@ public class SettingsActivity extends Screen {
 
     private void render(Row r, boolean focused) {
         if (day == null) return;
-        int ink = focused && r.kind != CAROUSEL ? Palette.LAPIS_900 : Palette.PLASTER_100;
+        boolean highlight = focused && r.kind != CAROUSEL;
+        r.tile.setRest(highlight ? Palette.LAPIS_800 : 0, Palette.GOLD_400, highlight ? Tokens.FOCUS_RING_WIDTH : 0);
+        int ink = Palette.PLASTER_100;
         if (r.prayer() >= 0) PrayerIcon.set(r.label, r.prayer(), r.label());
         else r.label.setText(r.label());
         r.label.setTextColor(ink);
         String help = r.help();
         r.help.setText(help);
         r.help.setVisibility(help.isEmpty() ? View.GONE : View.VISIBLE);
-        r.help.setTextColor(ink);
+        r.help.setTextColor(Palette.MIST_400);
         r.help.setAlpha(r.prayer() >= 0 ? 1f : 0.75f);
         if (r.kind == CAROUSEL) {
             int artworkTheme = r.contract.getId().equals("appearance.background") ? themeChoice : -1;
@@ -1149,6 +1164,11 @@ public class SettingsActivity extends Screen {
             r.artworkKey = key;
         }
         r.control.removeAllViews();
+        if (r.kind == STEP) {
+            r.control.setBackground(round(Palette.LAPIS_950, 40));
+            int pad = Ui.ipx(7);
+            r.control.setPadding(pad, pad, pad, pad);
+        }
         switch (r.kind) {
             case CAROUSEL: {
                 String[] names = r.segs();
@@ -1204,12 +1224,12 @@ public class SettingsActivity extends Screen {
                 break;
             }
             case VALUE: {
-                TextView v = text(ui400, 24, ink);
+                TextView v = text(ui500, 24, Palette.GOLD_200);
                 v.setText(r.value());
                 v.setSingleLine(true);
                 r.control.addView(v);
                 if (r.contract.getComponent().equals("disclosure")) break;
-                Chevron ch = new Chevron(this, ink);
+                Chevron ch = new Chevron(this, Palette.GOLD_400);
                 LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(Ui.ipx(22), Ui.ipx(22));
                 lp.setMarginStart(Ui.ipx(12));
                 r.control.addView(ch, lp);
@@ -1219,22 +1239,21 @@ public class SettingsActivity extends Screen {
                 LinearLayout track = new LinearLayout(this);
                 int pad = Ui.ipx(6);
                 track.setPadding(pad, pad, pad, pad);
-                track.setBackground(round(focused ? Palette.SEG_TRACK_FOCUSED : Palette.LAPIS_900, 20));
+                track.setBackground(round(Palette.LAPIS_950, 40));
                 String[] segs = r.segs();
                 for (int i = 0; i < segs.length; i++) {
                     boolean chosen = i == (r.selected());
-                    int segmentInk = chosen ? (focused ? Palette.PLASTER_100 : Palette.LAPIS_900)
-                            : (focused ? Palette.LAPIS_900 : Palette.MIST_400);
-                    TextView s = text(ui400, Tokens.FONT_SIZE_LABEL, segmentInk);
+                    int segmentInk = chosen ? Palette.LAPIS_950 : Palette.MIST_400;
+                    TextView s = text(chosen ? ui600 : ui400, Tokens.FONT_SIZE_LABEL, segmentInk);
                     s.setText(segs[i]);
                     s.setGravity(Gravity.CENTER);
                     s.setPadding(Ui.ipx(10), Ui.ipx(6), Ui.ipx(10), Ui.ipx(6));
                     s.setSelected(chosen);
-                    if (chosen) s.setBackground(round(focused ? Palette.LAPIS_900 : Palette.GOLD_400, 16));
+                    if (chosen) s.setBackground(round(Palette.GOLD_400, 34));
                     final int choice = i;
                     s.setFocusable(false);
                     s.setOnClickListener(v -> adjust(r, choice - r.selected()));
-                    s.setMinHeight(Ui.ipx(72));
+                    s.setMinHeight(Ui.ipx(56));
                     LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(0, -2, 1);
                     if (i > 0) lp.setMarginStart(Ui.ipx(6));
                     track.addView(s, lp);
@@ -1244,7 +1263,7 @@ public class SettingsActivity extends Screen {
             }
             case STEP: {
                 r.control.addView(stepButton("−", () -> adjust(r, -1)), new LinearLayout.LayoutParams(Ui.ipx(Tokens.LAYOUT_SETTINGS_STEP_SIZE), Ui.ipx(Tokens.LAYOUT_SETTINGS_STEP_SIZE)));
-                TextView v = text(ui400, 26, ink);
+                TextView v = text(ui500, 26, Palette.GOLD_200);
                 v.setText(r.valueOf(r.amount()));
                 v.setGravity(Gravity.CENTER);
                 if (r.contract.getId().equals("display.size")) v.setTextDirection(View.TEXT_DIRECTION_LTR);
@@ -1266,7 +1285,7 @@ public class SettingsActivity extends Screen {
     }
 
     private TextView stepButton(String sign, Runnable change) {
-        TextView b = text(ui400, 26, Palette.PLASTER_100);
+        TextView b = text(ui500, 30, Palette.GOLD_400);
         b.setText(sign);
         b.setFocusable(false);
         b.setOnClickListener(v -> change.run());
@@ -1475,6 +1494,34 @@ public class SettingsActivity extends Screen {
         remindersPage = page;
         showSection();
         focusRow(0);
+    }
+
+    private List<Row> adhanScreenRows() {
+        Context c = this;
+        return Arrays.asList(
+                new Row("reminders.close") {
+                    final int[] minutes = {0, 1, 5, 10};
+                    String[] keys() { return numberKeys(minutes); }
+                    String label() { return t.callCloseRow(); }
+                    String help() { return t.callCloseHelp(); }
+                    String[] segs() { return digits(t.callCloseChoices()); }
+                    int selected() {
+                        int m = Prefs.callCloseMinutes(c);
+                        for (int i = 0; i < minutes.length; i++) if (minutes[i] == m) return i;
+                        return minutes.length - 1;
+                    }
+                    void select(int i) { Prefs.setCallCloseMinutes(c, minutes[i]); }
+                },
+                new Row("reminders.adhan-circle") {
+                    String label() { return t.adhanCircle(); }
+                    boolean on() { return getSharedPreferences("adhan-player", MODE_PRIVATE).getBoolean("circle", false); }
+                    void set(boolean on) { getSharedPreferences("adhan-player", MODE_PRIVATE).edit().putBoolean("circle", on).apply(); }
+                },
+                new Row("reminders.adhan-background") {
+                    String label() { return t.adhanBackground(); }
+                    boolean on() { return getSharedPreferences("adhan-player", MODE_PRIVATE).getBoolean("background", false); }
+                    void set(boolean on) { getSharedPreferences("adhan-player", MODE_PRIVATE).edit().putBoolean("background", on).apply(); }
+                });
     }
 
     private List<Row> testRows() {
@@ -1688,12 +1735,12 @@ public class SettingsActivity extends Screen {
                 closeChooser();
             });
             LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-1, Ui.ipx(68 + 2 * FocusTile.REACH));
-            if (i > 0) lp.topMargin = Ui.ipx(6 - 2 * FocusTile.REACH);
+            if (i > 0) lp.topMargin = Ui.ipx(ROW_GAP - 2 * FocusTile.REACH);
             list.addView(item, lp);
             if (chosen || first == null) first = item;
         }
         scroll.addView(list);
-        float listH = Math.min(items.length, 8) * 74 + 2 * FocusTile.REACH;
+        float listH = Math.min(items.length, 7) * (68 + ROW_GAP) - ROW_GAP + 2 * FocusTile.REACH;
         LinearLayout.LayoutParams slp = new LinearLayout.LayoutParams(-1, Ui.ipx(listH));
         slp.topMargin = Ui.ipx(20 - FocusTile.REACH);
         slp.setMarginStart(-reach);

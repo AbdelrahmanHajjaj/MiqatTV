@@ -63,7 +63,7 @@ public class NowActivity extends Screen {
         time = new Date(getIntent().getLongExtra("time", System.currentTimeMillis()));
         readClockFormat();
         newRoot(false);
-        root.setBackground(new CallFrame(this, prayer));
+        android.content.SharedPreferences playerPrefs = getSharedPreferences("adhan-player", MODE_PRIVATE);
 
         LinearLayout col = new LinearLayout(this);
         col.setOrientation(LinearLayout.VERTICAL);
@@ -71,16 +71,16 @@ public class NowActivity extends Screen {
         col.setClipChildren(false);
 
         // At the largest scales reserve room for the crown and both focus rings.
-        float textScale = Math.min(1f, 1.3f / Ui.factor(this));
-        TextView verse = text(sacred, 54 * textScale, Palette.GOLD_400);
+        float textScale = Math.min(1f, 1.18f / Ui.factor(this));
+        TextView verse = text(sacred, 60 * textScale, Palette.GOLD_400);
         verse.setText(SacredText.ADHAN_CALL);
         verse.setTextDirection(View.TEXT_DIRECTION_RTL);
         TextView label = caps(text(ui400, 22, Palette.MIST_400));
         label.setText(isPreview() ? (getIntent().getBooleanExtra("full", false) ? t.testAdhanFull() : t.testAdhanShort()) : t.nowLabel());
         String[] names = t.prayerNamesFor(prayer == PrayerDay.DHUHR && new PrayerDay(this, time).friday);
-        TextView name = text(displayBold, (rtl ? 100 : 112) * textScale, Palette.PLASTER_100);
+        TextView name = text(displayBold, (rtl ? 94 : 110) * textScale, Palette.PLASTER_100);
         PrayerIcon.set(name, prayer, names[prayer]);
-        TextView when = text(display, 58 * textScale, Palette.GOLD_400);
+        TextView when = text(display, 54 * textScale, Palette.GOLD_400);
         when.setText(time(time, 0.5f));
         when.setTextDirection(rtl ? View.TEXT_DIRECTION_RTL : View.TEXT_DIRECTION_LTR);
         for (TextView v : new TextView[] {verse, label, name, when}) {
@@ -106,16 +106,21 @@ public class NowActivity extends Screen {
         dismissButton.setOnClickListener(v -> finish());
         float r = FocusTile.REACH;
         LinearLayout.LayoutParams plp = new LinearLayout.LayoutParams(Ui.ipx(420 + 2 * r), Ui.ipx(68 + 2 * r));
-        plp.topMargin = Ui.ipx(22 - r);
+        plp.topMargin = Ui.ipx(24);
         col.addView(playButton, plp);
         LinearLayout.LayoutParams dlp = new LinearLayout.LayoutParams(Ui.ipx(420 + 2 * r), Ui.ipx(68 + 2 * r));
-        dlp.topMargin = Ui.ipx(14 - 2 * r);
+        dlp.topMargin = Ui.ipx(14);
         col.addView(dismissButton, dlp);
 
-        // The invocation begins below the narrowing crown, even at the largest display size.
+        boolean round = playerPrefs.getBoolean("circle", false);
+        boolean full = playerPrefs.getBoolean("background", false);
+        root.setBackground(new CallFrame(this, prayer, round, full));
         FrameLayout.LayoutParams content = new FrameLayout.LayoutParams(Ui.ipx(560), ViewGroup.LayoutParams.WRAP_CONTENT,
-            Gravity.TOP | Gravity.CENTER_HORIZONTAL);
-        content.topMargin = Ui.ipx(384);
+                round ? Gravity.CENTER : Gravity.TOP | Gravity.CENTER_HORIZONTAL);
+        content.topMargin = round ? 0 : Ui.ipx(374);
+        float fit = round ? Math.min(1f, 1.18f / Ui.factor(this)) : 1f;
+        col.setScaleX(fit);
+        col.setScaleY(fit);
         root.addView(col, content);
         setContentView(root);
         updatePlayLabel();
@@ -163,7 +168,7 @@ public class NowActivity extends Screen {
     private FocusTile pill(int restFill, float border) {
         FocusTile b = new FocusTile(this, 34);
         b.setRest(restFill == 0 ? 0 : Palette.LAPIS_800, Palette.LINE_SOFT, border);
-        TextView v = text(ui500, 28, Palette.PLASTER_100);
+        TextView v = text(ui500, restFill == 0 ? 25 : 28, Palette.PLASTER_100);
         v.setGravity(Gravity.CENTER);
         b.addView(v, new FrameLayout.LayoutParams(-1, -1));
         b.setLook(f -> v.setTextColor(f ? Palette.LAPIS_900 : Palette.PLASTER_100));

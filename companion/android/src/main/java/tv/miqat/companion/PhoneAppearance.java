@@ -63,6 +63,17 @@ final class PhoneAppearance {
         }
         frame.addView(content, new FrameLayout.LayoutParams(-1, -2));
         Drawable shape = a.views.background(surface, 28);
+        if (id.equals("miqat_signature") && !custom && !a.page.equals("prayers")) {
+            int prayer = signaturePrayer(settings);
+            if (prayer >= 0) {
+                Drawable sky = new tv.miqat.ui.Stillwater(ground, surface,
+                        Color.parseColor(palette.getString("gold-400")), prayer);
+                frame.setBackground(new LayerDrawable(new Drawable[] {shape, sky}));
+                content.setBackgroundColor((ground & 0xffffff) | 0x38000000);
+                frame.setClipToOutline(true);
+                return content;
+            }
+        }
         frame.setBackground(
                 id.equals("plain")
                         ? shape
@@ -73,19 +84,36 @@ final class PhoneAppearance {
     }
 
     void background(LinearLayout shell, PhoneStore settings) {
-        background(shell, settings, false);
+        background(shell, settings, false, false);
+    }
+
+    private static int signaturePrayer(PhoneStore settings) throws Exception {
+        long now = System.currentTimeMillis();
+        tv.miqat.core.PrayerSelection next = tv.miqat.companion.core.PhonePrayerRules.INSTANCE.nextPrayer(
+                settings.day(now, 0).times, settings.day(now, 1).times, now);
+        return next == null ? -1 : next.getNext();
+    }
+
+    void settingsBackground(LinearLayout shell, PhoneStore settings) {
+        background(shell, settings, false, true);
     }
 
     void homeBackground(LinearLayout shell, PhoneStore settings) {
-        background(shell, settings, true);
+        background(shell, settings, true, false);
     }
 
-    private void background(LinearLayout shell, PhoneStore settings, boolean home) {
+    private void background(LinearLayout shell, PhoneStore settings, boolean home, boolean interior) {
         try {
-            boolean showArt = !home || settings.value("appearance.home-background").equals("true");
+            boolean showArt = !(home || interior) || settings.value("appearance.home-background").equals("true");
             String id = showArt ? settings.background() : "plain";
-            if (home && id.equals("miqat_signature") && !settings.customTheme()) {
-                shell.setBackgroundColor(a.ground);
+            if (id.equals("miqat_signature") && !settings.customTheme()) {
+                if (home) shell.setBackgroundColor(a.ground);
+                else {
+                    int prayer = signaturePrayer(settings);
+                    if (prayer >= 0) shell.setBackground(overlay(
+                            new tv.miqat.ui.Stillwater(a.ground, a.surface, a.accent, prayer),
+                            (a.ground & 0xffffff) | 0xb3000000));
+                }
                 return;
             }
             boolean artwork = !id.equals("plain");
@@ -95,7 +123,7 @@ final class PhoneAppearance {
                 scene = PhoneBackdrop.selected(a, settings, id, settings.value("appearance.theme"));
                 if (!custom) {
                     scene = overlay(scene, (a.ground & 0xffffff) | 0x66000000);
-                    if (home) scene = overlay(scene, (a.ground & 0xffffff) | 0xb3000000);
+                    if (home || interior) scene = overlay(scene, (a.ground & 0xffffff) | 0xb3000000);
                 }
             }
             double ambient = home ? tv.miqat.core.AppearanceLighting.INSTANCE.ambient(settings.number("appearance.lighting"),
@@ -105,7 +133,7 @@ final class PhoneAppearance {
                 scene = overlay(scene, tint);
             }
             if (custom && (artwork || ambient != 0))
-                scene = overlay(scene, PhoneTheme.artworkShade(settings.colors(), a.ground, home ? 0xd2 : 0x66));
+                scene = overlay(scene, PhoneTheme.artworkShade(settings.colors(), a.ground, home || interior ? 0xd2 : 0x66));
             shell.setBackground(scene);
         } catch (Exception unavailable) {
             android.util.Log.w("MiqatStyle", "Background unavailable", unavailable);

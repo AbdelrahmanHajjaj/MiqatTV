@@ -83,11 +83,12 @@ over HTTPS without changing the schedule. Old TVs trust the bundled USERTrust
 RSA root for that host (`service/trust/`, notice in
 `service/licenses/online-ca.txt`).
 
-On webOS 4 and later, the Adhan can play over a moving HDMI picture: Miqat lowers
-the HDMI element volume, or mutes it if that fails. Some TVs accept the change
-without changing the sound. Use **Mute HDMI**, then **Hide HDMI**, if the
-programme is still audible. Other TVs and inputs show a full-screen Adhan page;
-**Close** stops the Adhan and restores the input.
+The Adhan fills the screen with the selected background. Open **Settings →
+Adhan & reminders → Adhan screen** to choose the frame and when the screen
+closes. **Close** stops playback and restores the input.
+
+On webOS 4 and later, Miqat lowers the HDMI volume or mutes it if that fails.
+If the programme is still audible, use **Mute HDMI**, then **Hide HDMI**.
 
 Below webOS 4, Adhan volume sets the TV's absolute level (30% means 30/100).
 Afterwards Miqat restores the earlier level unless you changed it with the
