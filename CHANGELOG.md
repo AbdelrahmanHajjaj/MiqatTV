@@ -8,7 +8,7 @@ Nothing yet.
 ## v0.9.0
 
 - Miqat has a new look on phones and TVs, with redesigned widgets and a choice of mihrab or circle on the Adhan screen.
-- Automatic updates on Android now check every six hours.
+- Android checks for automatic updates every six hours. Phones wait until idle to install them.
 
 ## v0.8.1
 

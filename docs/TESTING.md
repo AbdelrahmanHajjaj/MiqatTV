@@ -118,6 +118,7 @@ prints `INSTRUMENTATION_CODE: -1` and a `PASS:` line.
 | `phone-ui -e map-network true` | Adds Qibla Map tab and live tiles. | Fine location, mock-location app-op, internet. |
 | `phone-size` (`-e orientation portrait\|landscape`) | Every 80–150% size in both languages, navigation geometry, digits. | Run per orientation and with enlarged OS text. |
 | `phone-journey` | First use, appearance, hosted widget bind/update and TV setup flow. | API 29+. |
+| `home-review -e capture true` | Bilingual ordinary and event-day Home, Settings tab, and upward swipes from the timer and Fajr on a short viewport. | Use a regular and a compact portrait emulator. |
 | `appearance-review -e capture true` | Bilingual demo TV preview, remote, prayer controls and offline compass screenshots. | Fine location and mock-location app-op on an emulator. |
 | `phone-tv-tab` | TV tab actions, tiles, demo TV, pairing/setup entry, saved-TV retention. | — |
 | `phone-controls` | Immediate numeric edits across controls and pages. | — |

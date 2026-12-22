@@ -153,7 +153,7 @@ final class PhoneRadioCheck {
             on(test, () -> checkRadioBindings(home, PopupState.IDLE, transportLabels));
             if (checkResume) checkStationPicker(test, home, arabic, initialStation, station, stations);
             int beforeStart = stationRequests.get();
-            on(test, () -> click(home, checkResume ? "radio.playback" : "radio.play"));
+            on(test, () -> click(home, "radio.play"));
             if (offline) {
                 recoverFromFailure(test, c, home, available, respond, transportLabels, data.text("phone_radio_failed", arabic));
                 return;
@@ -349,8 +349,8 @@ final class PhoneRadioCheck {
             respond.countDown();
             await(test, () -> PhoneRadio.status().equals("phone_radio_retrying"), 16000,
                     "Unavailable connection did not enter bounded retry");
-            on(test, () -> check(((Switch) popup(home, "radio.playback")).isChecked(),
-                    "A pending retry did not keep the playback switch on"));
+            on(test, () -> check(popup(home, "radio.pause").isShown(),
+                    "A pending retry lost the Pause action"));
             await(test, () -> PhoneRadio.status().equals("phone_radio_failed"), 85000,
                     "Radio kept retrying an unavailable stream");
             check(reconnects.get() >= 4, "Radio gave up before four automatic reconnects");
@@ -366,13 +366,12 @@ final class PhoneRadioCheck {
                 View quick = home.findViewById(android.R.id.content).findViewWithTag("phone.radio.quick");
                 check(failedStatus.contentEquals(status.getText())
                                 && popup(home, "radio.pause") == null
-                                && !((Switch) popup(home, "radio.playback")).isChecked()
                                 && quick.isEnabled() && transportLabels.get("radio.play").contentEquals(quick.getContentDescription()),
                         "Radio failure did not restore Play and explain why playback stopped");
             });
             available.set(true);
             playFromPopup(test, home, transportLabels, PopupState.FAILED, "A single Play did not reconnect the failed stream");
-            on(test, () -> click(home, "radio.playback"));
+            on(test, () -> click(home, "radio.stop"));
             await(test, () -> !PhoneRadio.hasSession() && radioNotice(c) == null, 5000,
                     "Turning playback off left the recovered radio session active");
         } finally {
@@ -651,8 +650,7 @@ final class PhoneRadioCheck {
     private static void checkRadioBindings(MainActivity home, PopupState state, Map<String, String> transportLabels) {
         Map<String, View> views = shownRadioBindings(home);
         boolean playing = state == PopupState.PLAYING;
-        check(views.get("radio.playback") instanceof Switch playback && playback.isChecked() == playing,
-                "Radio " + state + " must show Playback " + (playing ? "checked" : "unchecked"));
+        check(!views.containsKey("radio.playback"), "Duplicate Radio switch");
         String action = playing ? "radio.pause" : "radio.play";
         checkTransport(home, views.get(action), playing, transportLabels.get(action));
         for (var control : UiContract.INSTANCE.controls()) {

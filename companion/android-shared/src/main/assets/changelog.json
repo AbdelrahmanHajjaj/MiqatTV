@@ -11,8 +11,8 @@
      "ar": "تصميم جديد لميقات على الهاتف والتلفاز، مع أدوات محدّثة وإمكانية اختيار المحراب أو الدائرة لشاشة الأذان."
     },
     {
-     "en": "Automatic updates on Android now check every six hours.",
-     "ar": "عند تفعيل التحديث التلقائي، يتحقّق ميقات من التحديثات كل ست ساعات على أندرويد."
+     "en": "Android checks for automatic updates every six hours. Phones wait until idle to install them.",
+     "ar": "عند تفعيل التحديث التلقائي على أندرويد، يتحقّق ميقات من التحديثات كل ست ساعات وينتظر خمول الهاتف لتثبيتها."
     }
    ]
   }

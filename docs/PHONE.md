@@ -6,6 +6,12 @@ Miqat runs on Android 8 or later. Prayer times and the city catalog work offline
 To replace a debug-signed build, uninstall it first. Uninstalling clears local
 settings and imported audio. Updates signed with the same key keep your data.
 
+## Home
+
+The prayer table adapts to the available height above the navigation bar.
+On a shorter screen or with larger text, swipe up on the timer or prayer list
+to see the remaining rows. Tap **Settings** in the bottom bar or the gear on Home.
+
 ## Location
 
 Allow location access or choose a country and city. Confirm the location, then
@@ -163,9 +169,11 @@ link (sign-in required). **Check for updates** downloads and verifies a newer AP
 in the background after you select **Download and install**.
 Enable **Install updates automatically** to check every six hours and install
 newer releases. If you previously enabled automatic checks, turn this setting
-on to allow installation. Android can defer the check until the phone is awake
-and online. Automatic installation waits until Miqat is off screen and radio
-and prayer audio are idle. With notifications enabled, one quiet notification
+on to allow installation. Android can delay scheduled work until the phone is idle and online.
+Miqat waits for radio and prayer audio to stop and checks again that the phone
+is inactive before committing an automatic install. You can still start an
+update manually while using the phone. Android may require confirmation or
+a Google Play Protect scan, including when updating an existing installation. With notifications enabled, one quiet notification
 shows the target version during the update and confirms the installed version
 when it finishes. The changelog stays in About. If Android needs
 approval, open the update notification or **Check for updates** in About.

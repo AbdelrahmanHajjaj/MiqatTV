@@ -984,9 +984,10 @@ test('phone radio uses the canonical station catalog and playback actions',()=>{
   const {contract,stations}=generatePhone(platform);
   assert.deepEqual(stations,source);
   const actions=contract.actions.filter(a=>a.section==='radio');
-  assert.deepEqual(actions.map(a=>a.id).sort(),['radio.pause','radio.play','radio.playback','radio.resume','radio.station','radio.stop']);
+  const toggles=platform==='ios'?['radio.playback','radio.resume']:['radio.resume'];
+  assert.deepEqual(actions.map(a=>a.id).sort(),['radio.pause','radio.play','radio.station','radio.stop',...toggles].sort());
   assert.deepEqual(actions.find(a=>a.id==='radio.station').choices,source.map(s=>s.id));
-  for (const id of ['radio.playback','radio.resume']) assert.equal(actions.find(a=>a.id===id).kind,'toggle');
+  for (const id of toggles) assert.equal(actions.find(a=>a.id===id).kind,'toggle');
  }
 });
 

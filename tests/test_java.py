@@ -52,7 +52,7 @@ class JavaChecks(unittest.TestCase):
              "prayer.adhan-fajr|prayer.adhan-fajr|adhan-prayers", '() -> open("adhan-prayers")', 'adhan-prayers")',
              '() -> open("unreachable-prayers")'),
             ("phone", "companion/android/src/main/java/tv/miqat/companion", "PhoneRadioUi.java",
-             "radio.playback|radio.playback|", 'playback = a.views.toggle(', ';', 'playback = new Switch(a);'),
+             "radio.stop|radio.stop|", 'stop.setTag(PhoneControls.id("radio.stop", Widget.BUTTON))', ';', ''),
             ("phone", "companion/android/src/main/java/tv/miqat/companion", "PhoneRadioUi.java",
              "radio.resume|radio.resume|", 'a.views.toggle(body, a.t("phone_radio_resume_after_adhan"),',
              '.setTag(resumeId);', ''),

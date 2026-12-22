@@ -32,7 +32,7 @@ public final class CompanionCheck extends Instrumentation {
     String updateRecovery = "";
     boolean updateInstall, updateInstalled, updateBackground, updateApproval, updateOptOut, manualExport;
     boolean guidedCleanup;
-    boolean tvTabOnly, appearanceReview;
+    boolean tvTabOnly, appearanceReview, homeReview;
     String radio = "";
     boolean journey,
             customCheck,
@@ -91,6 +91,7 @@ public final class CompanionCheck extends Instrumentation {
         updateApproval = suite.equals("update-approval");
         updateOptOut = suite.equals("update-opt-out");
         guidedCleanup = suite.equals("guided-tv-cleanup");
+        homeReview = suite.equals("home-review");
         appearanceReview = suite.equals("appearance-review");
         tvTabOnly = suite.equals("phone-tv-tab");
         locationApprox = suite.equals("phone-location-approx");
@@ -127,6 +128,12 @@ public final class CompanionCheck extends Instrumentation {
             if (manualExport) {
                 InstallationCheck.recreatedManualExport(this);
                 result.putString("stream", "PASS: offline phone exported the selected TV APK through both document pickers after recreation\n");
+                finish(-1, result);
+                return;
+            }
+            if (homeReview) {
+                verifyAppearance();
+                result.putString("stream", "PASS: bilingual Home gestures and navigation\n");
                 finish(-1, result);
                 return;
             }
@@ -521,12 +528,12 @@ public final class CompanionCheck extends Instrumentation {
                     a.getWindow().getDecorView().findViewWithTag("navigation") != null,
                     "Floating navigation missing on main destination " + destination);
             View decor = a.getWindow().getDecorView();
-            for (String tag : new String[] {"nav.prayers", "qibla.open", "nav.tvs", "widgets.open"}) {
+            for (String tag : new String[] {"nav.prayers", "qibla.open", "nav.tvs", "widgets.open", "nav.phone-settings"}) {
                 View entry = decor.findViewWithTag(tag);
                 check(entry != null && entry.isEnabled(), "Main destination unavailable " + tag);
                 check(entry.isSelected() == tag.equals("nav." + destination), "Wrong active destination " + tag);
             }
-            String action = destination.equals("phone-settings") ? "navigation.back" : "nav.phone-settings";
+            String action = destination.equals("phone-settings") ? "navigation.back" : "phone.settings.shortcut";
             check(decor.findViewWithTag(action) != null, "Missing settings toolbar action " + action);
         }
         for (String destination : new String[] {"overview", "settings", "pair"}) {
@@ -978,6 +985,10 @@ public final class CompanionCheck extends Instrumentation {
                 prefs.edit().putString("language", lang).putBoolean("show-demo", true).commit();
                 MainActivity a = LiveUiCheck.launch(this);
                 try {
+                    if (homeReview) {
+                        PhoneHomeCheck.review(this, a);
+                        continue;
+                    }
                     PhoneUiCheck.on(this, () -> {
                         a.tab("tvs");
                         a.body.findViewWithTag("tv.demo.0").performClick();

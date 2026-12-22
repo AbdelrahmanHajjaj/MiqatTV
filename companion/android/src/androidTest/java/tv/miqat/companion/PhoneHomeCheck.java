@@ -3,6 +3,7 @@ package tv.miqat.companion;
 import android.app.Instrumentation;
 import android.icu.util.IslamicCalendar;
 import android.view.View;
+import android.view.MotionEvent;
 import android.widget.TextView;
 
 import org.json.JSONArray;
@@ -116,7 +117,7 @@ final class PhoneHomeCheck {
         if (test instanceof CompanionCheck && ((CompanionCheck) test).captures) review(test, a);
     }
 
-    private static void review(Instrumentation test, MainActivity a) throws Exception {
+    static void review(Instrumentation test, MainActivity a) throws Exception {
         PhoneStore saved = PhoneStore.read(a);
         android.content.SharedPreferences prefs = PhoneStore.preferences(a);
         boolean hadComplete = prefs.contains("onboarding-complete");
@@ -147,8 +148,22 @@ final class PhoneHomeCheck {
             String language = a.ar ? "ar" : "en";
             renderReview(test, a, fixture, 5, 11);
             PhoneUiCheck.capture(test, a, language + "-approved-home-ordinary", true);
+            PhoneUiCheck.on(test, () -> {
+                checkHomeSwipe(a, "phone.countdown");
+                checkHomeSwipe(a, "phone.prayer.fajr");
+                View settings = a.contentRoot.findViewWithTag("nav.phone-settings");
+                PhoneUiCheck.check(settings != null && settings.isShown(), "Missing Settings tab");
+                settings.performClick();
+                PhoneUiCheck.check(a.page.equals("phone-settings")
+                        && a.contentRoot.findViewWithTag("nav.phone-settings").isSelected(), "Settings tab did not open");
+                a.tab("prayers");
+            });
             renderReview(test, a, fixture, 11, 9);
             PhoneUiCheck.capture(test, a, language + "-approved-home-arafah", true);
+            PhoneUiCheck.on(test, () -> {
+                checkHomeSwipe(a, "phone.countdown");
+                checkHomeSwipe(a, "phone.prayer.fajr");
+            });
             PhoneUiCheck.on(test, () -> {
                 a.body.findViewWithTag("phone.hijri.event").performClick();
                 a.phoneUi.home.stop();
@@ -168,6 +183,33 @@ final class PhoneHomeCheck {
                 a.render();
             });
         }
+    }
+
+    private static void checkHomeSwipe(MainActivity a, String tag) {
+        a.scroll.scrollTo(0, 0);
+        if (!a.scroll.canScrollVertically(1)) {
+            View table = a.body.findViewWithTag("phone.prayers");
+            android.graphics.Rect visible = new android.graphics.Rect();
+            PhoneUiCheck.check(table.getGlobalVisibleRect(visible) && visible.height() == table.getHeight(),
+                    "Prayer timetable clipped above the navigation bar");
+            return;
+        }
+        View target = a.body.findViewWithTag(tag);
+        android.graphics.Rect bounds = new android.graphics.Rect();
+        PhoneUiCheck.check(target != null && target.getGlobalVisibleRect(bounds), "Missing " + tag);
+        View root = a.getWindow().getDecorView();
+        int[] origin = new int[2];
+        root.getLocationInWindow(origin);
+        long start = android.os.SystemClock.uptimeMillis();
+        for (int i = 0; i <= 7; i++) {
+            int action = i == 0 ? MotionEvent.ACTION_DOWN : i == 7 ? MotionEvent.ACTION_UP : MotionEvent.ACTION_MOVE;
+            MotionEvent event = MotionEvent.obtain(start, start + i * 30L, action,
+                    bounds.centerX() - origin[0], bounds.centerY() - origin[1] - a.views.dp(Math.min(i, 5) * 16), 0);
+            root.dispatchTouchEvent(event);
+            event.recycle();
+        }
+        PhoneUiCheck.check(a.page.equals("prayers") && a.scroll.getScrollY() > 0, "Home swipe failed on " + tag);
+        a.scroll.scrollTo(0, 0);
     }
 
     private static void renderReview(

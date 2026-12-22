@@ -30,6 +30,7 @@ public final class UpdateJob extends JobService {
     public interface Preferences {
         boolean automaticUpdatesEnabled();
         boolean updatePlaybackActive();
+        default boolean waitForIdlePhone() { return false; }
     }
 
     public interface AutomaticNotifications {
@@ -153,6 +154,8 @@ public final class UpdateJob extends JobService {
         }
         if (queued != null && (!extras.containsKey("code") || sameCandidate(queued.getExtras(), extras))) return true;
         JobInfo.Builder request = builder(context, MANUAL, extras);
+        // Expedited jobs cannot carry an idle constraint. Manual installs stay immediate.
+        if (idleTransfer(context, MANUAL, extras)) return schedule(scheduler, request.build());
         if (Build.VERSION.SDK_INT >= 31 && schedule(scheduler, request.setExpedited(true).build())) return true;
         return schedule(scheduler, builder(context, MANUAL, extras).setMinimumLatency(0).build());
     }
@@ -192,8 +195,14 @@ public final class UpdateJob extends JobService {
                     && !waitingForSlot(params.getExtras(), System.currentTimeMillis()));
     }
 
+    private static boolean idleTransfer(Context context, int id, PersistableBundle extras) {
+        return id == MANUAL && automatic(extras)
+                && ((Preferences) context.getApplicationContext()).waitForIdlePhone();
+    }
+
     private static JobInfo.Builder builder(Context context, int id, PersistableBundle extras) {
         return new JobInfo.Builder(id, new ComponentName(context, UpdateJob.class))
+                .setRequiresDeviceIdle(idleTransfer(context, id, extras))
                 .setRequiredNetworkType(JobInfo.NETWORK_TYPE_ANY).setPersisted(true).setExtras(extras);
     }
 
@@ -303,7 +312,10 @@ public final class UpdateJob extends JobService {
     }
 
     private boolean busy() {
-        return UpdateVisits.visible() || ((Preferences) getApplication()).updatePlaybackActive();
+        Preferences app = (Preferences) getApplication();
+        // A wake-up can race the scheduler's stop callback while the APK is being verified.
+        return UpdateVisits.visible() || app.updatePlaybackActive()
+                || app.waitForIdlePhone() && getSystemService(android.os.PowerManager.class).isInteractive();
     }
 
     private void stage(JobParameters params, Thread worker, AboutUpdates.Result update, UpdateNotifications.Labels labels)

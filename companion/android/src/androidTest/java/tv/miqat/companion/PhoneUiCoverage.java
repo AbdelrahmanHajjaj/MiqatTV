@@ -40,7 +40,7 @@ final class PhoneUiCoverage {
             "phone.test.cancel", "tests.cancel");
     private static final Set<String> STRUCTURAL_TAGS = Set.of(
             "navigation.group", "location.fields", "screen.actions", "calendar.selected-day",
-            "navigation", "navigation.back", "nav.prayers", "qibla.open", "widgets.open", "nav.tvs", "nav.phone-settings",
+            "navigation", "navigation.back", "nav.prayers", "qibla.open", "widgets.open", "nav.tvs", "nav.phone-settings", "phone.settings.shortcut",
             "section.calculation", "section.audio", "section.fasting", "section.permissions",
             "section.appearance", "section.widgets",
             "calendar.grid", "calendar.previous", "calendar.next",
