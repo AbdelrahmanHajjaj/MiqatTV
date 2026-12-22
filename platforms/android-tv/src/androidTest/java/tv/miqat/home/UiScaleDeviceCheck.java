@@ -319,6 +319,15 @@ final class UiScaleDeviceCheck {
         }
     }
 
+    /** Every mark above and below the Quran verse stays inside its view. */
+    private static void verseFits(View view) {
+        if (view instanceof android.widget.TextView && ((android.widget.TextView) view).getText().toString().replace('\n', ' ').equals(SacredText.PRAYER_VERSE.replace('\n', ' '))) {
+            android.widget.TextView verse = (android.widget.TextView) view;
+            check(verse.getLayout() != null && verse.getLayout().getHeight() <= verse.getHeight(), "The Quran verse is not clipped");
+        }
+        if (view instanceof ViewGroup) for (int i = 0; i < ((ViewGroup) view).getChildCount(); i++) verseFits(((ViewGroup) view).getChildAt(i));
+    }
+
     private static void pageBounds(Screen screen, int size) {
         check(Math.abs(screen.root.getScaleX() - size / 100f) < 0.001, "Per-screen scale matches the shared preference");
         View background = size == 100 ? screen.root : (View) screen.root.getParent();
@@ -342,6 +351,7 @@ final class UiScaleDeviceCheck {
             check(content.getChildAt(1).getTop() > header.getBottom(), "Home body clears its measured header");
         }
         if (screen instanceof MainActivity) {
+            verseFits(screen.root);
             for (String field : new String[] {"cellName", "cellTime"}) for (android.widget.TextView label : (android.widget.TextView[]) UiContractDeviceCheck.field(screen, field)) {
                 if (label == null) continue;
                 check(label.getLayout() != null && label.getLayout().getEllipsisCount(0) == 0, "Large Home prayer labels and times must fit");

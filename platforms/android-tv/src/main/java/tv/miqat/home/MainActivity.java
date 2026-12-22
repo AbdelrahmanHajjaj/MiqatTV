@@ -342,6 +342,7 @@ public class MainActivity extends Screen implements tv.miqat.companion.about.Upd
         verse.setText(SacredText.PRAYER_VERSE.replace('\n', ' '));
         verse.setTextDirection(View.TEXT_DIRECTION_RTL);
         verse.setGravity(Gravity.CENTER);
+        verse.setIncludeFontPadding(false);
         place(verse, margin, 570, width, 98);
 
         java.util.Arrays.fill(cell, null);
