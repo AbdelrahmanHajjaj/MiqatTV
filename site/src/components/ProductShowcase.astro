@@ -1,11 +1,13 @@
 ---
 import { Image } from 'astro:assets';
 import type { ImageMetadata } from 'astro';
-import { signatureRidges } from '../../../shared/design/background-art.mjs';
 import type { Lang } from '../lib/text';
-import { LG_ASSET, REPO, RELEASE_TAG } from '../lib/site';
+import { BASE, LG_ASSET, REPO, RELEASE_TAG } from '../lib/site';
+import { DAY, dayTime } from '../lib/day';
 import pairEn from '../assets/prayer-pair-en.png';
 import pairAr from '../assets/prayer-pair-ar.png';
+import posterEn from '../assets/film-poster-en.webp';
+import posterAr from '../assets/film-poster-ar.webp';
 
 const widgetArt = import.meta.glob('../../../companion/android/src/main/res/drawable{,-ar}-nodpi/widget_preview_*.png',
   { eager: true, import: 'default' }) as Record<string, ImageMetadata>;
@@ -13,126 +15,153 @@ const widgetArt = import.meta.glob('../../../companion/android/src/main/res/draw
 interface Props { lang: Lang }
 const { lang } = Astro.props;
 const ar = lang === 'ar';
+const tr = (en: string, arabic: string) => ar ? arabic : en;
 const widget = (name: string) => widgetArt[`../../../companion/android/src/main/res/drawable${ar ? '-ar' : ''}-nodpi/widget_preview_${name}.png`];
-const fullSize = ar ? 'افتح اللقطة بالحجم الكامل' : 'Open full-size screenshot';
 const sources = import.meta.glob('../../../docs/screenshots/*.png', { eager: true, import: 'default' }) as Record<string, ImageMetadata>;
-const extra = import.meta.glob('../assets/android-*.png', { eager: true, import: 'default' }) as Record<string, ImageMetadata>;
+const extra = import.meta.glob('../assets/{android-*.png,day/*.webp}', { eager: true, import: 'default' }) as Record<string, ImageMetadata>;
 const shot = (name: string) => {
-  const source = sources[`../../../docs/screenshots/${name}-${lang}.png`] ?? extra[`../assets/${name}-${lang}.png`];
+  const source = sources[`../../../docs/screenshots/${name}-${lang}.png`] ?? extra[`../assets/${name}-${lang}.png`]
+    ?? extra[`../assets/day/${name}-${lang}.webp`];
   if (!source) throw new Error(`Missing product screenshot: ${name}-${lang}`);
   return source;
 };
-const L = ar ? {
-  companionTitle: 'تحكّم بميقات على التلفاز من هاتفك', companionIntro: 'ثبّت ميقات وحدّثه على التلفاز، وغيّر مظهره وشغّل إذاعة القرآن من تطبيق الهاتف.',
-  companionGuide: 'الإعداد والربط',
-
-  iosAvailability: 'قريبًا',
-  guide: 'دليل التثبيت', releases: 'ملاحظات الإصدار وكل التنزيلات',
-  downloads: [
-    ['miqat-phone.apk', 'هاتف أندرويد', 'مواقيت الصلاة، وتذكيرات الصيام، وإذاعة القرآن، والتحكّم بالتلفاز.', 'تنزيل لأندرويد', 'docs/PHONE.md'],
-    ['miqat.apk', 'Android TV / Google TV', 'مواقيت الصلاة وتطبيقاتك المفضّلة على شاشة التلفاز الرئيسية.', 'تنزيل لأندرويد TV', 'docs/ANDROID-SETUP.md'],
-    [LG_ASSET, 'LG webOS', 'مواقيت الصلاة والأذان وإذاعة القرآن على تلفاز LG.', 'تنزيل لتلفاز LG', 'docs/WEBOS.md'],
-  ],
-} : {
-  companionTitle: 'Control Miqat on TV from your phone', companionIntro: 'Install and update Miqat on your TV, choose its look and control Quran radio from the phone app.',
-  companionGuide: 'Setup and pairing',
-
-  iosAvailability: 'Coming soon',
-  guide: 'Installation guide', releases: 'Release notes & all downloads',
-  downloads: [
-    ['miqat-phone.apk', 'Android phone', 'Prayer times, fasting reminders, Quran radio and TV controls.', 'Download for Android', 'docs/PHONE.md'],
-    ['miqat.apk', 'Android TV / Google TV', 'Prayer times and your favourite apps on the TV Home screen.', 'Download for Android TV', 'docs/ANDROID-SETUP.md'],
-    [LG_ASSET, 'LG webOS', 'Prayer times, Adhan and Quran radio on your LG TV.', 'Download for LG', 'docs/WEBOS.md'],
-  ],
-};
-const devices = [
-  {
-    id: 'phone', title: ar ? 'الهاتف' : 'Phone',
-    screens: [
-      ['phone-home', 'Home', 'الرئيسية', 'Follow the countdown and see all of today’s prayer times.', 'تابع العدّ التنازلي ومواقيت صلوات اليوم.'],
-      ['phone-calendar', 'Calendar', 'التقويم', 'Choose a Hijri date to see its prayer times and occasions.', 'اختر يومًا في التقويم الهجري لعرض مواقيت الصلاة والمناسبات.'],
-      ['phone-qibla', 'Qibla', 'القبلة', 'Follow the Kaaba marker to find the Qibla.', 'اتبع رمز الكعبة لمعرفة اتجاه القبلة.'],
-      ['phone-prayer', 'Alerts', 'التنبيهات', 'Choose the Adhan, a short tone or silence for each prayer.', 'اختر الأذان أو نغمة قصيرة أو الصمت لكل صلاة.'],
-    ],
-  },
-  {
-    id: 'tv', title: ar ? 'التلفاز' : 'TV',
-    screens: [
-      ['android-home', 'Home', 'الرئيسية', 'Keep prayer times beside your favourite apps on Android TV and Google TV.', 'شاهد مواقيت الصلاة بجوار تطبيقاتك المفضّلة على تلفاز أندرويد أو جوجل.'],
-      ['android-radio', 'Quran radio', 'إذاعة القرآن', 'Listen to Quran radio with the screen on or off.', 'استمع إلى إذاعة القرآن حتى عند إطفاء الشاشة.'],
-      ['android-settings', 'Settings', 'الإعدادات', 'Adjust the calculation method and prayer times for your city.', 'اضبط طريقة الحساب ومواقيت الصلاة لمدينتك.'],
-      ['lg-home', 'LG webOS', 'LG webOS', 'See the next prayer and switch between inputs on LG webOS.', 'تابع موعد الصلاة القادمة وتنقّل بين المداخل على تلفاز إل جي.'],
-    ],
-  },
+const themes = Object.values(import.meta.glob('../../../shared/design/assets/themes/*.json', { eager: true, import: 'colors' }) as Record<string, Record<string, string>>);
+const fullSize = tr('Open full-size screenshot', 'افتح اللقطة بالحجم الكامل');
+const first = 'maghrib';
+const phone = [
+  ['phone-home', 'Today', 'اليوم', 'The countdown, the date and every prayer time.', 'العدّ التنازلي والتاريخ وكل المواقيت.'],
+  ['phone-calendar', 'Hijri calendar', 'التقويم الهجري', 'Pick a day to see its times and occasions.', 'اختر يومًا لترى مواقيته ومناسباته.'],
+  ['phone-qibla', 'Qibla', 'القبلة', 'Follow the Kaaba marker, even offline.', 'اتبع رمز الكعبة، حتى دون إنترنت.'],
+  ['phone-prayer', 'Alerts', 'التنبيهات', 'Adhan, a short tone or silence for each prayer.', 'أذان أو نغمة قصيرة أو صمت لكل صلاة.'],
+  ['phone-fasting', 'Fasting', 'الصيام', 'Reminders the day before, at suhoor and at iftar.', 'تذكير في اليوم السابق وعند السحور والإفطار.'],
+  ['phone-style', 'Themes', 'السمات', 'Choose a theme or make your own.', 'اختر سمة أو صمّم سمتك.'],
+  ['phone-radio', 'Quran radio', 'إذاعة القرآن', 'One tap joins the live broadcast.', 'لمسة واحدة وتستمع إلى البث المباشر.'],
 ];
-const ridges = signatureRidges().map(row => '0,480 ' + row.map((y,x) => x*4+','+y/10).join(' ') + ' 1280,480');
-const screenLabel = ar ? 'شاهد اللقطات' : 'See screenshots';
-const get = ar ? 'تحميل ميقات' : 'Download Miqat';
+const tv = [
+  ['android-home', 'Home', 'الرئيسية', 'Prayer times beside your favourite apps on Android TV and Google TV.', 'مواقيت الصلاة بجوار تطبيقاتك المفضّلة على تلفاز أندرويد أو جوجل.'],
+  ['android-adhan', 'Adhan', 'الأذان', 'When it’s time to pray, the Adhan plays over what you’re watching.', 'عند دخول وقت الصلاة يُرفع الأذان فوق ما تشاهده.'],
+  ['android-today', 'Today & Qibla', 'اليوم والقبلة', 'See the whole day and which way to face from your living room.', 'شاهد مواقيت اليوم كاملة واتجاه القبلة من غرفة المعيشة.'],
+  ['android-radio', 'Quran radio', 'إذاعة القرآن', 'Listen to Quran radio with the screen on or off.', 'استمع إلى إذاعة القرآن حتى عند إطفاء الشاشة.'],
+  ['lg-home', 'LG webOS', 'LG webOS', 'The same Home on your LG TV, with quick access to your inputs.', 'الشاشة نفسها على تلفاز إل جي، مع وصول سريع إلى المداخل.'],
+];
+const downloads = [
+  ['miqat-phone.apk', tr('Android phone', 'هاتف أندرويد'), tr('Prayer times, Qibla, widgets, Quran radio and TV controls.', 'مواقيت الصلاة والقبلة والأدوات وإذاعة القرآن والتحكّم بالتلفاز.'), tr('Download for Android', 'تنزيل لأندرويد'), 'docs/PHONE.md'],
+  ['miqat.apk', 'Android TV / Google TV', tr('Prayer times and your favourite apps on the TV Home screen.', 'مواقيت الصلاة وتطبيقاتك المفضّلة على شاشة التلفاز الرئيسية.'), tr('Download for Android TV', 'تنزيل لأندرويد TV'), 'docs/ANDROID-SETUP.md'],
+  [LG_ASSET, 'LG webOS', tr('Prayer times, Adhan and Quran radio on your LG TV.', 'مواقيت الصلاة والأذان وإذاعة القرآن على تلفاز LG.'), tr('Download for LG', 'تنزيل لتلفاز LG'), 'docs/WEBOS.md'],
+];
+const get = tr('Download Miqat', 'تحميل ميقات');
 const guide = (path: string) => REPO + '/blob/main/' + path;
 const asset = (file: string) => REPO + '/releases/download/' + RELEASE_TAG + '/' + file;
 ---
 <section class="dawn" aria-labelledby="title">
-  <svg class="horizon" aria-hidden="true" viewBox="0 0 1280 480" preserveAspectRatio="none">
-    {ridges.map((points,i) => <polygon points={points} fill={['#305659','#204749','#123638','#06282d'][i]} opacity={[.56,.82,.94,1][i]} />)}
-  </svg>
-  <div class="sky" aria-hidden="true">{Array.from({length:42},(_,i) => <i style={'left:'+i*233%100+'%;top:'+i*37%76+'%;animation-delay:-'+i%8+'s'} />)}</div>
+  <div class="skies" aria-hidden="true">
+    {DAY.map(({ id }) => <img class={'day-' + id} src={BASE + 'sky/' + id + '.svg'} alt="" width="1280" height="720" decoding="async"/>)}
+  </div>
   <div class="product-hero wrap">
     <div class="hero-copy">
-      <p class="eyebrow"><span class="sun" aria-hidden="true"></span>{ar?'مواقيت الصلاة والأذان':'Prayer times & Adhan'}</p>
-      <h1 id="title">{ar?'يومك مع ميقات':'Your day,'}<em>{ar?'صلاةً بعد صلاة':'prayer by prayer.'}</em></h1>
-      <p class="intro">{ar?'اعرف كم بقي على الصلاة، واستمع إلى الأذان على هاتفك أو تلفاز البيت، حتى دون اتصال بالإنترنت.':'See how long until the next prayer and hear the Adhan on your phone or TV, even when you’re offline.'}</p>
-      <div class="actions"><a class="primary" href="#get-miqat">{get}<svg width="20" height="20" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 3v13m-6-6 6 6 6-6M4 16v5h16v-5"/></svg></a><a class="text-link" href="#screens">{screenLabel}</a></div>
+      <h1 id="title">{tr('Your day,', 'يومك مع ميقات')} <em>{tr('prayer by prayer.', 'صلاةً بعد صلاة')}</em></h1>
+      <p class="intro">{tr('See how long until the next prayer and hear the Adhan on your phone or TV, even when you’re offline.', 'اعرف كم بقي على الصلاة، واستمع إلى الأذان على هاتفك أو تلفاز البيت، حتى دون اتصال بالإنترنت.')}</p>
+      <div class="actions"><a class="primary" href="#get-miqat">{get}<svg width="20" height="20" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 3v13m-6-6 6 6 6-6M4 16v5h16v-5"/></svg></a><a class="text-link" href="#film">{tr('Watch the demo', 'شاهد العرض')}</a></div>
     </div>
+    <fieldset class="day">
+      <legend class="visually-hidden">{tr('See Miqat at each prayer', 'شاهد ميقات عند كل صلاة')}</legend>
+      <div class="day-row">
+        {DAY.map(({ id, en, ar: arabic, time, half }) => <>
+          <input class="visually-hidden" type="radio" name="day" id={'at-' + id} checked={id === first}/>
+          <label for={'at-' + id}><b>{ar ? arabic : en}</b><span>{dayTime(time, half, ar)}</span></label>
+        </>)}
+        <button class="day-pause" type="button" hidden aria-pressed="false" aria-label={tr('Pause the changing sky', 'أوقف تغيّر السماء')}>
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path class="pause" d="M7 5h4v14H7zM13 5h4v14h-4z"/><path class="play" d="M8 5l11 7-11 7z"/></svg>
+        </button>
+      </div>
+    </fieldset>
     <div class="hero-devices">
-      <div class="hero-tv"><div class="screen"><Image src={shot('android-home')} alt={ar?'ميقات على تلفاز أندرويد':'Miqat on Android TV'} widths={[640,960,1440]} sizes="(max-width: 850px) 88vw, 52vw" loading="eager" format="webp"/></div></div>
-      <Image class="hero-phone" src={shot('phone-home')} alt={ar?'ميقات على الهاتف':'Miqat on Android phone'} widths={[240,420,640]} sizes="(max-width: 850px) 22vw, 13vw" loading="eager" format="webp"/>
+      <div class="hero-tv"><div class="screen">
+        {DAY.map(({ id, en, ar: arabic }) => <Image class={'day-' + id} src={shot('tv-' + id)} alt={tr(`Miqat on Android TV before ${en}`, `ميقات على تلفاز أندرويد قبل ${arabic}`)} widths={[640,960,1440,1920]} sizes="(max-width: 900px) 92vw, 960px" loading={id === first ? 'eager' : 'lazy'} fetchpriority={id === first ? 'high' : 'low'} format="webp"/>)}
+      </div></div>
+      <div class="hero-phone">
+        {DAY.map(({ id, en, ar: arabic }) => <Image class={'day-' + id} src={shot('phone-' + id)} alt={tr(`Miqat on an Android phone before ${en}`, `ميقات على هاتف أندرويد قبل ${arabic}`)} widths={[240,420,640]} sizes="(max-width: 900px) 26vw, 230px" loading={id === first ? 'eager' : 'lazy'} format="webp"/>)}
+      </div>
     </div>
   </div>
   <div class="product-rail wrap">{(ar?['مجاني ومفتوح المصدر','بلا إعلانات','لا يحتاج إلى حساب','بالعربية والإنجليزية']:['Free & open source','No ads','No account needed','Arabic & English']).map(label=><span>{label}</span>)}</div>
 </section>
+<section class="film wrap" id="film" aria-labelledby="film-title">
+  <h2 id="film-title">{tr('Half a minute with Miqat', 'نصف دقيقة مع ميقات')}</h2>
+  <video controls muted loop playsinline preload="none" width="1600" height="900" poster={(ar ? posterAr : posterEn).src}
+    aria-label={tr('Silent demo: a day on the phone and TV, the Maghrib Adhan, the calendar, Qibla, radio, light mode and widgets', 'عرض صامت: يوم على الهاتف والتلفاز، وأذان المغرب، والتقويم والقبلة والإذاعة والوضع الفاتح والأدوات')}>
+    <source src={`${BASE}film/miqat-${lang}.mp4`} type="video/mp4"/>
+  </video>
+</section>
 <section class="gallery" id="screens">
+  <div class="wrap section-head" id="phone">
+    <h2>{tr('Everything for your prayers, in your pocket', 'كل ما تحتاجه لصلاتك في جيبك')}</h2>
+  </div>
+  <ul class="phone-row" tabindex="0" aria-label={tr('Phone screens', 'شاشات الهاتف')}>
+    {phone.map(([file, en, arabic, copy, desc]) => <li>
+      <a class={'device-image ' + file} href={shot(file).src} target="_blank" rel="noreferrer" aria-label={tr(en, arabic) + ' · ' + fullSize}>
+        <Image src={shot(file)} alt={tr(en, arabic)} widths={[320,540,720]} sizes="270px" format="webp" quality={90}/>
+      </a>
+      <h3>{tr(en, arabic)}</h3><p>{tr(copy, desc)}</p>
+    </li>)}
+  </ul>
+</section>
+<section class="looks" aria-labelledby="looks-title">
   <div class="wrap">
-    <p class="eyebrow">{ar?'استكشف ميقات':'Explore Miqat'}</p>
-    <h2>{ar?'من هاتفك إلى شاشة البيت':'From your phone to the big screen'}</h2>
-    <div class="devices">
-      {devices.map(({id,title,screens}) => <fieldset id={id}>
-        <legend>{title}</legend>
-        <div class="picker">
-        {screens.map(([file,en,arabic,copy,desc],index) =>
-          <>
-            <input class="visually-hidden" type="radio" name={id} id={file} checked={index===0}/>
-            <label for={file}>{ar?arabic:en}</label>
-            <figure>
-              <a class={'device-image '+file} href={shot(file).src} target="_blank" rel="noreferrer" aria-label={title+' · '+(ar?arabic:en)+' · '+fullSize}>
-                <Image src={shot(file)} alt={ar?arabic:en} widths={id==='phone'?[320,540,720]:[640,960,1440]} sizes={id==='phone'?'260px':'(max-width: 850px) 90vw, 60vw'} format="webp" quality={90}/>
-              </a>
-              <figcaption>{ar?desc:copy}</figcaption>
-            </figure>
-          </>)}
-        </div>
-      </fieldset>)}
+    <div class="looks-copy">
+      <h2 id="looks-title">{tr('Light or dark, it’s yours', 'فاتح أو داكن، كما تحب')}</h2>
+      <p class="intro">{tr('Follow your phone’s light and dark mode, pick a theme, or mix your own colours. The sky still changes with every prayer.', 'اتبع وضع هاتفك الفاتح أو الداكن، أو اختر سمة، أو امزج ألوانك. وتبقى السماء تتغيّر مع كل صلاة.')}</p>
     </div>
-    <section class="widget" aria-labelledby="widgets-title">
-      <p class="eyebrow">{ar?'أدوات أندرويد':'Android widgets'}</p>
-      <h2 id="widgets-title">{ar?'مواقيت الصلاة على شاشتك الرئيسية':'Prayer times on your home screen'}</h2>
-      <div class="widget-collection">
-        <Image src={widget('circle')} alt={ar?'عدّ تنازلي دائري مع التاريخ الهجري':'Circular countdown with Hijri date'} format="webp" quality={96}/>
-        <div class="prayer-pair">
-          <Image src={ar?pairAr:pairEn} widths={[620,1040,1500]} sizes="(max-width: 740px) 90vw, 420px" format="webp" quality={96}
-            alt={ar?'الظهر والعصر والوقت المتبقي والتاريخ الهجري':'Dhuhr and Asr with countdown and Hijri date'}/>
-          <Image src={widget('strip')} alt={ar?'شريط مواقيت اليوم':'Horizontal prayer schedule'} format="webp" quality={96}/>
-        </div>
-        <Image src={widget('day')} alt={ar?'جدول اليوم مع العدّ التنازلي':'Daily schedule with next prayer countdown'} format="webp" quality={96}/>
+    <div class="compare" style="--at:50%">
+      <Image src={shot('phone-maghrib')} alt={tr('Miqat Home in dark mode', 'الشاشة الرئيسية في الوضع الداكن')} widths={[420,640,900]} sizes="330px" format="webp"/>
+      <Image class="compare-light" src={shot('phone-light')} alt={tr('Miqat Home in light mode', 'الشاشة الرئيسية في الوضع الفاتح')} widths={[420,640,900]} sizes="330px" format="webp"/>
+      <input type="range" min="0" max="100" value="50" aria-label={tr('Compare dark and light', 'قارن بين الداكن والفاتح')}/>
+    </div>
+    <div class="swatches">
+      <div aria-hidden="true">{themes.map(colors => <i style={`--ground:${colors['lapis-900']};--dial:${colors['gold-400']}`}></i>)}</div>
+      <p>{tr(`${themes.length} more themes, each in light and dark.`, 'وسمات أخرى كثيرة، لكل منها نسخة فاتحة وداكنة.')}</p>
+    </div>
+  </div>
+</section>
+<section class="big-screen">
+  <div class="wrap">
+    <fieldset id="tv">
+      <legend><h2>{tr('And on the big screen at home', 'وعلى الشاشة الكبيرة في البيت')}</h2></legend>
+      <div class="picker">
+        {tv.map(([file, en, arabic, copy, desc], index) => <>
+          <input class="visually-hidden" type="radio" name="tv" id={file} checked={index === 0}/>
+          <label for={file}>{tr(en, arabic)}</label>
+          <figure>
+            <a class={'device-image ' + file} href={shot(file).src} target="_blank" rel="noreferrer" aria-label={tr(en, arabic) + ' · ' + fullSize}>
+              <Image src={shot(file)} alt={tr(en, arabic)} widths={[640,960,1440,1920]} sizes="(max-width: 900px) 92vw, 1040px" format="webp" quality={90}/>
+            </a>
+            <figcaption>{tr(copy, desc)}</figcaption>
+          </figure>
+        </>)}
       </div>
-    </section>
+    </fieldset>
+  </div>
+</section>
+<section class="widget wrap" aria-labelledby="widgets-title">
+  <h2 id="widgets-title">{tr('Prayer times on your home screen', 'مواقيت الصلاة على شاشتك الرئيسية')}</h2>
+  <p class="intro">{tr('Android widgets in any size. Stretch one and it shows more.', 'أدوات أندرويد بأي حجم. كبّر الأداة لتعرض المزيد.')}</p>
+  <div class="widget-collection">
+    <Image src={widget('circle')} alt={tr('Circular countdown with Hijri date', 'عدّ تنازلي دائري مع التاريخ الهجري')} format="webp" quality={96}/>
+    <div class="prayer-pair">
+      <Image src={ar?pairAr:pairEn} widths={[620,1040,1500]} sizes="(max-width: 740px) 90vw, 420px" format="webp" quality={96}
+        alt={tr('Dhuhr and Asr with countdown and Hijri date', 'الظهر والعصر والوقت المتبقي والتاريخ الهجري')}/>
+      <Image src={widget('strip')} alt={tr('Horizontal prayer schedule', 'شريط مواقيت اليوم')} format="webp" quality={96}/>
+    </div>
+    <Image src={widget('day')} alt={tr('Daily schedule with next prayer countdown', 'جدول اليوم مع العدّ التنازلي')} format="webp" quality={96}/>
   </div>
 </section>
 <section class="wrap" id="companion">
-  <div><p class="eyebrow">{ar?'التحكم بالتلفاز':'TV controls'}</p><h2>{L.companionTitle}</h2><p class="intro">{L.companionIntro}</p>
-  <a class="text-link" href={guide('companion/README.md')}>{L.companionGuide}</a></div>
+  <div><h2>{tr('Control Miqat on TV from your phone', 'تحكّم بميقات على التلفاز من هاتفك')}</h2>
+  <p class="intro">{tr('Install and update Miqat on your TV, choose its look and control Quran radio from the phone app.', 'ثبّت ميقات وحدّثه على التلفاز، وغيّر مظهره وشغّل إذاعة القرآن من تطبيق الهاتف.')}</p>
+  <a class="text-link" href={guide('companion/README.md')}>{tr('Setup and pairing', 'الإعداد والربط')}</a></div>
   {[
-    ['companion-remote', ar?'جهاز التحكم بالتلفاز':'TV remote control'],
-    ['companion-appearance', ar?'معاينة مظهر التلفاز':'TV appearance preview'],
+    ['companion-remote', tr('TV remote control', 'جهاز التحكم بالتلفاز')],
+    ['companion-appearance', tr('TV appearance preview', 'معاينة مظهر التلفاز')],
   ].map(([file,title]) =>
     <a class="phone-image" href={shot(file).src} target="_blank" rel="noreferrer" aria-label={title+' · '+fullSize}>
       <Image src={shot(file)} alt={title} widths={[300,480,720]} sizes="(max-width: 650px) 40vw, 235px" format="webp"/>
@@ -140,12 +169,49 @@ const asset = (file: string) => REPO + '/releases/download/' + RELEASE_TAG + '/'
 </section>
 <section class="paper" id="get-miqat">
   <div class="wrap">
-    <p class="eyebrow">{get}</p>
-    <h2>{ar?'اختر جهازك':'Choose your device'}</h2>
-    <div class="download-grid">{L.downloads.map(([file,title,description,label,path]) =>
+    <h2>{tr('Choose your device', 'اختر جهازك')}</h2>
+    <div class="download-grid">{downloads.map(([file,title,description,label,path]) =>
       <article class="download-card"><h3>{title}</h3><p>{description}</p>
-      <a class="primary" href={asset(file)}>{label}</a><a class="text-link" href={guide(path)}>{L.guide}</a></article>)}
+      <a class="primary" href={asset(file)}>{label}</a><a class="text-link" href={guide(path)}>{tr('Installation guide', 'دليل التثبيت')}</a></article>)}
     </div>
-    <div class="release"><span>iOS · {L.iosAvailability}</span><a href={REPO+'/releases/tag/'+RELEASE_TAG}>{L.releases} <bdi>{RELEASE_TAG}</bdi></a></div>
+    <div class="release"><span>iOS · {tr('Coming soon', 'قريبًا')}</span><a href={REPO+'/releases/tag/'+RELEASE_TAG}>{tr('Release notes & all downloads', 'ملاحظات الإصدار وكل التنزيلات')} <bdi>{RELEASE_TAG}</bdi></a></div>
   </div>
 </section>
+<script is:inline>
+  (function () {
+    var still = matchMedia('(prefers-reduced-motion: reduce)');
+    var day = document.querySelector('.day'), hero = document.querySelector('.dawn');
+    var button = day.querySelector('button'), prayers = [].slice.call(day.querySelectorAll('input'));
+    var playing = !still.matches, visible = true;
+    function show() {
+      button.hidden = still.matches;
+      button.setAttribute('aria-pressed', String(!playing));
+      day.classList.toggle('playing', playing && !still.matches);
+    }
+    function pause() { playing = false; show(); }
+    button.addEventListener('click', function () { playing = !playing; show(); });
+    day.addEventListener('change', pause);
+    still.addEventListener('change', function () { if (still.matches) pause(); show(); });
+    setInterval(function () {
+      if (!playing || still.matches || !visible || document.hidden) return;
+      var at = prayers.findIndex(function (input) { return input.checked; });
+      prayers[(at + 1) % prayers.length].checked = true;
+    }, 4500);
+    show();
+
+    var video = document.querySelector('video'), stopped = false;
+    // Only a pause the visitor asked for keeps the film stopped.
+    video.addEventListener('pause', function () { if (!video.dataset.auto) stopped = true; delete video.dataset.auto; });
+    video.addEventListener('play', function () { stopped = false; });
+    if ('IntersectionObserver' in window) {
+      new IntersectionObserver(function (seen) { visible = seen[0].isIntersecting; }).observe(hero);
+      new IntersectionObserver(function (seen) {
+        if (seen[0].isIntersecting) { if (!stopped && !still.matches) video.play().catch(function () {}); }
+        else if (!video.paused) { video.dataset.auto = '1'; video.pause(); }
+      }, { threshold: .5 }).observe(video);
+    }
+
+    var compare = document.querySelector('.compare');
+    compare.querySelector('input').addEventListener('input', function () { compare.style.setProperty('--at', this.value + '%'); });
+  })();
+</script>
