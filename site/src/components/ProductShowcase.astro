@@ -203,6 +203,7 @@ const asset = (file: string) => REPO + '/releases/download/' + RELEASE_TAG + '/'
     // Only a pause the visitor asked for keeps the film stopped.
     video.addEventListener('pause', function () { if (!video.dataset.auto) stopped = true; delete video.dataset.auto; });
     video.addEventListener('play', function () { stopped = false; });
+    still.addEventListener('change', function () { if (still.matches) video.pause(); });
     if ('IntersectionObserver' in window) {
       new IntersectionObserver(function (seen) { visible = seen[0].isIntersecting; }).observe(hero);
       new IntersectionObserver(function (seen) {

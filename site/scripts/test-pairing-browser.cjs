@@ -54,10 +54,12 @@ const server=http.createServer((request,response)=>{
       }
       assert.equal(await page.locator('a.phone-image, a.device-image').count(),14);
       assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),'no horizontal page overflow');
+      await page.locator('video').evaluate(async el=>{el.scrollIntoView({block:'center',behavior:'instant'});await el.play()});
       await page.emulateMedia({reducedMotion:'reduce'});
+      // The page hears about the new setting on a later frame.
+      await page.locator('.day-pause').waitFor({state:'hidden'});
+      await page.waitForFunction(()=>document.querySelector('video').paused);
       assert.equal(await page.evaluate(()=>document.getAnimations().length),0);
-      assert.ok(await page.locator('.day-pause').isHidden(),'reduced motion stops the changing sky');
-      assert.ok(await page.locator('video').evaluate(el=>el.paused),'reduced motion leaves the film paused');
       for(const prayer of ['fajr','dhuhr','asr','isha','maghrib']){
         await page.locator('label[for=at-'+prayer+']').click();
         for(const layer of ['.skies','.screen','.hero-phone'])
