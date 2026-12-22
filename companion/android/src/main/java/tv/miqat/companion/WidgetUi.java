@@ -299,11 +299,10 @@ final class WidgetUi {
                             changed();
                         });
             } else
-                a.phoneUi.appearance.rail(
+                a.phoneUi.appearance.picker.widget(
                         parent,
                         selectedStyle,
                         selectedStyle.equals("appearance.theme") ? draft.theme : draft.scene,
-                        true,
                         selected -> {
                             draft.treatment = "custom";
                             if (selectedStyle.equals("appearance.theme")) draft.theme = selected;

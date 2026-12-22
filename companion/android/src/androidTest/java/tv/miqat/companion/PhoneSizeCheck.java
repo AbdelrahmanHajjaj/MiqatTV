@@ -417,10 +417,11 @@ final class PhoneSizeCheck {
                 tile.requestRectangleOnScreen(new Rect(0, 0, tile.getWidth(), tile.getHeight()), true);
             });
             PhoneUiCheck.on(test, () -> {
-                visible(a.body.findViewWithTag("phone.appearance.background.option.daylight"),
-                        "Daylight background tile clipped at " + size);
-                PhoneUiCheck.check(a.body.findViewWithTag("phone.appearance.apply") != null,
-                        "Appearance Apply is reachable");
+                View tile = a.body.findViewWithTag("phone.appearance.background.option.daylight");
+                visible(tile, "Daylight background tile clipped at " + size);
+                tile.performClick();
+                visible(a.getWindow().getDecorView().findViewWithTag("phone.appearance.apply"),
+                        "Appearance Apply clipped at " + size);
             });
             PhoneUiCheck.capture(
                     test, a, (a.ar ? "ar" : "en") + "-journey-background-" + size, capture);

@@ -1254,7 +1254,7 @@ final class PhoneUiCheck {
         coverage.collect(a);
         clockScreen(a);
         a.phoneUi.open("appearance");
-        checkRowOrder(a.body, "appearance.mode", "appearance.apply", "appearance.countdown", "appearance.home",
+        checkRowOrder(a.body, "appearance.mode", "appearance.preset", "appearance.advanced", "appearance.countdown", "appearance.home",
                 "appearance.lighting", "appearance.cycle", "appearance.sky-motion", "appearance.prayer-glow");
         a.body.findViewWithTag("phone.appearance.advanced").performClick();
         check(a.phoneUi.save(Map.of("appearance.countdown", "mihrab", "appearance.position", "bottom",
@@ -1335,7 +1335,7 @@ final class PhoneUiCheck {
         String savedPreset = a.phoneUi.settings.value("appearance.preset");
         String draftPreset = savedPreset.equals("aurora") ? "mihrab" : "aurora";
         a.body.findViewWithTag("phone.appearance.preset.option."+draftPreset).performClick();
-        check(a.body.findViewWithTag("phone.appearance.apply").isEnabled(), "Fixture has an unsaved Appearance draft");
+        check(a.getWindow().getDecorView().findViewWithTag("phone.appearance.apply").isEnabled(), "Fixture has an unsaved Appearance draft");
         coverage.collect(a);
         LinearLayout home = a.body.findViewWithTag("phone.appearance.home");
         check(home != null && a.t("home").contentEquals(((TextView) home.getChildAt(1)).getText()), "Localized Appearance Home action");
@@ -1343,7 +1343,7 @@ final class PhoneUiCheck {
         check(a.page.equals("prayers") && a.section.isEmpty(), "Appearance Home opens the phone Prayer tab");
         check(savedPreset.equals(a.phoneUi.settings.value("appearance.preset")), "Home did not save the draft");
         a.phoneUi.open("appearance");
-        check(!a.body.findViewWithTag("phone.appearance.apply").isEnabled(), "Returning to Appearance discards the draft");
+        check(a.getWindow().getDecorView().findViewWithTag("phone.appearance.apply") == null, "Returning to Appearance discards the draft");
         for(String prayer:new String[]{"fajr","dhuhr","asr","maghrib","isha"}) {
             a.phoneUi.open(prayer);String prefix="phone.call."+prayer+".";
             check(a.body.findViewWithTag(prefix+"enabled.edit") instanceof Switch,"Missing prayer enable switch "+prayer);
@@ -1449,6 +1449,26 @@ final class PhoneUiCheck {
         check(custom.getContentDescription().toString().equals(a.ar ? "مخصصة" : "Custom"), "Custom theme label");
         check(a.body.findViewWithTag("phone.appearance.preset.option.custom") == null, "Custom was offered as a preset");
         custom.performClick();
+        checkColourPickers(a);
+        a.body.findViewWithTag("phone.theme.edit").performClick();
+    }
+
+    private static void checkColourPickers(MainActivity a) {
+        check(a.phoneUi.choiceDialog == null, "Custom opened colour codes before the swatches");
+        a.body.findViewWithTag("theme.accent.lilac").performClick();
+        check(a.accent == android.graphics.Color.parseColor("#D3A8F0") && a.body.findViewWithTag("theme.accent.lilac").isSelected(),
+                "Picking an accent did not recolour the page");
+        int page = a.ground;
+        a.body.findViewWithTag("theme.page.green").performClick();
+        check(a.ground != page && a.accent == android.graphics.Color.parseColor("#D3A8F0"), "Picking a page colour lost the accent");
+        android.widget.SeekBar hue = a.body.findViewWithTag("theme.accent.hue");
+        hue.requestFocus();
+        hue.onKeyDown(android.view.KeyEvent.KEYCODE_DPAD_RIGHT, new android.view.KeyEvent(0, android.view.KeyEvent.KEYCODE_DPAD_RIGHT));
+        check(a.accent != android.graphics.Color.parseColor("#D3A8F0"), "The hue slider did not change the accent");
+        check(a.phoneUi.settings.value(PhoneTheme.STORAGE).isEmpty(), "Trying colours saved a palette without Apply");
+        a.getWindow().getDecorView().findViewWithTag("phone.appearance.cancel").performClick();
+        check(!a.phoneUi.appearance.pending() && a.body.findViewWithTag("theme.accent.lilac") == null, "Cancel kept the tried colours");
+        a.body.findViewWithTag("phone.appearance.theme.option.custom").performClick();
     }
 
     private static void checkCustomPalette(MainActivity a) {
@@ -1469,19 +1489,20 @@ final class PhoneUiCheck {
         check(a.phoneUi.settings.value(PhoneTheme.STORAGE).isEmpty(), "Done saved a palette without Apply");
         check(a.phoneUi.back(), "Could not leave the theme editor");
         a.phoneUi.open("appearance");
-        check(!a.body.findViewWithTag("phone.appearance.apply").isEnabled(), "Back did not discard the custom draft");
+        check(a.getWindow().getDecorView().findViewWithTag("phone.appearance.apply") == null, "Back did not discard the custom draft");
         a.body.findViewWithTag("phone.appearance.advanced").performClick();
         a.body.findViewWithTag("phone.appearance.theme.option.custom").performClick();
+        a.body.findViewWithTag("phone.theme.edit").performClick();
         editor = a.phoneUi.choiceDialog;
         EditText restoredAccent = editor.getWindow().getDecorView().findViewWithTag("theme.colour.gold-400");
         check(!restoredAccent.getText().toString().equals("#8EDBD2"), "Cancelled palette was retained");
         restoredAccent.setText("#8EDBD2");
         editor.getButton(-1).performClick();
-        a.body.findViewWithTag("phone.appearance.apply").performClick();
+        a.getWindow().getDecorView().findViewWithTag("phone.appearance.apply").performClick();
         check(a.phoneUi.settings.value("appearance.theme").equals("custom")
                 && a.accent == android.graphics.Color.parseColor("#8EDBD2"), "Apply did not set the app palette");
         a.body.findViewWithTag("phone.appearance.preset.option.ember").performClick();
-        a.body.findViewWithTag("phone.appearance.apply").performClick();
+        a.getWindow().getDecorView().findViewWithTag("phone.appearance.apply").performClick();
         LinearLayout ember = a.body.findViewWithTag("phone.appearance.preset.option.ember");
         View emberPreview = a.body.findViewWithTag("phone.appearance.preview");
         check(ember.isSelected() && a.phoneUi.settings.value("appearance.background").equals("dunes")
@@ -1490,17 +1511,17 @@ final class PhoneUiCheck {
                         && matchesEmber(a, (View) emberPreview.getParent(), PhoneBackdrop.Size.SCREEN),
                 "The selected Ember preset must show its localized name and Dunes artwork");
         a.body.findViewWithTag("phone.appearance.preset.option.aurora").performClick();
-        a.body.findViewWithTag("phone.appearance.apply").performClick();
+        a.getWindow().getDecorView().findViewWithTag("phone.appearance.apply").performClick();
         int auroraPattern = backgroundPixels(a.body.findViewWithTag("phone.appearance.background.option.eight_point_stars"));
         a.body.findViewWithTag("phone.appearance.theme.option.custom").performClick();
         check(a.phoneUi.choiceDialog == null || !a.phoneUi.choiceDialog.isShowing(), "Saved palette could not be reselected");
-        a.body.findViewWithTag("phone.appearance.apply").performClick();
+        a.getWindow().getDecorView().findViewWithTag("phone.appearance.apply").performClick();
         check(a.accent == android.graphics.Color.parseColor("#8EDBD2"), "Switching preset lost the Custom palette");
         LinearLayout pattern = a.body.findViewWithTag("phone.appearance.background.option.eight_point_stars");
         check(backgroundPixels(pattern) != auroraPattern, "Pattern still renders the built-in palette after Custom is selected");
         pattern.performClick();
         check(a.phoneUi.settings.value("appearance.background").equals("aurora_sky"), "Pattern draft changed the saved Aurora artwork");
-        a.body.findViewWithTag("phone.appearance.apply").performClick();
+        a.getWindow().getDecorView().findViewWithTag("phone.appearance.apply").performClick();
         check(a.phoneUi.settings.customTheme() && a.phoneUi.settings.value("appearance.preset").equals("aurora")
                 && a.phoneUi.settings.value("appearance.background").equals("eight_point_stars"),
                 "Applying a pattern lost the Custom palette or its preset");
@@ -1660,10 +1681,10 @@ final class PhoneUiCheck {
         check(candidate != null, "The carousel needs a second background choice");
         a.body.findViewWithTag(prefix + candidate).performClick();
         check(a.phoneUi.settings.value("appearance.background").equals(original), "Preview saved before Apply");
-        a.body.findViewWithTag("phone.appearance.apply").performClick();
+        a.getWindow().getDecorView().findViewWithTag("phone.appearance.apply").performClick();
         check(a.phoneUi.settings.value("appearance.background").equals(candidate), "Background did not persist");
         a.body.findViewWithTag(prefix + original).performClick();
-        a.body.findViewWithTag("phone.appearance.apply").performClick();
+        a.getWindow().getDecorView().findViewWithTag("phone.appearance.apply").performClick();
     }
 
     private static void dayOverrides(MainActivity a) {

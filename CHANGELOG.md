@@ -4,11 +4,12 @@
 ## Unreleased
 
 - On Android phones, the bottom bar stays on every page with Prayer in the centre, and the Hijri calendar has its own tab.
-- The Home sky moves with drifting stars, haze and a glowing countdown ring that shows the time left.
-- Quran Radio has one button: Play joins the live broadcast and Stop ends it.
-- Tap the city on Home for location settings, or its icon to update your location.
+- On Android phones, the Home sky moves with drifting stars, haze and a glowing countdown ring that shows the time left.
+- On Android phones, Quran Radio has one button: Play joins the live broadcast and Stop ends it.
+- On Android phones, tap the city on Home for location settings, or its icon to update your location.
 - Android phone settings and widgets are grouped more clearly, and each widget type shows its shape and size.
 - Choose Light, Dark or Follow phone in Appearance on Android phones. Every theme has a light version, and each widget can follow Miqat or stay light or dark.
+- Appearance on Android phones has larger theme previews and tries your choice on the whole page. Build your own theme with colour swatches and sliders; text always stays readable.
 - Android widgets adapt to any size: text grows, and the day becomes a list, two columns or a row.
 
 ## v0.9.0

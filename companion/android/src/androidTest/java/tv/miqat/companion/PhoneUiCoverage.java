@@ -48,7 +48,7 @@ final class PhoneUiCoverage {
             "country", "location.advanced", "location.confirm", "location.detect", "coordinates.save",
             "phone_latitude", "phone_longitude", "length.preview", "length.stop", "day-overrides", "power-settings",
             "health.location-settings", "health.notification-permission", "health.notification-settings", "health.timing-permission",
-            "theme.edit", "theme.import");
+            "theme.edit", "theme.import", "theme.own", "appearance.cancel");
     private static final Map<String, Set<String>> SETTINGS_ROUTES = Map.ofEntries(
             Map.entry("files.open", Set.of("phone-settings")),
             Map.entry("device.about", Set.of("phone-settings")),

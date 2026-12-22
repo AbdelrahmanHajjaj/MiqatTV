@@ -269,7 +269,7 @@ class AndroidUiRenderers {
     }
 
     private static boolean factory(Tree tree) {
-        return tree instanceof MethodInvocationTree call && Set.of("a.views.button", "a.views.navigationRow", "a.views.iconButton", "a.views.toggle",
+        return tree instanceof MethodInvocationTree call && Set.of("a.views.button", "a.views.navigationRow", "a.views.iconButton", "a.views.toggle", "a.views.primaryAction",
                 "fieldRow").contains(call.getMethodSelect().toString());
     }
 
@@ -297,6 +297,8 @@ class AndroidUiRenderers {
         if (settings.has("about")) nativePhone("PhoneUi.about");
         if (settings.has("appearance.editor")) nativePhone("PhoneAppearance.editor");
         if (settings.has("appearance.layout")) nativePhone("PhoneAppearance.layout");
+        if (settings.has("appearance.editor") && method("MainActivity.renderActions").has("phoneUi.appearance.footer"))
+            nativePhone("PhoneAppearance.footer");
         if (settings.has("locationUi.locationEditor")) nativePhone("PhoneLocationUi.locationEditor");
         if (settings.has("locationUi.advancedRow")) nativePhone("PhoneLocationUi.advanced");
         nativePhone("PhoneCalendar.addToday");
@@ -379,7 +381,7 @@ class AndroidUiRenderers {
             for (var branch : appearance.cases) {
                 if (branch.getExpressions().isEmpty()) continue;
                 Nodes body = nodes(branch);
-                if (body.has("rail") || body.has("a.views.button")) rendered.add(string(branch.getExpressions().get(0)));
+                if (body.has("picker.row") || body.has("a.views.button")) rendered.add(string(branch.getExpressions().get(0)));
             }
         }
         if (settings.has("appearance.layout")) {

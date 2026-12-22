@@ -109,7 +109,7 @@ final class PhoneUi {
             data = PhoneData.get(a);
             settings = PhoneStore.read(a);
             displayedAppearance = a.page.equals("prayers")
-                    ? home.displayedAppearance(settings, System.currentTimeMillis()) : settings;
+                    ? home.displayedAppearance(settings, System.currentTimeMillis()) : appearance.shown(settings);
             a.setVolumeControlStream(PhonePlayback.attributes(settings).getVolumeControlStream());
             a.setPalette(a.page.equals("onboarding") && (a.onboarding == null || !a.onboarding.style())
                     ? settings.colors("mihrab") : displayedAppearance.colors());

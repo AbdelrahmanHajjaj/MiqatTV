@@ -33,7 +33,7 @@ final class PhoneOnboarding {
 
     void background(LinearLayout shell) {
         PhoneStore settings = a.phoneUi.settings;
-        if (style()) a.phoneUi.appearance.background(shell, settings);
+        if (style()) a.phoneUi.appearance.background(shell, a.phoneUi.displayedAppearance);
         else {
             try {
                 int shade = settings != null && (settings.customTheme() || settings.light)
@@ -42,7 +42,7 @@ final class PhoneOnboarding {
                 shell.setBackground(
                         new android.graphics.drawable.LayerDrawable(
                                 new android.graphics.drawable.Drawable[] {
-                                    settings != null && !settings.customTheme()
+                                    settings != null
                                             ? new tv.miqat.ui.Stillwater(a.ground, a.surface, a.accent, 2)
                                             : new PhoneBackdrop(PhoneBackdrop.read(a, "miqat_signature")),
                                     new android.graphics.drawable.ColorDrawable(shade)

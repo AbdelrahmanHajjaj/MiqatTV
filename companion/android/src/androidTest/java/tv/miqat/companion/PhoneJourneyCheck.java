@@ -138,7 +138,7 @@ final class PhoneJourneyCheck {
                                     .findViewWithTag(
                                             "phone.appearance.background.option.dusk_peaks")
                                     .performClick();
-                            resumed.body.findViewWithTag("phone.appearance.apply").performClick();
+                            resumed.getWindow().getDecorView().findViewWithTag("phone.appearance.apply").performClick();
                             check(
                                     resumed.phoneUi
                                             .settings
@@ -212,7 +212,7 @@ final class PhoneJourneyCheck {
                             resumed.phoneUi.save("display.clock", "24");
                             check(resumed.phoneUi.settings.value("display.clock").equals("24"),
                                     "Clock selection did not save immediately");
-                            resumed.body.findViewWithTag("phone.appearance.apply").performClick();
+                            resumed.getWindow().getDecorView().findViewWithTag("phone.appearance.apply").performClick();
                             resumed.back();
                         });
                 check(PhoneStore.read(context).value("appearance.theme").equals("dusk")
@@ -391,7 +391,7 @@ final class PhoneJourneyCheck {
                 a.phoneUi.open("appearance");
                 a.body.findViewWithTag("phone.appearance.advanced").performClick();
                 a.body.findViewWithTag("phone.appearance.theme.option.dusk").performClick();
-                a.body.findViewWithTag("phone.appearance.apply").performClick();
+                a.getWindow().getDecorView().findViewWithTag("phone.appearance.apply").performClick();
                 check(prefs.contains("settings") && !a.phoneUi.settings.enabled
                                 && a.phoneUi.settings.value("appearance.theme").equals("dusk"),
                         "Immediate theme selection did not create the expected disabled-alert settings");

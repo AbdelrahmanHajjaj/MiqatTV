@@ -36,7 +36,7 @@ final class PhoneMediaArtwork extends LayerDrawable {
         int accent = Color.parseColor(colors.getString("gold-400"));
         Drawable scene = new ColorDrawable(ground);
         try {
-            if (!settings.customTheme() && settings.background().equals("miqat_signature")
+            if (settings.background().equals("miqat_signature")
                     && prayer >= 0 && prayer < 6 && prayer != 1) {
                 scene = new tv.miqat.ui.Stillwater(ground, Color.parseColor(colors.getString("lapis-700")), accent, prayer);
             } else {

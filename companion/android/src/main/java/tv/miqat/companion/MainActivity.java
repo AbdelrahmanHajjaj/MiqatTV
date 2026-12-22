@@ -564,7 +564,12 @@ public final class MainActivity extends Activity implements tv.miqat.companion.a
     }
 
     void render(int restoredScroll, boolean restoreClockFocus) {
-        if (phoneUi != null) phoneUi.palette();
+        boolean stylePage = page.equals("phone-settings") && section.equals("appearance");
+        boolean clockPage = page.equals("phone-settings") && section.equals("clock");
+        boolean styling = stylePage || page.equals("onboarding") && onboarding.style();
+        // An unapplied choice must not colour the page that follows.
+        if (!styling && !clockPage) phoneUi.appearance.leaveEditor();
+        phoneUi.palette();
         String location =
                 page.equals("onboarding")
                         ? onboarding.locationKey()
@@ -576,14 +581,10 @@ public final class MainActivity extends Activity implements tv.miqat.companion.a
         renderedLocation = location;
         LinearLayout shell = views.column();
         shell.setBackgroundColor(ground);
-        boolean stylePage = page.equals("phone-settings") && section.equals("appearance");
-        boolean clockPage = page.equals("phone-settings") && section.equals("clock");
-        if (!stylePage && !clockPage && !(page.equals("onboarding") && onboarding.style()))
-            phoneUi.appearance.leaveEditor();
         boolean settingsPage = page.equals("phone-settings") && !clockPage && phoneUi.settings != null;
         boolean homeBackground = page.equals("prayers") && phoneUi.settings != null;
         if (page.equals("onboarding")) onboarding.background(shell);
-        else if (stylePage) phoneUi.appearance.background(shell, phoneUi.settings);
+        else if (stylePage) phoneUi.appearance.background(shell, phoneUi.displayedAppearance);
         else if (settingsPage) phoneUi.appearance.settingsBackground(shell, phoneUi.settings);
         else if (homeBackground) phoneUi.appearance.homeBackground(shell, phoneUi.displayedAppearance);
         shell.setLayoutDirection(ar ? View.LAYOUT_DIRECTION_RTL : View.LAYOUT_DIRECTION_LTR);
@@ -861,7 +862,8 @@ public final class MainActivity extends Activity implements tv.miqat.companion.a
             }
         }
         if (editorActions) return;
-        if (page.equals("onboarding")) onboarding.footer(shell);
+        if (phoneUi.appearance.pending()) phoneUi.appearance.footer(shell);
+        else if (page.equals("onboarding")) onboarding.footer(shell);
         else if (page.equals("tv-setup")) tvSetup.footer(shell);
         else if (page.equals("lg-setup") && lgSetup != null) lgSetup.footer(shell);
         else if (page.equals("widgets")) widgetUi.footer(shell);
