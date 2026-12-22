@@ -101,21 +101,29 @@ final class Icon extends View {
             path.offset(4 * k, 1 * k);
             c.drawPath(path, p);
         } else if (kind == RADIO) {
-            // Match the open mihrab and detached waves in shared/design/icons.json.
+            // Match the mihrab, crescent and detached waves in shared/design/icons.json.
             path.reset();
-            path.moveTo(3 * k, 5.5f * k);
-            path.quadTo(-k, 12 * k, 3 * k, 18.5f * k);
-            path.moveTo(5 * k, 9 * k);
-            path.quadTo(3 * k, 12 * k, 5 * k, 15 * k);
-            path.moveTo(19 * k, 9 * k);
-            path.quadTo(21 * k, 12 * k, 19 * k, 15 * k);
-            path.moveTo(21 * k, 5.5f * k);
-            path.quadTo(25 * k, 12 * k, 21 * k, 18.5f * k);
-            path.moveTo(8.2f * k, 19 * k);
-            path.lineTo(8.2f * k, 10.5f * k);
-            path.cubicTo(8.2f * k, 8 * k, 10.5f * k, 7.4f * k, 12 * k, 5.5f * k);
-            path.cubicTo(13.5f * k, 7.4f * k, 15.8f * k, 8 * k, 15.8f * k, 10.5f * k);
-            path.lineTo(15.8f * k, 19 * k);
+            path.moveTo(4.9f * k, 9.3f * k);
+            path.quadTo(3.3f * k, 12.5f * k, 4.9f * k, 15.7f * k);
+            path.moveTo(2.3f * k, 6.4f * k);
+            path.quadTo(-.7f * k, 12.5f * k, 2.3f * k, 18.6f * k);
+            path.moveTo(19.1f * k, 9.3f * k);
+            path.quadTo(20.7f * k, 12.5f * k, 19.1f * k, 15.7f * k);
+            path.moveTo(21.7f * k, 6.4f * k);
+            path.quadTo(24.7f * k, 12.5f * k, 21.7f * k, 18.6f * k);
+            path.moveTo(8 * k, 19.5f * k);
+            path.lineTo(8 * k, 11 * k);
+            path.cubicTo(8 * k, 8.5f * k, 10.4f * k, 7.6f * k, 12 * k, 5.6f * k);
+            path.cubicTo(13.6f * k, 7.6f * k, 16 * k, 8.5f * k, 16 * k, 11 * k);
+            path.lineTo(16 * k, 19.5f * k);
+            c.drawPath(path, p);
+            path.reset();
+            path.moveTo(12.6f * k, 10.6f * k);
+            path.cubicTo(10.4f * k, 10.2f * k, 9 * k, 11.7f * k, 9 * k, 13.2f * k);
+            path.cubicTo(9 * k, 16.4f * k, 13.4f * k, 17.1f * k, 14.5f * k, 14.6f * k);
+            path.cubicTo(12.4f * k, 14.6f * k, 11.2f * k, 12.4f * k, 12.6f * k, 10.6f * k);
+            path.close();
+            p.setStyle(Paint.Style.FILL);
             c.drawPath(path, p);
         } else if (kind == PLAY) {
             // A filled triangle pointing to the reading direction's end, as media players do in either language.

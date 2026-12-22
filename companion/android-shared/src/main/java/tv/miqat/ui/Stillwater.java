@@ -29,12 +29,14 @@ public final class Stillwater extends Drawable {
     private final int[] colors = new int[4];
     private final int ground, hill, gold;
     private LinearGradient gradient;
+    private final boolean light;
     private int prayer = -1;
 
     public Stillwater(int ground, int hill, int gold, int next) {
         this.ground = ground;
         this.hill = hill;
         this.gold = gold;
+        light = Color.luminance(ground) > .5f;
         for (int layer = 0; layer < hills.length; layer++) {
             Path path = hills[layer] = new Path();
             path.moveTo(0, 720);
@@ -56,6 +58,19 @@ public final class Stillwater extends Drawable {
         if (next < 0 || next >= SKY.length || next == 1 || next == prayer) return;
         prayer = next;
         boolean noon = next == 2;
+        if (light) {
+            // Misty daylight: the prayer tints the sky while text over it stays dark.
+            int glow = mix(LIGHT[next], ground, 45);
+            gradient = new LinearGradient(0, 0, 0, 720,
+                    new int[] {ground, mix(ground, SKY[next], 14), mix(ground, SKY[next], 24), glow, ground},
+                    new float[] {0, .13f, .27f, .48f, .72f}, Shader.TileMode.CLAMP);
+            colors[0] = mix(mix(ground, gold, 14), glow, 40);
+            colors[1] = mix(ground, gold, 18);
+            colors[2] = mix(ground, gold, 24);
+            colors[3] = mix(ground, gold, 14);
+            invalidateSelf();
+            return;
+        }
         int horizon = mix(LIGHT[next], gold, 16);
         gradient = new LinearGradient(0, 0, 0, 720,
                 new int[] {ground, mix(ground, hill, 72), mix(SKY[next], noon ? gold : hill, 28), horizon, ground},
@@ -77,7 +92,7 @@ public final class Stillwater extends Drawable {
         brush.setShader(gradient);
         canvas.drawRect(0, 0, 1280, 720, brush);
         brush.setShader(null);
-        if (prayer == 0 || prayer == 5) {
+        if (!light && (prayer == 0 || prayer == 5)) {
             brush.setColor(0x88fff4d3);
             for (int i = 1; i <= (prayer == 0 ? 35 : 110); i++)
                 canvas.drawCircle(i * 431 % 1280, i * i * 73 % 245, i % 3 == 0 ? 1.4f : .8f, brush);
@@ -94,7 +109,7 @@ public final class Stillwater extends Drawable {
     private void mosque(Canvas canvas) {
         int saved = canvas.save();
         canvas.translate(985, 352);
-        brush.setColor(mix(hill, ground, 27));
+        brush.setColor(light ? mix(ground, gold, 34) : mix(hill, ground, 27));
         canvas.drawPath(DOME, brush);
         canvas.drawRect(-1, -93, 1, -72, brush);
         for (float[] tower : SignatureShape.TOWERS) {
@@ -104,7 +119,7 @@ public final class Stillwater extends Drawable {
             canvas.drawPath(TOWER, brush);
             canvas.restoreToCount(position);
         }
-        if (prayer == 0 || prayer >= 4) {
+        if (!light && (prayer == 0 || prayer >= 4)) {
             brush.setColor(mix(hill, gold, 74));
             for (int x = -34; x <= 30; x += 8)
                 canvas.drawRoundRect(x, -20, x + 3, -11, 1.5f, 1.5f, brush);
@@ -156,6 +171,7 @@ public final class Stillwater extends Drawable {
         private final int tint, accent;
         private int degrees = -1;
         private int glow;
+        private boolean left;
         // Use the host's visible countdown tick. No frame loop, timer or wallpaper invalidation.
         public void tick(long now, boolean motion) {
             int next = motion ? 42 + (int) (22 * Math.cos(now % 16000L * Math.PI / 8000)) : 0;
@@ -168,6 +184,17 @@ public final class Stillwater extends Drawable {
             tint = (ground & 0xffffff) | 0x70000000;
             pen.setStrokeCap(Paint.Cap.ROUND);
         }
+        /** Drives the light around the dot directly, for a host that animates it. */
+        public void glow(int alpha) {
+            if (glow == alpha) return;
+            glow = alpha;
+            invalidateSelf();
+        }
+        /** The bright arc is the time left: it shrinks behind the dot as a countdown falls. */
+        public void remaining(double fraction) {
+            left = true;
+            progress(1 - fraction);
+        }
         public void progress(double fraction) {
             int next = (int) Math.round(fraction * 260);
             if (next == degrees) return;
@@ -175,7 +202,7 @@ public final class Stillwater extends Drawable {
             invalidateSelf();
         }
         @Override protected void onBoundsChange(Rect b) {
-            float radius = Math.min(b.width(), b.height()) * .48f;
+            float radius = Math.min(b.width(), b.height()) * (left ? .44f : .48f);
             circle.set(b.exactCenterX() - radius, b.exactCenterY() - radius,
                     b.exactCenterX() + radius, b.exactCenterY() + radius);
             pen.setStrokeWidth(Math.max(1, radius / 58));
@@ -189,7 +216,7 @@ public final class Stillwater extends Drawable {
             canvas.drawArc(circle, 140, 260, false, pen);
             if (degrees < 0) return;
             pen.setColor(accent);
-            canvas.drawArc(circle, 140, degrees, false, pen);
+            canvas.drawArc(circle, left ? 140 + degrees : 140, left ? 260 - degrees : degrees, false, pen);
             double angle = Math.toRadians(140 + degrees);
             float r = circle.width() / 2;
             pen.setStyle(Paint.Style.FILL);
@@ -198,7 +225,7 @@ public final class Stillwater extends Drawable {
             canvas.drawCircle(x, y, r * .043f, pen);
             if (glow > 0) {
                 pen.setAlpha(glow);
-                canvas.drawCircle(x, y, r * .088f, pen);
+                canvas.drawCircle(x, y, r * (left ? .11f : .088f), pen);
             }
         }
         @Override public void setAlpha(int alpha) { pen.setAlpha(alpha); }

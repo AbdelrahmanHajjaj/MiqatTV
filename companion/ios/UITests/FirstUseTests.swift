@@ -986,7 +986,7 @@ final class FirstUseTests: XCTestCase {
     @MainActor
     private func checkCallScreenClose(_ app: XCUIApplication, arabic: Bool) {
         let close = app.descendants(matching: .any)["reminders.close"].firstMatch
-        let title = arabic ? "إغلاق شاشة الأذان" : "Close the call screen"
+        let title = arabic ? "إغلاق شاشة الأذان" : "Close the adhan screen"
         let afterAdhan = arabic ? "بعد الأذان" : "After adhan"
         let fiveMinutes = arabic ? "٥ د" : "5 min"
         func checkSelection(_ expected: String) {
@@ -1382,7 +1382,7 @@ final class FirstUseTests: XCTestCase {
         XCTAssertTrue(app.navigationBars[arabic ? "المظهر والعرض" : "Appearance & display"].waitForExistence(timeout: 10))
         let countdown = app.descendants(matching: .any)["appearance.countdown"].firstMatch
         let hidden = countdown.buttons[arabic ? "مخفي" : "Hidden"]
-        let compact = countdown.buttons[arabic ? "في بطاقة التاريخ" : "In date card"]
+        let compact = countdown.buttons[arabic ? "ظاهر" : "Shown"]
         reveal(compact, in: app)
         XCTAssertEqual(countdown.buttons.count, 2)
         XCTAssertTrue(compact.isSelected)

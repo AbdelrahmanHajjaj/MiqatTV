@@ -10,14 +10,15 @@ settings and imported audio. Updates signed with the same key keep your data.
 
 The prayer table adapts to the available height above the navigation bar.
 On a shorter screen or with larger text, swipe up on the timer or prayer list
-to see the remaining rows. Tap **Settings** in the bottom bar or the gear on Home.
+to see the remaining rows. The bottom bar stays on every
+page, with **Prayer** in the centre. Widgets and Quran Radio open from the top of Home.
 
 ## Location
 
 Allow location access or choose a country and city. Confirm the location, then
 allow notifications if you want alerts. You can skip setup and resume it from Home.
 
-Under **Location**, the location icon retries detection and **Advanced** takes
+Under **Settings → Location & calculation**, the location icon retries detection and **Advanced** takes
 coordinates and a timezone. Prayer times use your coordinates. Choose **City
 default** under **Calculation method** to follow the selected city's recommendation.
 Manual coordinates keep the last associated city. Review the Asr school and offsets
@@ -30,8 +31,9 @@ it off. After a force stop, reopen Miqat to resume updates.
 
 ## Home and Hijri calendar
 
-Home shows today's timetable and a countdown to the next prayer. Tap the city to
-refresh or change location. Tap the date to open the Hijri calendar; swipe to
+Home shows today's timetable and a countdown to the next prayer; the ring empties
+as the prayer approaches. Tap the city for location settings or its icon to update
+your location. Open the Hijri calendar from the bottom bar or the date; swipe to
 change months or days. Browsing does not change scheduled alerts.
 
 The calendar marks Ramadan, Eid, the Hajj days and other observances. Home shows
@@ -45,8 +47,8 @@ Tap a prayer and choose **Adhan**, **Short tone** or **Silent**, with vibration
 and weekdays set separately. Turning a prayer off keeps its choices. Sunrise is
 display-only. Weekday overrides change sound and vibration for one prayer.
 
-**Settings → Prayer time adjustments** shifts all six times together; each
-prayer also has its own adjustment and before/after reminders. Changes save
+**Settings → Prayer alerts → Prayer time offsets** lists the adjustment for all six
+times; each prayer's page also has its adjustment and before/after reminders. Changes save
 immediately and preview today's adjusted time. A quiet-hours rule from an older
 version still applies.
 
@@ -93,15 +95,16 @@ notification. Starting media in another app does not end it.
 lock screen** shows it over the lock screen. Tap **Stop Adhan and close** to end playback.
 **Stop with volume keys on adhan screen** is optional.
 
-Allow notifications for alerts. On Android 12, grant exact timing under **Prayer
-alert permissions**; without it delivery is approximate. Channel settings, Do Not
+Allow notifications for alerts. On Android 12, grant exact timing under **Device
+health**; without it delivery is approximate. Channel settings, Do Not
 Disturb and battery limits still apply. Miqat reschedules after restart, update or
 time changes, and skips alerts more than two minutes late.
 
 ## Quran Radio
 
-Open the radio icon on Home, pick a station and tap **Play**. Radio needs the
-internet and keeps playing while locked. Control it from Android's media player.
+Open the radio icon on Home, pick a station and tap **Play**. The same button
+stops it, and Play always joins the live broadcast. Radio needs the internet and
+keeps playing while locked. Control it from Android's media player.
 If **Station unavailable** appears, tap **Play** to retry. Adhan pauses radio.
 
 ## Qibla
@@ -113,11 +116,14 @@ OpenStreetMap receives your IP address and the area you view.
 
 ## Home-screen widgets
 
-Add widgets from **Settings → Home-screen widgets** or the launcher. **Next
-prayer** starts at 1×1 and shows a strip or daily list when resized. **Circle**
-(**Countdown circle** in the launcher) starts at 2×2. Each widget has its own
-theme, date and text size (100% or 120%). Tap a widget to open Miqat. If a
-launcher keeps an old size limit, remove and re-add the widget.
+Add widgets from the widgets icon on Home, **Settings → Home-screen widgets** or the
+launcher. Choose one of six types; each shows its shape and starting size. Resize a
+widget to any size and it adapts: text and icons grow, and the day becomes a list,
+two columns or a row. A stretched **Circle** (**Countdown circle** in the launcher)
+shows the day beside or below it. Below Android 12, icons keep their size. **Customize**
+sets each widget's theme, brightness (match app, light or dark), background, dates and
+text size (100% or 120%). Tap a widget to open Miqat. If a launcher keeps an old size
+limit, remove and re-add the widget.
 
 The countdown ticks every second. While the phone is awake the ring redraws every
 ten minutes and the widget refreshes at each prayer. Android can delay updates
@@ -125,9 +131,12 @@ while idle; after a force stop, open Miqat to resume them.
 
 ## Appearance
 
-**Settings → Appearance & display** sets the palette, background, digits, clock
-format, language, text size (80–150%) and Home artwork.
-Under **Customize**, select **Custom** to edit the palette or **Import theme file**
+**Settings → Appearance** sets **Light or dark**, the palette, background, Home layout
+and motion. **Follow phone** switches with Android's dark theme. The Adhan screen, radio
+artwork and the sky behind the countdown stay dark.
+**Settings → Display & language** sets the language, text size (80–150%), clock
+format, digits and **Reduce motion**, and opens the clock screen.
+Under **Appearance → Customize**, select **Custom** to edit the palette or **Import theme file**
 to choose an existing Miqat JSON theme. **Apply theme** saves the preview. The
 palette stays on the phone when you sync settings with a TV.
 

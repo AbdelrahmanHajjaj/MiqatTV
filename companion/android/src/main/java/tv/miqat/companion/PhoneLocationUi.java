@@ -73,8 +73,9 @@ final class PhoneLocationUi {
         } catch (Exception unknown) {
             Log.w(TAG, "Coordinate catalog match unavailable: " + unknown.getClass().getSimpleName()); }
         if (selectedCountry.isEmpty() && city != null) selectedCountry = country(city, false);
-        LinearLayout panel = a.views.navigationGroup(a.body);
-        panel.setTag("phone.location.fields");
+        boolean setup = a.page.equals("onboarding");
+        LinearLayout panel = setup ? a.views.navigationGroup(a.body) : a.body;
+        if (setup) panel.setTag("phone.location.fields");
         String countryLabel = a.t("phone_choose_country");
         if (!selectedCountry.isEmpty()) {
             for (int i = 0; i < ui.data.cities.length(); i++) {
@@ -86,27 +87,24 @@ final class PhoneLocationUi {
             }
         }
         LinearLayout countryRow = fieldRow(panel, "phone_country", countryLabel, "phone.country", this::chooseCountry);
-        if (a.page.equals("onboarding")) addDetect(countryRow);
-        android.view.View divider = new android.view.View(a);
-        divider.setBackgroundColor((a.muted & 0xffffff) | 0x22000000);
-        panel.addView(divider, new LinearLayout.LayoutParams(-1, a.views.dp(1)));
+        if (setup) addDetect(countryRow);
         boolean matches = city != null && country(city, false).equals(selectedCountry);
         fieldRow(panel, "phone_city", matches || selectedCountry.isEmpty() ? ui.location() : a.t("phone_choose_city"),
                 "phone.city", this::chooseCity).setTag(R.id.companion_action, PhoneControls.id("prayer.location", Widget.LIST));
         TextView timezone = a.views.text(a.t(ui.data.controls.get("prayer.zone").getString("label")) + " · " + ui.settings.zone().getID(), 11, a.muted);
-        timezone.setPadding(a.views.dp(4), a.views.dp(4), 0, a.views.dp(12));
+        timezone.setPadding(a.views.dp(setup ? 4 : 14), a.views.dp(setup ? 4 : 10), a.views.dp(14), a.views.dp(setup ? 12 : 10));
         a.body.addView(timezone);
         background.control(a.body);
         if (!locationMessage.isEmpty())
-            a.body.addView(a.views.text(a.t(locationMessage), 14, a.accent));
+            ui.block().addView(a.views.text(a.t(locationMessage), 14, a.accent));
         if (locationMessage.equals("phone_location_disabled"))
             a.views.button(
-                    a.body,
+                    ui.block(),
                     a.t("phone_location_settings"),
                     () -> ui.system(new Intent(Settings.ACTION_LOCATION_SOURCE_SETTINGS)));
         if (locationMessage.equals("phone_location_denied"))
             a.views.button(
-                    a.body,
+                    ui.block(),
                     a.t("phone_app_settings"),
                     () ->
                             ui.system(
@@ -114,7 +112,7 @@ final class PhoneLocationUi {
                                             Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
                                             android.net.Uri.parse(
                                                     "package:" + a.getPackageName()))));
-        if (a.page.equals("onboarding")) advancedRow();
+        if (setup) advancedRow();
     }
 
     void advancedRow() {
@@ -146,7 +144,7 @@ final class PhoneLocationUi {
     }
 
     void addDetect(LinearLayout parent) {
-        a.views.iconButton(parent, locator.running ? "close" : "compass",
+        a.views.iconButton(parent, locator.running ? "close" : "pin",
                 a.t(locator.running ? "phone_location_cancel" : "phone_use_location"), () -> {
                     if (locator.running) { cancelLocation(); a.render(); }
                     else useLocation();

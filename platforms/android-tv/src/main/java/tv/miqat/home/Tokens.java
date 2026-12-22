@@ -468,7 +468,7 @@ final class Tokens {
     static final long MOTION_BANNER_LIFETIME_MS = 12000;
     /** motion.saved-lifetime: Settings: how long ✓ Saved shows after a change */
     static final long MOTION_SAVED_LIFETIME_MS = 2000;
-    /** motion.call-auto-dismiss: The call screen closes by itself: the default of Settings → Reminders → Close the call screen */
+    /** motion.call-auto-dismiss: The call screen closes by itself: the default of Settings → Reminders → Close the adhan screen */
     static final long MOTION_CALL_AUTO_DISMISS_MS = 600000;
     /** motion.call-silent-dismiss: The call screen set to close when the adhan ends, with no adhan playing */
     static final long MOTION_CALL_SILENT_DISMISS_MS = 60000;

@@ -100,8 +100,8 @@ final class WidgetSmallCheck {
                         for(int[] dimensions:new int[][]{{300,400},{500,140},{80,80}}) {
                             View view=PrayerWidget.responsive(scaled,options,bounds(dimensions[0],dimensions[1],true)).apply(scaled,new FrameLayout(scaled));
                             measure(view,shown,dimensions[0],dimensions[1]);
-                            String expected=options.layoutFor(dimensions[0],dimensions[1],font);
-                            PhoneUiCheck.check((view.findViewById(R.id.widget_prayers).getVisibility()==View.VISIBLE)==expected.equals("day")
+                            String expected=options.fit(dimensions[0],dimensions[1],font);
+                            PhoneUiCheck.check((view.findViewById(R.id.widget_prayers).getVisibility()==View.VISIBLE)==(expected.equals("list")||expected.equals("grid"))
                                     && (view.findViewById(R.id.widget_strip).getVisibility()==View.VISIBLE)==expected.equals("strip"),"Widget did not recover detail after resizing");
                         }
                     });

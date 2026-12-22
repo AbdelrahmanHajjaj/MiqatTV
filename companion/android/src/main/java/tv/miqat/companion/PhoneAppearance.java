@@ -37,17 +37,31 @@ final class PhoneAppearance {
         return hero(parent, settings, PhoneBackdrop.Size.SCREEN);
     }
 
+    private String heroScene(PhoneStore settings) throws JSONException {
+        return a.page.equals("prayers") && settings.value("appearance.home-background").equals("false")
+                ? "plain" : settings.background();
+    }
+
+    /** Text over a landscape keeps the theme's dark colours, even on a light page. */
+    PhoneStore heroTone(PhoneStore settings) throws Exception {
+        return heroScene(settings).equals("plain") ? settings : settings.scenic();
+    }
+
+    /** True when Home's landscape reaches the edges, so the bar above it joins the sky. */
+    boolean openSky(PhoneStore settings) throws Exception {
+        return !settings.customTheme() && heroScene(settings).equals("miqat_signature");
+    }
+
     private LinearLayout hero(LinearLayout parent, PhoneStore settings, PhoneBackdrop.Size artworkSize) throws Exception {
         FrameLayout frame = new FrameLayout(a);
         LinearLayout.LayoutParams size = new LinearLayout.LayoutParams(-1, -2);
         size.bottomMargin = a.views.dp(16);
         parent.addView(frame, size);
+        String id = heroScene(settings);
+        settings = heroTone(settings);
         JSONObject palette = settings.colors();
         int ground = Color.parseColor(palette.getString("lapis-900")),
                 surface = Color.parseColor(palette.getString("lapis-800"));
-        String id = settings.background();
-        if (a.page.equals("prayers") && settings.value("appearance.home-background").equals("false"))
-            id = "plain";
         LinearLayout content = a.views.column();
         content.setPadding(a.views.dp(20), a.views.dp(20), a.views.dp(20), a.views.dp(20));
         boolean custom = settings.customTheme();
@@ -111,13 +125,14 @@ final class PhoneAppearance {
                 else {
                     int prayer = signaturePrayer(settings);
                     if (prayer >= 0) shell.setBackground(overlay(
-                            new tv.miqat.ui.Stillwater(a.ground, a.surface, a.accent, prayer),
-                            (a.ground & 0xffffff) | 0xb3000000));
+                            new tv.miqat.ui.Stillwater(a.ground, a.surface, a.accent, prayer), settings.light
+                                    ? PhoneTheme.artworkShade(settings.colors(), a.ground, 0xb3)
+                                    : (a.ground & 0xffffff) | 0xb3000000));
                 }
                 return;
             }
             boolean artwork = !id.equals("plain");
-            boolean custom = settings.customTheme();
+            boolean custom = settings.customTheme() || settings.light;
             Drawable scene = new ColorDrawable(a.ground);
             if (artwork) {
                 scene = PhoneBackdrop.selected(a, settings, id, settings.value("appearance.theme"));
@@ -133,7 +148,7 @@ final class PhoneAppearance {
                 scene = overlay(scene, tint);
             }
             if (custom && (artwork || ambient != 0))
-                scene = overlay(scene, PhoneTheme.artworkShade(settings.colors(), a.ground, home || interior ? 0xd2 : 0x66));
+                scene = overlay(scene, PhoneTheme.artworkShade(settings.colors(), a.ground, home || interior ? settings.light ? 0xf0 : 0xd2 : 0x66));
             shell.setBackground(scene);
         } catch (Exception unavailable) {
             android.util.Log.w("MiqatStyle", "Background unavailable", unavailable);
@@ -148,7 +163,7 @@ final class PhoneAppearance {
         LinearLayout content = hero(parent, settings);
         content.setTag("phone.appearance.preview");
         a.phoneUi.home.nextPrayer(content, System.currentTimeMillis(), false);
-        JSONObject colors = settings.colors();
+        JSONObject colors = heroTone(settings).colors();
         for (String[] highlight :
                 new String[][] {
                     {"label", "mist-400"}, {"name", "gold-400"},
@@ -258,29 +273,27 @@ final class PhoneAppearance {
         }
     }
 
-    void layout(LinearLayout parent) throws Exception {
-        PhoneStore saved = a.phoneUi.settings;
-        String clock = PhoneControls.id("display.open-clock", Widget.BUTTON);
-        a.views.navigationRow(parent, "clock", a.t(a.phoneUi.data.actionLabel(clock)), "",
-                () -> a.phoneUi.open("clock")).setTag("phone." + clock);
-
-        parent.addView(a.views.heading(a.t("homeLayout")));
+    void layout() throws Exception {
+        PhoneUi ui = a.phoneUi;
+        PhoneStore saved = ui.settings;
+        ui.group(a.t("homeLayout"));
         Map<String, String> defaults = new LinkedHashMap<>();
         for (String id : new String[] {"appearance.countdown", "appearance.prayers"}) {
             a.phoneUi.control(a.phoneUi.data.controls.get(id));
-            JSONObject row = a.phoneUi.data.controls.get(id);
+            JSONObject row = ui.data.controls.get(id);
             if (row != null && saved.value(id).equals(saved.data.presentedValue(row, saved.value(id))))
                 defaults.put(id, row.getString("default"));
         }
         a.phoneUi.control(a.phoneUi.data.controls.get("appearance.home-background"));
         String home = PhoneControls.id("appearance.home", Widget.BUTTON);
-        a.views.button(parent, a.t(a.phoneUi.data.actionLabel(home)), () -> a.tab("prayers"))
+        a.views.navigationRow(a.body, "mihrab", a.t(ui.data.actionLabel(home)), "", () -> a.tab("prayers"))
                 .setTag("phone." + home);
         String reset = PhoneControls.id("appearance.reset", Widget.BUTTON);
-        a.views.button(parent, a.t(a.phoneUi.data.actionLabel(reset)), () -> a.phoneUi.save(defaults, false))
+        a.views.navigationRow(a.body, "refresh", a.t(ui.data.actionLabel(reset)), "", () -> ui.save(defaults, false))
                 .setTag("phone." + reset);
 
-        parent.addView(a.views.heading(a.t("phone_advanced")));
+        // The sky motion and prayer glow rows follow from the shared contract.
+        ui.group(a.t("phone_light_motion"));
         a.phoneUi.control(a.phoneUi.data.controls.get("appearance.lighting"));
         a.phoneUi.control(a.phoneUi.data.controls.get("appearance.cycle"));
     }
@@ -312,7 +325,7 @@ final class PhoneAppearance {
         try {
             String existing = preview.value(PhoneTheme.STORAGE);
             theme = existing.isEmpty() ? new JSONObject().put("version", 1) : ThemeJson.encode(PhoneTheme.decode(preview.data, existing));
-            JSONObject source = existing.isEmpty() ? preview.colors() : preview.colors("custom");
+            JSONObject source = preview.authoredColors(existing.isEmpty() ? preview.value("appearance.theme") : "custom");
             for (String key : preview.data.themeKeys) colors.put(key, source.getString(key));
             theme.put("colors", colors);
         } catch (IOException | JSONException invalid) {
@@ -448,6 +461,10 @@ final class PhoneAppearance {
             art.setPadding(a.views.dp(6), a.views.dp(6), a.views.dp(6), a.views.dp(6));
             if (id.equals("appearance.theme")) {
                 JSONObject colors = candidate.colors();
+                if (candidate.light) {
+                    art.setBackgroundColor(Color.parseColor(colors.getString("lapis-900")));
+                    ((View) art.getParent()).setBackground(a.views.background(Color.parseColor(colors.getString("lapis-900")), 28));
+                }
                 LinearLayout swatches = a.views.horizontal(art);
                 for (String color : new String[] {"gold-400", "plaster-100", "mist-400"}) {
                     View swatch = new View(a);

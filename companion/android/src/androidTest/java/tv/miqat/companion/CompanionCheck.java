@@ -32,7 +32,7 @@ public final class CompanionCheck extends Instrumentation {
     String updateRecovery = "";
     boolean updateInstall, updateInstalled, updateBackground, updateApproval, updateOptOut, manualExport;
     boolean guidedCleanup;
-    boolean tvTabOnly, appearanceReview, homeReview;
+    boolean tvTabOnly, appearanceReview, homeReview, phoneLook, widgetFit;
     String radio = "";
     boolean journey,
             customCheck,
@@ -92,6 +92,8 @@ public final class CompanionCheck extends Instrumentation {
         updateOptOut = suite.equals("update-opt-out");
         guidedCleanup = suite.equals("guided-tv-cleanup");
         homeReview = suite.equals("home-review");
+        phoneLook = suite.equals("phone-look");
+        widgetFit = suite.equals("widget-fit");
         appearanceReview = suite.equals("appearance-review");
         tvTabOnly = suite.equals("phone-tv-tab");
         locationApprox = suite.equals("phone-location-approx");
@@ -128,6 +130,18 @@ public final class CompanionCheck extends Instrumentation {
             if (manualExport) {
                 InstallationCheck.recreatedManualExport(this);
                 result.putString("stream", "PASS: offline phone exported the selected TV APK through both document pickers after recreation\n");
+                finish(-1, result);
+                return;
+            }
+            if (widgetFit) {
+                WidgetFitCheck.run(this, captures);
+                result.putString("stream", "PASS: every widget type fits from one cell to a tablet screen\n");
+                finish(-1, result);
+                return;
+            }
+            if (phoneLook) {
+                PhoneLookCheck.run(this, captures);
+                result.putString("stream", "PASS: every theme light and dark, saved look and following the phone\n");
                 finish(-1, result);
                 return;
             }
@@ -528,21 +542,21 @@ public final class CompanionCheck extends Instrumentation {
                     a.getWindow().getDecorView().findViewWithTag("navigation") != null,
                     "Floating navigation missing on main destination " + destination);
             View decor = a.getWindow().getDecorView();
-            for (String tag : new String[] {"nav.prayers", "qibla.open", "nav.tvs", "widgets.open", "nav.phone-settings"}) {
+            for (String tag : new String[] {"qibla.open", "nav.calendar", "nav.prayers", "nav.tvs", "nav.phone-settings"}) {
                 View entry = decor.findViewWithTag(tag);
                 check(entry != null && entry.isEnabled(), "Main destination unavailable " + tag);
                 check(entry.isSelected() == tag.equals("nav." + destination), "Wrong active destination " + tag);
             }
-            String action = destination.equals("phone-settings") ? "navigation.back" : "phone.settings.shortcut";
-            check(decor.findViewWithTag(action) != null, "Missing settings toolbar action " + action);
+            check((decor.findViewWithTag("widgets.open") != null) == destination.equals("prayers"),
+                    "Only Home keeps Widgets in its toolbar");
         }
         for (String destination : new String[] {"overview", "settings", "pair"}) {
             a.page = destination;
             a.section = "";
             a.render();
             check(
-                    a.getWindow().getDecorView().findViewWithTag("navigation") == null,
-                    "Setup/detail must not stack main navigation");
+                    a.getWindow().getDecorView().findViewWithTag("navigation") != null,
+                    "Main navigation disappeared from " + destination);
             check(
                     a.getWindow().getDecorView().findViewWithTag("navigation.back") != null,
                     "Detail screen has no visible Back");

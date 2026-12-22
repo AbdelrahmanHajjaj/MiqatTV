@@ -123,7 +123,7 @@ prints `INSTRUMENTATION_CODE: -1` and a `PASS:` line.
 | `phone-tv-tab` | TV tab actions, tiles, demo TV, pairing/setup entry, saved-TV retention. | — |
 | `phone-controls` | Immediate numeric edits across controls and pages. | — |
 | `phone-dialog` | Sheet entrance position and width. | — |
-| `phone-calendar-return` | Calendar Done, Back and cancel return to live Home. | — |
+| `phone-calendar-return` | Leaving the calendar by toolbar Back, system Back or the Prayer tab returns to live Home. | — |
 | `phone-custom` | Settings migration, per-prayer audio, weekday/quiet policy, private imports. | — |
 | `phone-library` | Named Adhan library search, selection and preservation of existing imports. | — |
 | `phone-fasting` | Hijri observance ranges and fasting reminders. | — |
@@ -142,6 +142,8 @@ prints `INSTRUMENTATION_CODE: -1` and a `PASS:` line.
 | `phone-background-denied` | Background disclosure cancel and manual fallback. | — |
 | `phone-background-prepare`, then `phone-background-verify` | Closed-process periodic location update. | See below. |
 | `widget-small` | Every widget at minimum and larger bounds, both languages and text scales, circle ring refresh. | Exact alarms available; up to 11 minutes. |
+| `widget-fit` | Every widget type at 18 sizes from 40×40 to 820×420 dp, both languages, two text scales and both brightnesses; `-e capture true` saves sheets. | — |
+| `phone-look` | Light, dark and Follow phone: saving, text contrast on every page and theme. | — |
 | `public-release` | Release selection, checksums, atomic downloads and APK export, including cancellation under pipe backpressure. | — |
 | `manual-update-export` | Offline paired TV, Android document pickers, recreation, Cancel and explicit retry. | Disposable emulator with an empty TV vault and the same Android TV APK at `/sdcard/Download/miqat-offline-source.apk` and in the phone app's cache as `manual-update-fixture.apk`. |
 | `update-background` | Scheduling the next six-hour deadline, migrating existing midnight jobs, opt-in and opt-out, a manually accepted offer surviving Back and activity destruction, update progress and a single failure report on return. | Owned offline phone emulator with notifications enabled. |
@@ -187,7 +189,7 @@ shows the full order and permission changes.
 
 Widget picker fallback PNGs are native renders: after changing widget picker
 layouts, run `phone-journey -e capture true` (and `widget-small -e capture true`
-for the one-cell preview) and copy the captures into `res/drawable-nodpi/` and
+for the one-cell preview, `widget-fit -e capture true` for the wide one) and copy the captures into `res/drawable-nodpi/` and
 `res/drawable-ar-nodpi/`.
 
 QR decoding is also checked with `node companion/check-qr.cjs <zxing-core.jar>`.

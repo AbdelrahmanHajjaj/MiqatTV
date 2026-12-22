@@ -94,7 +94,7 @@ final class PhoneSettingsFiles {
             if (id.startsWith("quiet.")) section = "quiet_title";
             int index = Arrays.asList(PhoneStore.PRAYERS).indexOf(section);
             String category = index >= 0 ? ui.data.prayerName(index, a.ar)
-                    : a.t("phone_" + section);
+                    : a.t(PhoneUi.sectionLabel(section));
             String label = a.t(control.getString("label"));
             if (id.contains(".day-")) {
                 int day = id.charAt(id.indexOf(".day-") + 5) - '0';
@@ -102,7 +102,7 @@ final class PhoneSettingsFiles {
             }
             add(category, id, label);
         }
-        add(a.t("phone_appearance"), "display.language", a.t(ui.data.actionLabel("display.language")));
+        add(a.t("phone_display_language"), "display.language", a.t(ui.data.actionLabel("display.language")));
         add(a.t("phone_radio"), "radio.station", a.t("phone_radio_station"));
         add(a.t("phone_radio"), "radio.resume", a.t("phone_radio_resume_after_adhan"));
         boolean all = groups.values().stream().allMatch(group -> selected.containsAll(group.keySet()));

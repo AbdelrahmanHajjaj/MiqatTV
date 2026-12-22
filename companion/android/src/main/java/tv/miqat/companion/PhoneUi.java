@@ -37,6 +37,7 @@ final class PhoneUi {
     final PhoneLocationUi locationUi;
     AlertDialog choiceDialog;
     final PhoneHome home;
+    final PhoneCalendar calendar;
     String pending = "", draft = "";
     final PhoneSound sound;
     final PhoneAppearance appearance;
@@ -47,6 +48,7 @@ final class PhoneUi {
     PhoneUi(MainActivity a) {
         this.a = a;
         home = new PhoneHome(a, this);
+        calendar = new PhoneCalendar(a, this);
         locationUi = new PhoneLocationUi(a, this);
         appearance = new PhoneAppearance(a);
         files = new PhoneSettingsFiles(this);
@@ -57,6 +59,7 @@ final class PhoneUi {
     @SuppressWarnings("deprecation")
     void restore(Bundle b) {
         appearance.restore(b);
+        calendar.restore(b);
         files.restore(b);
         locationUi.background.restore(b);
         ArrayList<Bundle> saved = b.getParcelableArrayList("phone-history");
@@ -80,6 +83,7 @@ final class PhoneUi {
 
     void save(Bundle b) {
         appearance.save(b);
+        calendar.save(b);
         files.save(b);
         locationUi.background.save(b);
         b.putParcelableArrayList("phone-history", new ArrayList<>(history));
@@ -109,6 +113,7 @@ final class PhoneUi {
             a.setVolumeControlStream(PhonePlayback.attributes(settings).getVolumeControlStream());
             a.setPalette(a.page.equals("onboarding") && (a.onboarding == null || !a.onboarding.style())
                     ? settings.colors("mihrab") : displayedAppearance.colors());
+            a.look(settings.light);
         } catch (Exception invalid) {
             Log.w(TAG, "Settings unavailable", invalid);
             settings = null;
@@ -122,14 +127,57 @@ final class PhoneUi {
             return;
         }
         try {
+            startPage();
             if (a.page.equals("prayers")) home.render(System.currentTimeMillis());
+            else if (a.page.equals("calendar")) calendar.render();
             else preferences();
+            endGroup();
         } catch (Exception invalid) {
             Log.e(TAG, "Settings unavailable", invalid);
+            endGroup();
             a.body.addView(a.views.text(a.t("phone_settings_failed"), 16, a.ink));
             reset(a.body);
         }
         home.start();
+    }
+
+    private LinearLayout page;
+
+    void startPage() {
+        page = a.body;
+    }
+
+    /** Starts a titled card. Rows go into it until the next group or {@link #endGroup()}. */
+    void group(String title) {
+        endGroup();
+        a.body.addView(a.views.groupTitle(title));
+        a.body = a.views.navigationGroup(a.body);
+    }
+
+    void endGroup() {
+        a.body = page;
+    }
+
+    /** A row that lines up with its card, or with the page when it stands alone. */
+    LinearLayout block() {
+        LinearLayout row = a.views.column();
+        int side = a.views.dp(grouped() ? 14 : 4);
+        int edge = a.views.dp(grouped() ? 6 : 2);
+        row.setPadding(side, edge, side, edge);
+        a.body.addView(row, new LinearLayout.LayoutParams(-1, -2));
+        return row;
+    }
+
+    private boolean grouped() {
+        return "navigation.group".equals(a.body.getTag());
+    }
+
+    /** Explains the control above it. */
+    private void hint(String key) {
+        LinearLayout row = (LinearLayout) a.body.getChildAt(a.body.getChildCount() - 1);
+        TextView hint = a.views.text(a.t(key), 12, a.muted);
+        hint.setPadding(0, 0, 0, a.views.dp(8));
+        row.addView(hint);
     }
 
     String digits(String value) {
@@ -153,6 +201,7 @@ final class PhoneUi {
     void resetNavigation() {
         files.clear();
         onlinePrayer.clear();
+        calendar.reset();
         pending = "";
         history.clear();
         locationUi.cancelLocation();
@@ -201,32 +250,34 @@ final class PhoneUi {
 
     void preferences() throws Exception {
         if (a.section.isEmpty()) {
-            a.body.addView(a.views.heading(a.t("phone_settings_prayer")));
-            LinearLayout prayer = a.views.navigationGroup(a.body);
-            settingsRow(prayer, "bell", "audio");
-            settingsRow(prayer, "compass", "calculation");
-            settingsRow(prayer, "moon", "fasting");
-            settingsRow(prayer, "lock", "permissions");
+            group(a.t("phone_settings_prayer"));
+            LinearLayout prayer = a.body;
+            settingsRow(prayer, "bell", "audio", a.t(settings.enabled ? "on" : "off"));
+            settingsRow(prayer, "pin", "calculation", location());
+            settingsRow(prayer, "moon", "fasting", a.t(PhoneFasting.preferences(settings).getEnabled() ? "on" : "off"));
 
-            a.body.addView(a.views.heading(a.t("phone_settings_app")));
-            LinearLayout app = a.views.navigationGroup(a.body);
-            settingsRow(app, "image", "appearance");
+            group(a.t("phone_settings_app"));
+            LinearLayout app = a.body;
+            settingsRow(app, "image", "appearance", value("appearance.theme", settings.value("appearance.theme")));
+            settingsRow(app, "sun", "display", "");
             a.views
                     .navigationRow(
-                            app, "folder", a.t("phone_widgets"), "", () -> a.navigate("widgets"))
+                            app, "widgets", a.t("phone_widgets"), "", () -> a.widgetUi.open())
                     .setTag("phone.section.widgets");
             String filesId = PhoneControls.id("files.open", Widget.BUTTON);
             a.views.navigationRow(app, "folder", a.t(data.actionLabel(filesId)), "", () -> open("settings_files"))
                     .setTag(filesId);
 
-            a.body.addView(a.views.heading(a.t("phone_settings_support")));
-            LinearLayout support = a.views.navigationGroup(a.body);
+            group(a.t("phone_settings_support"));
+            LinearLayout support = a.body;
+            a.views.navigationRow(support, "health", a.t("phone_device_health"),
+                    a.t(PhoneAlarms.status(a, settings)), () -> open("health"))
+                    .setTag(PhoneControls.id("device.health", Widget.BUTTON));
             a.views.navigationRow(
                     support, "refresh", a.t("setup_again"), "", () -> a.onboarding.open());
-            a.views.navigationRow(support, "bell", a.t("phone_device_health"), "", () -> open("health"))
-                    .setTag(PhoneControls.id("device.health", Widget.BUTTON));
             a.views.navigationRow(support, "book", a.t(data.actionLabel(PhoneControls.id("device.about", Widget.BUTTON))), "",
                     () -> open("about")).setTag("phone.section.about");
+            endGroup();
             reset(a.body);
             return;
         }
@@ -244,19 +295,21 @@ final class PhoneUi {
         }
         if (a.section.equals("legacy-quiet")) {
             a.body.addView(a.views.text(a.t("phone_legacy_quiet_body"), 14, a.muted));
+            group(a.t("phone_legacy_quiet"));
             for (JSONObject c : data.controls.values())
                 if (c.getString("id").startsWith("quiet.")) control(c);
             return;
         }
         if (a.section.equals("default-audio")) {
+            group(a.t("phone_adhan_sound"));
             for (String id :
                     new String[] {
                         "reminders.voice", "reminders.volume", "reminders.length-percent"
                     }) control(data.controls.get(id));
             return;
         }
-        if (a.section.equals("permissions") || a.section.equals("health")) {
-            permissions();
+        if (a.section.equals("health")) {
+            health();
             return;
         }
         if (a.section.equals("about")) {
@@ -272,6 +325,7 @@ final class PhoneUi {
             return;
         }
         if (a.section.equals("tests")) {
+            group(a.t(data.actionLabel("tests.open")));
             PhoneTestUi.render(a, a.body, true);
             return;
         }
@@ -281,33 +335,50 @@ final class PhoneUi {
         }
         if (a.section.equals("offsets")) {
             Map<String, String> reset = new LinkedHashMap<>();
+            group(a.t("phone_offsets"));
             for (int i = 0; i < PhoneStore.PRAYERS.length; i++) {
                 String id = i == 1 ? "prayer.sunrise-offset" : "call." + PhoneStore.PRAYERS[i] + ".offset";
                 control(data.controls.get(id), data.prayerName(i, a.ar));
                 if (data.controls.containsKey(id)) reset.put(id, "0");
             }
+            endGroup();
             String id = PhoneControls.id("offsets.reset", Widget.BUTTON);
             a.views.button(a.body, a.t(data.actionLabel(id)), () -> save(reset, false)).setTag("phone." + id);
             return;
         }
-        if (a.section.equals("adhan-prayers"))
+        if (a.section.equals("adhan-prayers")) {
             a.body.addView(a.views.text(a.t("phone_full_adhan_help"), 14, a.muted));
-        if (a.section.equals("calculation")) locationUi.locationEditor();
+            group(a.t("perPrayerAdhan"));
+        }
+        if (a.section.equals("calculation")) {
+            group(a.t("phone_location_title"));
+            locationUi.locationEditor();
+            locationUi.advancedRow();
+            group(a.t("phone_calculation_title"));
+        }
         if (a.section.equals("clock")) {
             home.renderClock(System.currentTimeMillis());
             return;
         }
         if (a.section.equals("appearance")) {
+            control(data.controls.get("appearance.mode"));
             appearance.editor(a.body);
-            a.body.addView(a.views.heading(a.t("phone_display")));
-            a.languageChoices(a.body);
+            appearance.layout();
+        }
+        if (a.section.equals("display")) {
+            group(a.t("phone_display_language"));
+            a.languageChoices(block());
         }
         org.json.JSONArray rows = data.source.getJSONObject("contract").getJSONObject("settingsRows").optJSONArray(a.section);
         if (rows != null)
             for (int i = 0; i < rows.length(); i++) control(data.controls.get(rows.getString(i)));
-        if (a.section.equals("appearance")) appearance.layout(a.body);
+        if (a.section.equals("display")) {
+            endGroup();
+            String clock = PhoneControls.id("display.open-clock", Widget.BUTTON);
+            a.views.navigationRow(a.body, "clock", a.t(data.actionLabel(clock)), "", () -> open("clock"))
+                    .setTag("phone." + clock);
+        }
         if (a.section.equals("calculation")) {
-            locationUi.advancedRow();
             locationUi.confirmLocation();
             String comparisonId = PhoneControls.id("prayer.online", Widget.BUTTON);
             View compare = a.views.navigationRow(a.body, "clock", a.t(data.actionLabel(comparisonId)), "",
@@ -317,10 +388,15 @@ final class PhoneUi {
         }
     }
 
-    private void settingsRow(LinearLayout group, String icon, String section) {
-        String label = section.equals("offsets") ? data.actionLabel(PhoneControls.id("prayer.offsets", Widget.BUTTON)) : "phone_" + section;
-        a.views.navigationRow(group, icon, a.t(label), "", () -> open(section))
+    private void settingsRow(LinearLayout group, String icon, String section, String summary) {
+        String label = section.equals("offsets") ? data.actionLabel(PhoneControls.id("prayer.offsets", Widget.BUTTON)) : sectionLabel(section);
+        a.views.navigationRow(group, icon, a.t(label), summary, () -> open(section))
                 .setTag("phone.section." + section);
+    }
+
+    static String sectionLabel(String section) {
+        return section.equals("appearance") ? "appearance_title"
+                : section.equals("display") ? "phone_display_language" : "phone_" + section;
     }
 
     private void about() throws Exception {
@@ -386,6 +462,7 @@ final class PhoneUi {
     }
 
     private void fasting() throws Exception {
+        group(a.t("phone_reminders"));
         control(data.controls.get("fasting.eve"));
         if (settings.value("fasting.eve").equals("true"))
             control(data.controls.get("fasting.eve-time"));
@@ -393,9 +470,10 @@ final class PhoneUi {
         if (settings.value("fasting.suhoor").equals("true"))
             control(data.controls.get("fasting.suhoor-minutes"));
         control(data.controls.get("fasting.iftar"));
-        a.body.addView(a.views.heading(a.t("phone_fasting_days")));
+        group(a.t("phone_fasting_days"));
         for (String id : new String[] {"ramadan", "ashura", "arafah", "white-days", "monday-thursday"})
             control(data.controls.get("fasting." + id));
+        endGroup();
         if (!PhoneFasting.preferences(settings).getEnabled()) return;
         if (!settings.locationReady)
             a.views.button(a.body, a.t("phone_location_needed"), () -> open("calculation"));
@@ -411,8 +489,7 @@ final class PhoneUi {
     }
 
     private void prayerRows() throws Exception {
-        a.body.addView(a.views.heading(a.t("phone_prayer_settings")));
-        LinearLayout group = a.views.navigationGroup(a.body);
+        group(a.t("phone_prayer_settings"));
         for (int i = 0; i < 6; i++)
             if (i != 1) {
                 final String id = PhoneStore.PRAYERS[i];
@@ -426,7 +503,7 @@ final class PhoneUi {
                                 + (settings.vibrate(i) ? " · " + a.t("phone_vibrate") : "");
                 a.views
                         .navigationRow(
-                                group,
+                                a.body,
                                 id,
                                 data.prayerName(i, a.ar),
                                 settings.prayerEnabled(i) ? summary : a.t("off"),
@@ -437,31 +514,34 @@ final class PhoneUi {
 
     private void audio() throws Exception {
         prayerRows();
-        a.body.addView(a.views.heading(a.t("phone_alert_defaults")));
+
+        group(a.t("phone_adhan_sound"));
         a.views.navigationRow(
-                a.body, "bell", a.t("phone_default_audio_title"), "", () -> open("default-audio"));
+                a.body, "speaker", a.t("phone_default_audio_title"), value("reminders.voice", settings.value("reminders.voice")),
+                () -> open("default-audio"));
         control(data.controls.get("reminders.adhan"));
-        a.body.addView(a.views.text(a.t("phone_full_adhan_help"), 13, a.muted));
+        hint("phone_full_adhan_help");
         String perPrayer = PhoneControls.id("reminders.per-prayer", Widget.BUTTON);
-        a.views.navigationRow(a.body, "bell", a.t(data.actionLabel(perPrayer)), "", () -> open("adhan-prayers"))
+        a.views.navigationRow(a.body, "mihrab", a.t(data.actionLabel(perPrayer)), "", () -> open("adhan-prayers"))
                 .setTag("phone." + perPrayer);
+        control(data.controls.get("reminders.alarm-mode"));
+        hint("phone_alarm_sound_hint");
+        control(data.controls.get("reminders.pause-media"));
+
+        group(a.t("phone_reminders"));
         control(data.controls.get("reminders.before"));
         control(data.controls.get("reminders.spoken"));
-        a.body.addView(a.views.text(a.t("phone_spoken_help"), 13, a.muted));
+        hint("phone_spoken_help");
         control(data.controls.get("reminders.announce"));
-        a.body.addView(a.views.text(a.t("phone_announce_help"), 13, a.muted));
-        a.body.addView(a.views.heading(a.t("phone_advanced")));
-        settingsRow(a.body, "clock", "offsets");
-        control(data.controls.get("reminders.alarm-mode"));
-        a.body.addView(a.views.text(a.t("phone_alarm_sound_hint"), 12, a.muted));
-        control(data.controls.get("reminders.pause-media"));
-        control(data.controls.get("reminders.volume-keys"));
+        hint("phone_announce_help");
+
+        group(a.t("phone_adhan_screen"));
         control(data.controls.get("reminders.full-screen"));
         if (settings.value("reminders.full-screen").equals("true")
                 && !PhoneAlarms.fullScreenAllowed(a))
             a.views.navigationRow(
                     a.body,
-                    "gear",
+                    "lock",
                     a.t("phone_full_screen_access"),
                     "",
                     () ->
@@ -470,21 +550,22 @@ final class PhoneUi {
                                             Settings.ACTION_MANAGE_APP_USE_FULL_SCREEN_INTENT,
                                             android.net.Uri.parse(
                                                     "package:" + a.getPackageName()))));
+        control(data.controls.get("reminders.volume-keys"));
         control(data.controls.get("reminders.close"));
-        a.views.navigationRow(
-                a.body,
-                "gear",
-                a.t("phone_permissions"),
-                a.t(PhoneAlarms.status(a, settings)),
-                () -> open("permissions"));
-        String tests = PhoneControls.id("tests.open", Widget.BUTTON);
-        a.views.navigationRow(a.body, "bell", a.t(data.actionLabel(tests)), "", () -> open("tests"))
-                .setTag(tests);
+
+        group(a.t("phone_alerts_check"));
+        settingsRow(a.body, "clock", "offsets", "");
+        a.views.navigationRow(a.body, "health", a.t("phone_device_health"),
+                a.t(PhoneAlarms.status(a, settings)), () -> open("health"))
+                .setTag("phone.section.health");
         PhoneTestUi.render(a, a.body, false);
+        String tests = PhoneControls.id("tests.open", Widget.BUTTON);
+        a.views.navigationRow(a.body, "play", a.t(data.actionLabel(tests)), "", () -> open("tests"))
+                .setTag(tests);
         if (settings.value("quiet.enabled").equals("true"))
             a.views.navigationRow(
                     a.body,
-                    "clock",
+                    "bell_off",
                     a.t("phone_legacy_quiet"),
                     a.t("phone_legacy_quiet_summary"),
                     () -> open("legacy-quiet"));
@@ -493,7 +574,8 @@ final class PhoneUi {
     private void prayerEditor() throws Exception {
         int prayer = Arrays.asList(PhoneStore.PRAYERS).indexOf(a.section);
         String base = "call." + a.section + ".";
-        LinearLayout heading = a.views.horizontal(a.body);
+        LinearLayout heading = a.views.horizontal(a.views.navigationGroup(a.body));
+        heading.setPadding(a.views.dp(14), a.views.dp(4), a.views.dp(14), a.views.dp(4));
         ImageView glyph = new ImageView(a);
         glyph.setImageDrawable(Icons.get(a, a.section, a.accent));
         heading.addView(glyph, new LinearLayout.LayoutParams(a.views.dp(28), a.views.dp(28)));
@@ -512,48 +594,41 @@ final class PhoneUi {
                         });
         a.views.flex(enabled);
         enabled.setTag("phone." + base + "enabled.edit");
-        int start = a.body.getChildCount();
+        int start = page.getChildCount();
+        group(a.t("phone_prayer_alert"));
         for (String suffix : new String[] {"mode", "vibrate", "weekdays"})
             control(data.controls.get(base + suffix));
         a.views
                 .navigationRow(
                         a.body,
-                        "clock",
+                        "calendar",
                         a.t("phone_day_overrides"),
                         "",
                         () -> open("days:" + a.section))
                 .setTag("phone.day-overrides");
-        for (String suffix :
-                new String[] {
-                    "offset",
-                    "before",
-                    "after",
-                    "voice",
-                    "default-audio",
-                    "volume",
-                    "length-percent"
-                }) {
-            int first = a.body.getChildCount();
-            if (suffix.equals("before")) {
-                control(data.controls.get(base + suffix), a.t("phone_before"), Integer.toString(settings.before[prayer]));
-                a.views.button(a.body, a.t("phone_before_use_default"),
-                        () -> save(Map.of(base + "before-explicit", "false"), false))
-                        .setTag("phone." + base + "before.default");
-            } else control(data.controls.get(base + suffix));
-            if (Arrays.asList("voice", "default-audio", "volume", "length-percent").contains(suffix)
-                    && !settings.value(base + "mode").equals("adhan"))
-                for (int i = first; i < a.body.getChildCount(); i++) {
-                    a.views.disableContent(a.body.getChildAt(i));
-                    a.body.getChildAt(i).setAlpha(.4f);
-                }
-        }
+
+        group(a.t("phone_timing"));
+        control(data.controls.get(base + "offset"), a.t("phone_offset"));
+        control(data.controls.get(base + "before"), a.t("phone_before"), Integer.toString(settings.before[prayer]));
+        if (settings.value(base + "before-explicit").equals("true"))
+            a.views.button(block(), a.t("phone_before_use_default"),
+                    () -> save(Map.of(base + "before-explicit", "false"), false))
+                    .setTag("phone." + base + "before.default");
+        control(data.controls.get(base + "after"));
         refreshPrayerTimePreviews(base + "offset");
-        if (!settings.prayerEnabled(prayer)) {
-            for (int i = start; i < a.body.getChildCount(); i++) {
-                a.views.disableContent(a.body.getChildAt(i));
-                a.body.getChildAt(i).setAlpha(.38f);
-            }
-        }
+
+        group(a.t("phone_adhan_sound"));
+        for (String suffix : new String[] {"voice", "default-audio", "volume", "length-percent"})
+            control(data.controls.get(base + suffix));
+        if (!settings.value(base + "mode").equals("adhan")) dim(a.body, .4f);
+        endGroup();
+        if (!settings.prayerEnabled(prayer))
+            for (int i = start; i < page.getChildCount(); i++) dim(page.getChildAt(i), .38f);
+    }
+
+    private void dim(View view, float alpha) {
+        a.views.disableContent(view);
+        view.setAlpha(alpha);
     }
 
     String sectionTitle() {
@@ -574,7 +649,7 @@ final class PhoneUi {
             } catch (Exception unavailable) {
                 android.util.Log.w("Miqat", "Prayer name unavailable", unavailable);
             }
-        return a.t("phone_" + (a.section.isEmpty() ? "settings" : a.section));
+        return a.t(sectionLabel(a.section.isEmpty() ? "settings" : a.section));
     }
 
     String value(String id, String value) throws JSONException {
@@ -658,14 +733,15 @@ final class PhoneUi {
             return;
         }
         if (id.startsWith("call.") && id.endsWith(".mode")) {
-            a.body.addView(a.views.text(label, 14, a.ink));
+            LinearLayout row = block();
+            row.addView(a.views.text(label, 14, a.ink));
             java.util.List<Choices.Option> choices = new ArrayList<>();
             for (String mode : new String[] {"adhan", "notification", "silent"})
                 choices.add(new Choices.Option(mode, a.t("phone_" + mode)));
             String selected =
                     saved.equals("vibration") ? "silent" : saved.equals("off") ? "adhan" : saved;
             a.views.segmentedChoices(
-                    a.body,
+                    row,
                     "phone." + id + ".choices",
                     choices,
                     selected,
@@ -680,13 +756,8 @@ final class PhoneUi {
         }
         Widget widget = editor(c);
         SettingSpec spec = data.spec(c);
-        LinearLayout row = a.views.column();
-        row.setPadding(a.views.dp(4), a.views.dp(2), a.views.dp(4), a.views.dp(2));
+        LinearLayout row = block();
         row.setMinimumHeight(a.views.dp(52));
-
-        LinearLayout.LayoutParams size = new LinearLayout.LayoutParams(-1, -2);
-        size.bottomMargin = a.views.dp(2);
-        a.body.addView(row, size);
         row.setTag("phone." + id);
         if (widget == Widget.SWITCH) {
             Switch toggle =
@@ -836,14 +907,15 @@ final class PhoneUi {
     }
 
     private void weekdayButtons(String id, String saved, String label) {
-        a.body.addView(a.views.text(label, 14, a.ink));
-        a.body.setClipChildren(false);
-        a.body.setClipToPadding(false);
+        LinearLayout row = block();
+        row.addView(a.views.text(label, 14, a.ink));
+        row.setClipChildren(false);
+        row.setClipToPadding(false);
         HorizontalScrollView viewport = new HorizontalScrollView(a);
         viewport.setHorizontalScrollBarEnabled(false);
         LinearLayout.LayoutParams space = new LinearLayout.LayoutParams(-1, -2);
         space.setMargins(-a.views.dp(8), 0, -a.views.dp(8), 0);
-        a.body.addView(viewport, space);
+        row.addView(viewport, space);
         LinearLayout track = new LinearLayout(a);
         track.setGravity(Gravity.CENTER_VERTICAL);
         track.setTag("phone." + id);
@@ -889,8 +961,9 @@ final class PhoneUi {
         String id = spec.getId();
         boolean editing = pending.equals(id);
         row.setGravity(Gravity.CENTER_VERTICAL);
-        row.setPadding(a.views.dp(12), a.views.dp(6), a.views.dp(12), a.views.dp(6));
-        row.setBackground(a.views.background(a.surface, 18));
+        int side = a.views.dp(grouped() ? 14 : 12);
+        row.setPadding(side, a.views.dp(6), side, a.views.dp(6));
+        if (!grouped()) row.setBackground(a.views.background(a.surface, 18));
         LinearLayout track = a.views.horizontal(row);
         track.setLayoutParams(new LinearLayout.LayoutParams(a.views.dp(144), -2));
         track.setBackground(a.views.background(a.ground, 28));
@@ -1143,7 +1216,7 @@ final class PhoneUi {
         if (!a.page.equals("onboarding")
                 && id.equals("reminders.enabled")
                 && value.equals("true")
-                && !PhoneAlarms.notifications(a)) open("permissions");
+                && !PhoneAlarms.notifications(a)) open("health");
     }
 
     boolean save(Map<String, String> changes, boolean recreate) {
@@ -1178,71 +1251,57 @@ final class PhoneUi {
         }
     }
 
-    void permissions() {
-        boolean health = a.section.equals("health");
-        if (health) {
-            healthStatus("location", "phone_location",
-                    settings.locationReady ? "phone_health_confirmed" : "phone_health_unconfirmed");
-            if (!settings.locationReady)
-                a.views.button(a.body, a.t("phone_calculation"), () -> open("calculation"))
-                        .setTag("phone.health.location-settings");
-        }
-        try {
-            control(data.controls.get("reminders.enabled"));
-        } catch (Exception invalid) {
-            Log.w(TAG, "Settings input invalid: " + invalid.getClass().getSimpleName());
-            a.notice("invalid");
-        }
-        TextView status = a.views.text(a.t(PhoneAlarms.status(a, settings)), 18, a.ink);
+    void health() throws Exception {
+        group(a.t("phone_audio"));
+        control(data.controls.get("reminders.enabled"));
+        TextView status = a.views.text(a.t(PhoneAlarms.status(a, settings)), 14, a.muted);
         status.setTag("phone.health.alerts");
-        status.setBackground(a.views.panel(18));
-        status.setPadding(a.views.dp(16), a.views.dp(12), a.views.dp(16), a.views.dp(12));
-        a.body.addView(status);
+        LinearLayout summary = block();
+        summary.setMinimumHeight(a.views.dp(48));
+        summary.setGravity(Gravity.CENTER_VERTICAL);
+        summary.addView(status);
+
         boolean notifications = PhoneAlarms.notifications(a), exact = PhoneAlarms.exact(a);
-        if (health) {
-            healthStatus("notifications", "phone_notifications",
-                    notifications ? "phone_health_allowed" : "phone_health_blocked");
-            healthStatus("timing", "phone_health_exact_timing",
-                    exact ? "phone_health_exact" : "phone_health_approximate");
-        }
+        group(a.t("phone_access"));
+        healthStatus("location", "phone_location", settings.locationReady,
+                settings.locationReady ? "phone_health_confirmed" : "phone_health_unconfirmed");
+        if (!settings.locationReady)
+            a.views.button(block(), a.t("phone_calculation"), () -> open("calculation"))
+                    .setTag("phone.health.location-settings");
+        healthStatus("notifications", "phone_notifications", notifications,
+                notifications ? "phone_health_allowed" : "phone_health_blocked");
         if (!notifications)
-            a.views.button(
-                    a.body, a.t("phone_permission_notifications"), this::requestNotifications)
+            a.views.button(block(), a.t("phone_permission_notifications"), this::requestNotifications)
                     .setTag("phone.health.notification-permission");
+        healthStatus("timing", "phone_health_exact_timing", exact,
+                exact ? "phone_health_exact" : "phone_health_approximate");
         if (!exact)
-            a.views.button(a.body, a.t("phone_permission_exact"), this::requestExact);
-        a.views.button(
-                a.body,
-                a.t("phone_channel_settings"),
-                () ->
-                        system(
-                                new Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS)
-                                        .putExtra(Settings.EXTRA_APP_PACKAGE, a.getPackageName())))
+            a.views.button(block(), a.t("phone_permission_exact"), this::requestExact)
+                    .setTag("phone.health.timing-permission");
+        boolean optimized = !a.getSystemService(PowerManager.class).isIgnoringBatteryOptimizations(a.getPackageName());
+        healthStatus("battery", "phone_health_battery", !optimized, optimized ? "on" : "off");
+
+        group(a.t("phone_android_settings"));
+        a.views.navigationRow(a.body, "bell", a.t("phone_channel_settings"), "", () -> system(
+                new Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS)
+                        .putExtra(Settings.EXTRA_APP_PACKAGE, a.getPackageName())))
                 .setTag("phone.health.notification-settings");
-        a.body.addView(a.views.heading(a.t("phone_power_title")));
-        if (health) {
-            boolean optimized = !a.getSystemService(PowerManager.class).isIgnoringBatteryOptimizations(a.getPackageName());
-            healthStatus("battery", "phone_health_battery", optimized ? "on" : "off");
-        }
-        a.views
-                .button(
-                        a.body,
-                        a.t("phone_app_settings"),
-                        () ->
-                                system(
-                                        new Intent(
-                                                Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
-                                                android.net.Uri.parse(
-                                                        "package:" + a.getPackageName()))))
+        a.views.navigationRow(a.body, "gear", a.t("phone_app_settings"), "", () -> system(
+                new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+                        android.net.Uri.parse("package:" + a.getPackageName()))))
                 .setTag("phone.power-settings");
-        if (!a.page.equals("onboarding"))
-            a.views.button(a.body, a.t("phone_audio"), () -> open("audio"));
+        endGroup();
     }
 
-    private void healthStatus(String id, String label, String value) {
-        TextView row = a.views.text(a.t(label) + " · " + a.t(value), 15, a.ink);
-        row.setTag("phone.health." + id);
-        a.body.addView(row);
+    private void healthStatus(String id, String label, boolean ready, String value) {
+        LinearLayout row = block();
+        row.setOrientation(LinearLayout.HORIZONTAL);
+        row.setGravity(Gravity.CENTER_VERTICAL);
+        row.setMinimumHeight(a.views.dp(48));
+        row.addView(a.views.text(a.t(label), 14, a.ink), new LinearLayout.LayoutParams(0, -2, 1));
+        TextView state = a.views.text(a.t(value), 14, ready ? a.muted : a.accent);
+        state.setTag("phone.health." + id);
+        row.addView(state, new LinearLayout.LayoutParams(-2, -2));
     }
 
     void requestNotifications() {

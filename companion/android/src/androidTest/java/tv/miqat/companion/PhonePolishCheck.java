@@ -9,7 +9,7 @@ final class PhonePolishCheck {
     static void run(Instrumentation test, MainActivity a, String lang, boolean capture) throws Exception {
         PhoneUiCheck.on(test, () -> {
             a.tab("phone-settings");
-            a.phoneUi.open("appearance");
+            a.phoneUi.open("display");
             RadioGroup choices = a.body.findViewWithTag("phone.language");
             PhoneUiCheck.check(choices != null && choices.getChildCount() == 3 && choices.getCheckedRadioButtonId() != -1,
                     "The language row renders all three segments with the current language selected");
@@ -29,7 +29,8 @@ final class PhonePolishCheck {
             } catch (Exception invalid) { throw new AssertionError(invalid); }
             Switch motion = a.body.findViewWithTag("phone.display.reduce-motion.edit");
             PhoneUiCheck.check(motion != null && a.t("reduceMotion").contentEquals(motion.getText()),
-                    "Appearance must show the localized Reduce motion switch");
+                    "Display must show the localized Reduce motion switch");
+            a.phoneUi.open("appearance");
             boolean before = a.phoneUi.settings.value("appearance.home-background").equals("true");
             a.body.findViewWithTag("phone.appearance.home-background.edit").performClick();
             try {
@@ -121,8 +122,7 @@ final class PhonePolishCheck {
             PhoneUiCheck.on(test, () -> a.body.findViewWithTag("phone.today").performClick());
             PhoneUiCheck.on(test, () -> {
                 for (String prayer : PhoneStore.PRAYERS) {
-                    TextView time = a.phoneUi.choiceDialog.getWindow().getDecorView()
-                            .findViewWithTag("calendar.prayer." + prayer + ".time");
+                    TextView time = a.body.findViewWithTag("calendar.prayer." + prayer + ".time");
                     LinearLayout row = (LinearLayout)time.getParent();
                     View name = row.getChildAt(1);
                     PhoneUiCheck.check(name.getWidth() > 0 && time.getWidth() > 0
@@ -131,7 +131,7 @@ final class PhonePolishCheck {
                 }
             });
             PhoneUiCheck.capture(test, a, lang + "-polish-calendar", true);
-            PhoneUiCheck.on(test, () -> { a.phoneUi.choiceDialog.dismiss(); a.phoneUi.open("appearance"); });
+            PhoneUiCheck.on(test, () -> a.phoneUi.open("appearance"));
             for (String scene : new String[]{"miqat_signature", "dusk_peaks", "aurora_sky"}) {
                 PhoneUiCheck.on(test, () -> a.phoneUi.save("appearance.background", scene));
                 PhoneUiCheck.capture(test, a, lang + "-polish-scene-" + scene, true);

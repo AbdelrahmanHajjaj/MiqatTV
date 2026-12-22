@@ -1,5 +1,5 @@
 {
-  "version": 19,
+  "version": 20,
   "defaultCity": "cairo",
   "defaultFajrVoice": "chebae_fajr",
   "storage": [
@@ -397,6 +397,40 @@
             "en"
           ],
           "native": true
+        },
+        {
+          "id": "display.size",
+          "component": "stepper",
+          "defaultSource": "storage"
+        },
+        {
+          "id": "display.clock",
+          "component": "segments",
+          "choices": [
+            "system",
+            "12",
+            "24"
+          ],
+          "defaultSource": "storage"
+        },
+        {
+          "id": "display.digits",
+          "component": "segments",
+          "choices": [
+            "auto",
+            "western",
+            "eastern"
+          ],
+          "defaultSource": "storage"
+        },
+        {
+          "id": "appearance.reduce-motion",
+          "component": "toggle",
+          "defaultSource": "storage"
+        },
+        {
+          "id": "display.open-clock",
+          "component": "button"
         }
       ],
       "appearance": [
@@ -432,31 +466,6 @@
           "screen": "appearance"
         },
         {
-          "id": "display.size",
-          "component": "stepper",
-          "defaultSource": "storage"
-        },
-        {
-          "id": "display.clock",
-          "component": "segments",
-          "choices": [
-            "system",
-            "12",
-            "24"
-          ],
-          "defaultSource": "storage"
-        },
-        {
-          "id": "display.digits",
-          "component": "segments",
-          "choices": [
-            "auto",
-            "western",
-            "eastern"
-          ],
-          "defaultSource": "storage"
-        },
-        {
           "id": "appearance.sky-motion",
           "component": "toggle",
           "defaultSource": "storage"
@@ -465,15 +474,6 @@
           "id": "appearance.prayer-glow",
           "component": "toggle",
           "defaultSource": "storage"
-        },
-        {
-          "id": "appearance.reduce-motion",
-          "component": "toggle",
-          "defaultSource": "storage"
-        },
-        {
-          "id": "display.open-clock",
-          "component": "button"
         },
         {
           "id": "appearance.countdown",
@@ -670,7 +670,7 @@
     "platforms": {
       "android-phone": {
         "excluded": [
-          {"id": "radio.playback", "reason": "Play, Pause and Stop already control the phone stream."},
+          {"id": "radio.playback", "reason": "Play and Stop already control the phone stream."},
           {"id": "reminders.screen", "reason": "TV playback screen settings are local to the TV."},
           {"id": "reminders.adhan-circle", "reason": "Phone frame selection is on the playback screen."},
           {"id": "reminders.adhan-background", "reason": "Phone Adhan playback always has a full background."},
@@ -1018,6 +1018,7 @@
     {"id":"reminders.full-screen","section":"audio","kind":"toggle","label":"phone_full_screen","default":"false","since":3},
     {"id":"reminders.volume-keys","section":"audio","kind":"toggle","label":"phone_volume_keys","default":"false","since":3},
     {"id":"reminders.duration","section":"audio","kind":"number","label":"phone_duration","minimum":0,"maximum":600,"step":30,"default":"0"},
+    {"id":"appearance.mode","section":"appearance","kind":"choice","label":"phone_mode_look","choices":["dark","light","system"],"choiceLabels":{"dark":"phone_look_dark","light":"phone_look_light","system":"phone_look_system"},"default":"dark","since":20},
     {"id":"appearance.home-background","section":"appearance","kind":"toggle","label":"phone_home_background","default":"true","since":5},
     {"id":"prayer.background-location","section":"calculation","kind":"toggle","label":"phone_automatic_location","default":"false","since":6},
     {"id":"prayer.travel-refresh","section":"calculation","kind":"toggle","label":"phone_travel_refresh","default":"false","since":2},

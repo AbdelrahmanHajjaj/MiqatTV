@@ -85,7 +85,8 @@ function phoneCatalog(platform, profile) {
   if (!isPhoneSettingsVersion(contract.version)) throw new Error('Unsupported phone settings version: ' + contract.version);
   if (platform === 'android') {
     contract.settingsRows = {};
-    for (const control of contract.controls) {
+    // Shared settings come first, so a page opens with its main choices before phone-only ones.
+    for (const control of [...contract.controls].sort((a, b) => !!b.semanticId - !!a.semanticId)) {
       if ((control.id.startsWith('appearance.') && !['appearance.sky-motion', 'appearance.prayer-glow'].includes(control.id)) || ['prayer.travel-refresh', 'prayer.zone', 'prayer.background-location'].includes(control.id)) continue;
       (contract.settingsRows[control.section] ??= []).push(control.id);
     }
@@ -211,6 +212,7 @@ function phoneCatalog(platform, profile) {
   validateStations(stations);
   const themeGlassOpacity=tokens.surface.glass.opacity.$value;
   const phone = {contract,cities,voices,stations,backgrounds,backgroundArt,themeGlassOpacity,hijriEvents,
+    lightColors:{mihrab:read('shared/design/miqat-light.json')},
     adhanCall:read('shared/data/sacred-text.json').adhanCall,
     prayerVerse:read('shared/data/sacred-text.json').prayerVerse};
   if (platform === 'ios') phone.themeOrder = choices.themes;
@@ -592,7 +594,9 @@ if (invoked && process.argv[2] === '--record-android-saved-choices') {
   for(const [id,svg] of icons)writeFileSync(new URL('drawable/companion_icon_'+id+'.xml',res),vectorIcon(svg,id==='back'));
   writeFileSync(new URL('values/companion_icons.xml',res),'<resources><string-array name="companion_icon_names" translatable="false">'+icons.map(([id])=>'<item>'+id+'</item>').join('')+'</string-array><array name="companion_icons">'+icons.map(([id])=>'<item>@drawable/companion_icon_'+id+'</item>').join('')+'</array></resources>');
   const catalog=generate(), colors=catalog.colors;
-  writeFileSync(new URL('values/companion_colors.xml',res),'<resources>'+['lapis-900','lapis-800','gold-400','plaster-100','mist-400'].map(id=>'<color name="companion_'+id.replaceAll('-','_')+'">'+colors[id]+'</color>').join('')+'</resources>');
+  writeFileSync(new URL('values/companion_colors.xml',res),'<resources>'+['lapis-900','lapis-800','gold-400','plaster-100','mist-400'].map(id=>'<color name="companion_'+id.replaceAll('-','_')+'">'+colors[id]+'</color>').join('')+
+    Object.entries(read('shared/design/miqat-light.json')).filter(([id])=>['lapis-900','gold-400'].includes(id))
+      .map(([id,color])=>'<color name="companion_light_'+id.replaceAll('-','_')+'">'+color+'</color>').join('')+'</resources>');
   const sampleTimes=['05:10','06:30','12:00','15:15','17:30','19:00'];
   for(const language of ['en','ar']) {
     const directory=new URL(language==='ar'?'values-ar/':'values/',res);

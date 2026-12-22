@@ -41,6 +41,12 @@ final class PhoneHomeCheck {
                                 && city.getParent() == date.getParent()
                                 && a.body.findViewWithTag("phone.home.location.detect") == null,
                         "Date and one city action must share the prayer card without a duplicate detector");
+                hero.findViewWithTag("phone.location.settings").performClick();
+                PhoneUiCheck.check(a.page.equals("phone-settings") && a.section.equals("calculation")
+                                && !a.phoneUi.locationUi.locator.running,
+                        "The Home city name must open location settings without requesting a fix");
+                a.tab("prayers");
+                city = a.body.findViewWithTag("phone.location");
                 if (!PhoneLocation.allowed(a)) {
                     city.performClick();
                     PhoneUiCheck.check(a.page.equals("phone-settings") && a.section.equals("calculation")
@@ -59,6 +65,7 @@ final class PhoneHomeCheck {
             changes.put("prayer.zone", "Africa/Cairo");
             changes.put("prayer.hijri-offset", "0");
             PhoneStore fixture = saved.changed(changes);
+            fixture.save(a);
             PhoneUiCheck.on(test, () -> {
                 try {
                     a.phoneUi.settings = fixture;
@@ -74,12 +81,12 @@ final class PhoneHomeCheck {
                     PhoneUiCheck.check(event != null && event.getText().toString().contains(label),
                             "Home omitted today's Hijri event");
                     event.performClick();
-                    TextView selected = a.phoneUi.choiceDialog.getWindow().getDecorView()
-                            .findViewWithTag("calendar.selected.date");
+                    TextView selected = a.body.findViewWithTag("calendar.selected.date");
                     PhoneUiCheck.check(selected.getText().toString()
                                     .equals(a.phoneUi.digits(PhoneTime.hijri(fixture, eventDay, a.ar))),
                             "Home event opened a different calendar date");
-                    a.phoneUi.choiceDialog.dismiss();
+                    a.tab("prayers");
+                    a.phoneUi.home.stop();
                     date.set(android.icu.util.Calendar.MONTH, 5);
                     date.set(android.icu.util.Calendar.DATE, 11);
                     a.body.removeAllViews();
@@ -105,15 +112,24 @@ final class PhoneHomeCheck {
                             "Home must retain location failure feedback outside the prayer card");
                 } catch (Exception failure) { throw new AssertionError(failure); }
             });
-            PhoneUiCheck.check(PhoneStore.read(a).values.equals(saved.values),
+            PhoneUiCheck.check(PhoneStore.read(a).values.equals(fixture.values),
                     "Viewing Home events changed persisted prayer settings");
         } finally {
+            saved.save(a);
             PhoneUiCheck.on(test, () -> {
                 a.phoneUi.settings = saved;
                 a.phoneUi.locationUi.locationMessage = savedMessage;
                 a.render();
             });
         }
+        PhoneUiCheck.on(test, () -> {
+            for (String destination : new String[] {"qibla", "calendar", "tvs", "widgets", "phone-settings"}) {
+                a.tab("prayers");
+                a.tab(destination);
+                PhoneUiCheck.check(!a.phoneUi.home.sky.running(), "Home kept animating behind " + destination);
+            }
+            a.tab("prayers");
+        });
         if (test instanceof CompanionCheck && ((CompanionCheck) test).captures) review(test, a);
     }
 

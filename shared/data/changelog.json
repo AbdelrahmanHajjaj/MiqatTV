@@ -1,6 +1,14 @@
 {
   "title": {"ar": "ميقات {version}", "en": "Miqat {version}"},
-  "unreleased": [],
+  "unreleased": [
+    {"en": "On Android phones, the bottom bar stays on every page with Prayer in the centre, and the Hijri calendar has its own tab.", "ar": "على هواتف أندرويد، يبقى الشريط السفلي ظاهرًا في كل الصفحات وتتوسطه الصلاة، وللتقويم الهجري علامة تبويب خاصة."},
+    {"en": "The Home sky moves with drifting stars, haze and a glowing countdown ring that shows the time left.", "ar": "سماء الرئيسية تتحرك الآن بالنجوم والضباب، وتعرض حلقة العد التنازلي المضيئة الوقت المتبقي."},
+    {"en": "Quran Radio has one button: Play joins the live broadcast and Stop ends it.", "ar": "لإذاعة القرآن زر واحد: «تشغيل» ينقلك إلى البث المباشر و«إيقاف» ينهيه."},
+    {"en": "Tap the city on Home for location settings, or its icon to update your location.", "ar": "اضغط اسم المدينة في الرئيسية لفتح إعدادات الموقع، أو أيقونتها لتحديث موقعك."},
+    {"en": "Android phone settings and widgets are grouped more clearly, and each widget type shows its shape and size.", "ar": "إعدادات هاتف أندرويد وأدواته مرتبة بوضوح أكبر، ويعرض كل نوع من الأدوات شكله وحجمه."},
+    {"en": "Choose Light, Dark or Follow phone in Appearance on Android phones. Every theme has a light version, and each widget can follow Miqat or stay light or dark.", "ar": "اختر الوضع الفاتح أو الداكن أو حسب الهاتف من المظهر على هواتف أندرويد. لكل سمة نسخة فاتحة، ويمكن لكل أداة أن تتبع ميقات أو تبقى فاتحة أو داكنة."},
+    {"en": "Android widgets adapt to any size: text grows, and the day becomes a list, two columns or a row.", "ar": "أدوات أندرويد تتكيّف مع أي حجم: يكبر النص، وتظهر مواقيت اليوم قائمةً أو عمودين أو صفًا."}
+  ],
   "releases": [
     {"version": "0.9.0", "changes": [
       {"en": "Miqat has a new look on phones and TVs, with redesigned widgets and a choice of mihrab or circle on the Adhan screen.", "ar": "تصميم جديد لميقات على الهاتف والتلفاز، مع أدوات محدّثة وإمكانية اختيار المحراب أو الدائرة لشاشة الأذان."},

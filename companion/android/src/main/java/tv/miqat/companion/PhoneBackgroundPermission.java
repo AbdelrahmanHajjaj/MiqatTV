@@ -41,7 +41,7 @@ final class PhoneBackgroundPermission {
     }
 
     void control(LinearLayout parent) {
-        LinearLayout row = a.views.card(parent);
+        LinearLayout row = settingUp() ? a.views.card(parent) : ui.block();
         Switch toggle = a.views.toggle(row, a.t("phone_automatic_location"),
                 ui.settings.value("prayer.background-location").equals("true")
                         && PhoneBackgroundLocation.allowed(a), on -> {

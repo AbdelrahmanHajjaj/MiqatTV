@@ -59,6 +59,13 @@ Android keeps one decoded background, capped at 1920×1080.
 `./gradlew :app:verifyApkSize`, part of `check`, fails unless the Android TV debug
 APK is under 25,000,000 bytes.
 
+## Light and dark
+
+On Android phones, every theme also has a light version. Miqat's is designed in
+`shared/design/miqat-light.json`; `LightPalette` in `shared/core` derives the others,
+including custom themes, keeping the hue and at least 4.5:1 text contrast. Theme files
+always hold the dark palette. Televisions use the dark version.
+
 ## Android TV extras
 
 - **Random appearance**: Off, every 15 minutes or every 30 minutes (off by
@@ -71,7 +78,7 @@ APK is under 25,000,000 bytes.
 
 ## Custom themes
 
-Miqat Phone edits or imports a custom palette under **Appearance & display → Customize**.
+Miqat Phone edits or imports a custom palette under **Appearance → Customize**.
 The phone keeps its separate background choice. Android TV imports a local JSON
 theme over ADB. Copy a preset from `shared/design/assets/themes/`, edit it and run:
 

@@ -236,8 +236,9 @@ class AndroidUiRenderers {
         storage.forEach((id, storageId) -> { if (storageId.equals(key)) rendered.add(id); });
     }
 
-    private void nativePhone(String name) {
-        Nodes scope = method(name);
+    private void nativePhone(String... names) {
+        Nodes scope = new Nodes();
+        for (String name : names) scope.scan(methods.getOrDefault(name, List.of()), null);
         for (var call : scope.calls) {
             if (!(call.getMethodSelect() instanceof MemberSelectTree member)) continue;
             if (factory(call) || member.getIdentifier().contentEquals("setPositiveButton")) {
@@ -255,8 +256,9 @@ class AndroidUiRenderers {
             }
             if (member.getIdentifier().contentEquals("setTag")) {
                 ExpressionTree view = member.getExpression();
+                boolean clickable = view instanceof IdentifierTree && scope.has(view + ".setOnClickListener");
                 if (view instanceof IdentifierTree) view = scope.variables.get(view.toString());
-                if (!factory(view) && !(view instanceof NewClassTree created && created.getIdentifier().toString().equals("CheckBox"))) continue;
+                if (!factory(view) && !clickable && !(view instanceof NewClassTree created && created.getIdentifier().toString().equals("CheckBox"))) continue;
                 for (var arg : call.getArguments()) {
                     boundIds(arg instanceof IdentifierTree ? scope.variables.get(arg.toString()) : arg);
                     String tag = string(arg);
@@ -297,13 +299,14 @@ class AndroidUiRenderers {
         if (settings.has("appearance.layout")) nativePhone("PhoneAppearance.layout");
         if (settings.has("locationUi.locationEditor")) nativePhone("PhoneLocationUi.locationEditor");
         if (settings.has("locationUi.advancedRow")) nativePhone("PhoneLocationUi.advanced");
-        nativePhone("PhoneCalendar.show");
+        nativePhone("PhoneCalendar.addToday");
         nativePhone("PhoneRadioUi.show");
-        nativePhone("PhoneRadioUi.refresh");
+        nativePhone("PhoneRadioUi.player", "PhoneRadioUi.refresh");
         if (settings.has("audio") && method("PhoneUi.audio").has("PhoneTestUi.render")) nativePhone("PhoneTestUi.render");
 
         var editors = method("PhoneUi.control");
-        if (!editors.uses("a.body.addView", "row") || !editors.uses("a.views.toggle", "row") || !editors.uses("number", "row")
+        if (!method("PhoneUi.block").uses("a.body.addView", "row")
+                || !"block()".equals(String.valueOf(editors.variables.get("row"))) || !editors.uses("a.views.toggle", "row") || !editors.uses("number", "row")
                 || !editors.uses("a.views.segmentedChoices", "row") || !editors.uses("summary", "row"))
             throw new IllegalStateException("Missing Android phone view construction in the profile editor");
         Set<String> linkedSections = new HashSet<>();
@@ -343,7 +346,7 @@ class AndroidUiRenderers {
             for (var call : method("MainActivity.languageChoices").calls("PhoneControls.id")) rendered.add(string(call.getArguments().get(0)));
         if (settings.has("audio") && method("PhoneUi.audio").calls("settingsRow").stream().anyMatch(c -> string(c.getArguments().get(2)).equals("offsets")))
             nativePhone("PhoneUi.settingsRow");
-        for (String page : List.of("audio", "permissions", "about")) if (settings.has(page))
+        for (String page : List.of("audio", "health", "about")) if (settings.has(page))
             for (var call : method("PhoneUi." + page).calls("control"))
                 if (call.getArguments().get(0) instanceof MethodInvocationTree get && get.getMethodSelect().toString().equals("data.controls.get"))
                     storageRow(string(get.getArguments().get(0)));

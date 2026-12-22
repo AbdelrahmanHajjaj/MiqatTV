@@ -315,7 +315,7 @@ final class PhoneUiCheck {
                 PhoneCalendarCheck.run(test, a, coverage);
                 if(test instanceof CompanionCheck && ((CompanionCheck)test).mapNetwork) PhoneCalendarCheck.mapNetwork(test,a,capture);
                 on(test,()->{
-                    a.phoneUi.open("permissions");Switch enabled=a.body.findViewWithTag("phone.reminders.enabled.edit");
+                    a.phoneUi.open("health");Switch enabled=a.body.findViewWithTag("phone.reminders.enabled.edit");
                     if(!a.phoneUi.settings.locationReady){enabled.performClick();check(a.section.equals("calculation")&&!a.phoneUi.settings.enabled,"Alerts require location confirmation");}
                     a.phoneUi.open("calculation");if(!a.phoneUi.settings.locationReady)a.getWindow().getDecorView().findViewWithTag("phone.location.confirm").performClick();check(a.phoneUi.settings.locationReady,"Location confirmation not saved");check(a.getWindow().getDecorView().findViewWithTag("phone.location.confirm")==null,"Confirmed location retains a redundant confirmation");
                 });
@@ -375,7 +375,7 @@ final class PhoneUiCheck {
                         a.render();
                     }catch(Exception invalid){throw new AssertionError(invalid);}
                     a.body.findViewWithTag("phone.prayer.fajr").performClick();check(a.section.equals("fajr"),"Prayer card did not open its customization");
-                    a.phoneUi.open("permissions");check(a.body.findViewWithTag("phone.power-settings")!=null,"Background delivery repair help missing");
+                    a.phoneUi.open("health");check(a.body.findViewWithTag("phone.power-settings")!=null,"Background delivery repair help missing");
                     a.tab("phone-settings");
                 });
                 clockWithExpiredHomeRotation(test, a);
@@ -508,7 +508,7 @@ final class PhoneUiCheck {
         check(a.phoneUi.sectionTitle().equals(language.equals("ar") ? "حالة الجهاز" : "Device health"),
                 "Device health title is not localized");
         PhoneStore settings = a.phoneUi.settings;
-        healthStatus(a, "location", "phone_location",
+        healthStatus(a, "location",
                 settings.locationReady ? "phone_health_confirmed" : "phone_health_unconfirmed");
         check((a.body.findViewWithTag("phone.health.location-settings") != null) == !settings.locationReady,
                 "Location setup action does not match prayer location state");
@@ -519,16 +519,16 @@ final class PhoneUiCheck {
         check(status != null && status.getText().toString().equals(a.t(PhoneAlarms.status(a, settings))),
                 "Device health alert delivery status is stale");
         boolean notifications = PhoneAlarms.notifications(a);
-        healthStatus(a, "notifications", "phone_notifications",
+        healthStatus(a, "notifications",
                 notifications ? "phone_health_allowed" : "phone_health_blocked");
-        healthStatus(a, "timing", "phone_health_exact_timing",
+        healthStatus(a, "timing",
                 PhoneAlarms.exact(a) ? "phone_health_exact" : "phone_health_approximate");
         boolean batteryExempt = a.getSystemService(android.os.PowerManager.class)
                 .isIgnoringBatteryOptimizations(a.getPackageName());
-        healthStatus(a, "battery", "phone_health_battery", batteryExempt ? "off" : "on");
+        healthStatus(a, "battery", batteryExempt ? "off" : "on");
         check((a.body.findViewWithTag("phone.health.notification-permission") != null) == !notifications
-                        && a.body.findViewWithTag("phone.health.notification-settings") instanceof Button
-                        && a.body.findViewWithTag("phone.power-settings") instanceof Button,
+                        && a.body.findViewWithTag("phone.health.notification-settings").hasOnClickListeners()
+                        && a.body.findViewWithTag("phone.power-settings").hasOnClickListeners(),
                 "Device health is missing local repair actions");
         check(a.phoneUi.back() && a.body.findViewWithTag("device.health") != null && saved.equals(prefs.getAll()),
                 "Reading Device health changed preferences or lost the Settings section");
@@ -551,7 +551,6 @@ final class PhoneUiCheck {
             check(PhoneStore.read(a).values.entrySet().containsAll(fixture.entrySet()),
                     "Prayer alerts fixture did not save the expected settings");
             alertSwitchRoundTrip(test, a, coverage, "health", "device.health");
-            alertSwitchRoundTrip(test, a, coverage, "permissions", "phone.section.permissions");
         } finally {
             on(test, () -> {
                 boolean restored = a.phoneUi.save(restoredSettings, false);
@@ -602,9 +601,9 @@ final class PhoneUiCheck {
         return alerts;
     }
 
-    private static void healthStatus(MainActivity a, String id, String label, String value) {
+    private static void healthStatus(MainActivity a, String id, String value) {
         TextView row = a.body.findViewWithTag("phone.health." + id);
-        check(row != null && row.getText().toString().equals(a.t(label) + " · " + a.t(value)),
+        check(row != null && row.getText().toString().equals(a.t(value)),
                 "Device health status is stale: " + id);
     }
 
@@ -936,16 +935,16 @@ final class PhoneUiCheck {
         try {
             saved.changed(Collections.singletonMap(key, "true")).save(a);
             on(test, () -> {
-                a.phoneUi.open("appearance");
+                a.phoneUi.open("display");
                 Switch motion = a.body.findViewWithTag(tag);
                 check(motion != null && motion.isChecked() && !a.views.motionEnabled(),
-                        "Appearance must honor the existing saved motion preference");
+                        "Display must honor the existing saved motion preference");
                 motion.performClick();
             });
             check(PhoneStore.read(a).value(key).equals("false"), "Turning Reduce motion off must save immediately");
             on(test, () -> {
                 a.back();
-                a.phoneUi.open("appearance");
+                a.phoneUi.open("display");
                 Switch motion = a.body.findViewWithTag(tag);
                 check(!motion.isChecked() && a.views.motionEnabled() == android.animation.ValueAnimator.areAnimatorsEnabled(),
                         "Turning Reduce motion off must follow Android's animation setting");
@@ -1212,11 +1211,12 @@ final class PhoneUiCheck {
 
     private static void checkRowOrder(ViewGroup body, String... tags) {
         int previous = -1;
+        List<View> order = new ArrayList<>();
+        PhoneUiCoverage.forEachShown(body, order::add);
         for (String tag : tags) {
             View row = body.findViewWithTag("phone." + tag);
             check(row != null, "Missing setting " + tag);
-            while (row.getParent() != body) row = (View) row.getParent();
-            int index = body.indexOfChild(row);
+            int index = order.indexOf(row);
             check(index > previous, "Unexpected position for " + tag);
             previous = index;
         }
@@ -1224,7 +1224,8 @@ final class PhoneUiCheck {
 
     private static void boundControls(MainActivity a, PhoneUiCoverage coverage, List<String> backgrounds) {
         a.phoneUi.open("audio");
-        checkRowOrder(a.body, "prayer-settings.isha", "reminders.adhan", "reminders.before", "section.offsets");
+        checkRowOrder(a.body, "prayer-settings.isha", "reminders.adhan", "reminders.before", "reminders.full-screen",
+                "section.offsets", "section.health");
         check(a.phoneUi.settings.number("reminders.close") == 0, "Older phone settings use After adhan");
         a.body.findViewWithTag("phone.reminders.close.choices.5").performClick();
         check(a.phoneUi.settings.number("reminders.close") == 5, "Call screen timer saves from the real row");
@@ -1247,9 +1248,14 @@ final class PhoneUiCheck {
         for(String id:new String[]{"reminders.voice","reminders.volume","reminders.length-percent"})
             check(a.body.findViewWithTag("phone."+id)!=null,"Missing default audio control "+id);
         coverage.collect(a);
+        a.phoneUi.open("display");
+        checkRowOrder(a.body, "language", "display.size", "display.clock", "display.digits",
+                "display.reduce-motion", "display.open-clock");
+        coverage.collect(a);
+        clockScreen(a);
         a.phoneUi.open("appearance");
-        checkRowOrder(a.body, "appearance.apply", "display.size", "display.clock", "display.digits",
-                "appearance.countdown", "appearance.lighting", "appearance.cycle");
+        checkRowOrder(a.body, "appearance.mode", "appearance.apply", "appearance.countdown", "appearance.home",
+                "appearance.lighting", "appearance.cycle", "appearance.sky-motion", "appearance.prayer-glow");
         a.body.findViewWithTag("phone.appearance.advanced").performClick();
         check(a.phoneUi.save(Map.of("appearance.countdown", "mihrab", "appearance.position", "bottom",
                         "appearance.mihrab-opacity", "70"), false), "Could not load a legacy Home layout");
@@ -1326,14 +1332,13 @@ final class PhoneUiCheck {
         }
         a.body.findViewWithTag("phone.appearance.cycle.choices.0").performClick();
         a.body.findViewWithTag("phone.appearance.lighting.minus").performClick();
-        clockScreen(a);
         String savedPreset = a.phoneUi.settings.value("appearance.preset");
         String draftPreset = savedPreset.equals("aurora") ? "mihrab" : "aurora";
         a.body.findViewWithTag("phone.appearance.preset.option."+draftPreset).performClick();
         check(a.body.findViewWithTag("phone.appearance.apply").isEnabled(), "Fixture has an unsaved Appearance draft");
         coverage.collect(a);
-        android.widget.Button home = a.body.findViewWithTag("phone.appearance.home");
-        check(home != null && a.t("home").contentEquals(home.getText()), "Localized Appearance Home action");
+        LinearLayout home = a.body.findViewWithTag("phone.appearance.home");
+        check(home != null && a.t("home").contentEquals(((TextView) home.getChildAt(1)).getText()), "Localized Appearance Home action");
         home.performClick();
         check(a.page.equals("prayers") && a.section.isEmpty(), "Appearance Home opens the phone Prayer tab");
         check(savedPreset.equals(a.phoneUi.settings.value("appearance.preset")), "Home did not save the draft");
@@ -1355,18 +1360,14 @@ final class PhoneUiCheck {
                     && !a.body.findViewWithTag(prefix+"offset.plus").isEnabled(),"Disabled prayer left configuration active");
             a.body.findViewWithTag(prefix+"enabled.edit").performClick();
         }
-        a.phoneUi.open("permissions");
+        a.phoneUi.open("health");
         Switch alerts = a.body.findViewWithTag("phone.reminders.enabled.edit");
-        check(a.page.equals("phone-settings") && a.section.equals("permissions") && alerts != null
+        check(a.page.equals("phone-settings") && a.section.equals("health") && alerts != null
                         && alerts.isEnabled() && coverage.collect(a).contains("reminders.enabled"),
-                "Permissions is missing its enabled Prayer alerts switch");
+                "Device health is missing its enabled Prayer alerts switch");
     }
 
     private static void clockScreen(MainActivity a) {
-        String theme = a.phoneUi.settings.value("appearance.theme");
-        String draft = theme.equals("aurora") ? "ember" : "aurora";
-        a.body.findViewWithTag("phone.appearance.advanced").performClick();
-        a.body.findViewWithTag("phone.appearance.theme.option." + draft).performClick();
         a.body.findViewWithTag("phone.display.open-clock").performClick();
         TextView clockTime = a.body.findViewWithTag("phone.clock.time");
         TextView hijri = a.body.findViewWithTag("phone.clock.hijri");
@@ -1377,10 +1378,8 @@ final class PhoneUiCheck {
                         && next != null && next.length() > 0 && !a.t("phone_unavailable").contentEquals(next.getText()),
                 "Clock shows the local time, Hijri date and next prayer in the current language");
         a.getWindow().getDecorView().findViewWithTag("navigation.back").performClick();
-        check(a.section.equals("appearance") && a.body.findViewWithTag("phone.appearance.apply").isEnabled()
-                        && a.body.findViewWithTag("phone.appearance.theme.option." + draft).isSelected()
-                        && a.phoneUi.settings.value("appearance.theme").equals(theme),
-                "Clock Back restores Customize and its unapplied theme");
+        check(a.section.equals("display") && a.body.findViewWithTag("phone.display.open-clock") != null,
+                "Clock Back returns to Display");
     }
 
     private static void clockWithExpiredHomeRotation(Instrumentation test, MainActivity a) throws Exception {
@@ -1388,7 +1387,7 @@ final class PhoneUiCheck {
         TextView[] clockTime = {null};
         try {
             on(test, () -> {
-                a.phoneUi.open("appearance");
+                a.phoneUi.open("display");
                 check(a.phoneUi.save(Map.of("prayer.location", "custom", "prayer.latitude", "90",
                         "prayer.longitude", "0", "appearance.cycle", "15"), false),
                         "Configure a polar location and Home rotation for Clock");
@@ -1415,7 +1414,7 @@ final class PhoneUiCheck {
                                     && clockTime[0].isAttachedToWindow() && clockTime[0].length() > 0,
                             "The Clock tick updates the same attached view when Home rotation is due");
                 } finally {
-                    check(a.phoneUi.back() && a.section.equals("appearance"), "Clock returns to Appearance");
+                    check(a.phoneUi.back() && a.section.equals("display"), "Clock returns to Display");
                 }
             });
         } finally {
@@ -1585,13 +1584,13 @@ final class PhoneUiCheck {
             PhoneStore rotated = a.phoneUi.home.displayedAppearance(saved, System.currentTimeMillis() + 16 * 60_000L);
             a.render();
             Button homeTab = a.contentRoot.findViewWithTag("nav.prayers");
-            GradientDrawable selected = (GradientDrawable) ((RippleDrawable) homeTab.getBackground()).getDrawable(0);
-            int raised = Color.parseColor(rotated.colors().getString("lapis-700"));
+            GradientDrawable disc = (GradientDrawable) ((android.graphics.drawable.LayerDrawable)
+                    homeTab.getCompoundDrawablesRelative()[1]).getDrawable(0);
             int accent = Color.parseColor(rotated.colors().getString("gold-400"));
-            check(homeTab.isSelected() && !rotated.customTheme() && raised != Color.parseColor(saved.colors().getString("lapis-700"))
-                    && selected.getColor().getDefaultColor() == raised && homeTab.getCurrentTextColor() == accent
-                    && ThemeContrast.INSTANCE.ratio(raised, accent) >= 4.5,
-                    "Selected Home navigation must use the rotated palette for its fill and text");
+            check(homeTab.isSelected() && !rotated.customTheme() && accent != Color.parseColor(saved.colors().getString("gold-400"))
+                    && disc.getColor().getDefaultColor() == accent && homeTab.getCurrentTextColor() == accent
+                    && ThemeContrast.INSTANCE.ratio(a.surface, accent) >= 4.5,
+                    "The selected Prayer button must use the rotated palette and stay readable");
         } catch (Exception unavailable) {
             throw new AssertionError("Could not render rotated Home navigation", unavailable);
         }
@@ -1830,7 +1829,7 @@ final class PhoneUiCheck {
         String oldChoice = PhoneStore.read(a).value("display.clock");
         try {
             on(test, () -> {
-                a.phoneUi.open("appearance");
+                a.phoneUi.open("display");
                 TextView system = a.body.findViewWithTag("phone.display.clock.choices.system");
                 check(system != null && system.getText().toString().equals(a.t("phone_clock_system"))
                         && system.performClick(), "Clock shows the localized System option");
@@ -1856,7 +1855,7 @@ final class PhoneUiCheck {
                     View widget = WidgetRenderer.create(a, new WidgetOptions(), 480, 480, stamp).apply(a, new FrameLayout(a));
                     TextView updated = widget.findViewById(R.id.widget_updated);
                     check(updated.getText().toString().endsWith(expected), "Widget uses the same system clock");
-                    a.phoneUi.open("appearance");
+                    a.phoneUi.open("display");
                     String explicit = h24 ? "12" : "24";
                     check(a.body.findViewWithTag("phone.display.clock.choices." + explicit).performClick()
                             && a.phoneUi.time(stamp).equals(a.phoneUi.digits(h24 ? "1:05 " + pm : "13:05")),

@@ -2,6 +2,7 @@
     <attr name="circlePrayerSize" format="dimension" />
     <attr name="circleTimeSize" format="dimension" />
     <attr name="circleDetailSize" format="dimension" />
+    <attr name="circleIconSize" format="dimension" />
     <attr name="circleHeaderOffset" format="dimension" />
     <attr name="circleDateGravity">
         <flag name="topCenter" value="49" />
@@ -12,6 +13,7 @@
         <item name="circlePrayerSize">22sp</item>
         <item name="circleTimeSize">18sp</item>
         <item name="circleDetailSize">12sp</item>
+        <item name="circleIconSize">21dp</item>
         <item name="circleHeaderOffset">0dp</item>
         <item name="circleDateGravity">center</item>
     </style>
@@ -21,5 +23,19 @@
         <item name="circleDetailSize">14sp</item>
         <item name="circleHeaderOffset">4dp</item>
         <item name="circleDateGravity">topCenter</item>
+    </style>
+    <style name="MiqatWidgetCircleHuge" parent="MiqatWidgetCircleLarge">
+        <item name="circlePrayerSize">38sp</item>
+        <item name="circleTimeSize">30sp</item>
+        <item name="circleDetailSize">19sp</item>
+        <item name="circleIconSize">32dp</item>
+        <item name="circleHeaderOffset">5dp</item>
+    </style>
+    <style name="MiqatWidgetCircleGiant" parent="MiqatWidgetCircleLarge">
+        <item name="circlePrayerSize">54sp</item>
+        <item name="circleTimeSize">43sp</item>
+        <item name="circleDetailSize">27sp</item>
+        <item name="circleIconSize">46dp</item>
+        <item name="circleHeaderOffset">8dp</item>
     </style>
 </resources>

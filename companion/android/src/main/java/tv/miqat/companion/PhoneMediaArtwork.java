@@ -30,6 +30,7 @@ final class PhoneMediaArtwork extends LayerDrawable {
 
     private static Drawable[] layers(Context context, PhoneStore settings, boolean systemShade, boolean screen, int prayer)
             throws Exception {
+        settings = settings.scenic();
         JSONObject colors = settings.colors();
         int ground = Color.parseColor(colors.getString("lapis-900"));
         int accent = Color.parseColor(colors.getString("gold-400"));

@@ -27,7 +27,7 @@ final class PhoneSound {
         boolean inherited = !defaults && ui.settings.value(base + "default-audio").equals("true");
         int percent =
                 inherited ? ui.settings.number("reminders.length-percent") : ui.settings.number(id);
-        LinearLayout panel = a.views.card(a.body);
+        LinearLayout panel = ui.block();
         panel.setTag("phone." + id);
         TextView label =
                 a.views.text(a.t("phone_length") + " · " + ui.digits(percent + "%"), 14, a.ink);
@@ -126,7 +126,7 @@ final class PhoneSound {
                                     return;
                                 }
                                 if (!PhoneAlarms.notifications(a)) {
-                                    ui.open("permissions");
+                                    ui.open("health");
                                     return;
                                 }
                                 String voice =
@@ -163,7 +163,7 @@ final class PhoneSound {
                         })
                 .setTag("phone.length.preview");
         a.views
-                .iconButton(track, "close", a.t("phone_stop"), () -> PhonePlayback.stopPreview(a))
+                .iconButton(track, "stop", a.t("phone_stop"), () -> PhonePlayback.stopPreview(a))
                 .setTag("phone.length.stop");
         panel.addView(a.views.text(a.t("phone_length_hint"), 12, a.muted));
         int oldLimit = ui.settings.audioDuration(defaults ? -1 : prayer);
@@ -446,7 +446,7 @@ final class PhoneSound {
     void preview(String id, String candidate) {
         if (!PhoneAlarms.notifications(a)) {
             if (ui.choiceDialog != null) ui.choiceDialog.dismiss();
-            ui.open("permissions");
+            ui.open("health");
             return;
         }
         try {

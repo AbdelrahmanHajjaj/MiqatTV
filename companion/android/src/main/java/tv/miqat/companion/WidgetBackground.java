@@ -20,7 +20,13 @@ final class WidgetBackground {
             ThemePalette.WidgetContrast contrast,
             int width,
             int height,
-            int next)
+            int next) throws Exception {
+        return create(context, settings, options, colors, scene, contrast, width, height, 0, false, next);
+    }
+
+    /** `circle` is the countdown circle's diameter, or 0. `panel` extends it to hold the day beside or below. */
+    static Bitmap create(Context context, PhoneStore settings, WidgetOptions options, JSONObject colors, String scene,
+            ThemePalette.WidgetContrast contrast, int width, int height, int circle, boolean panel, int next)
             throws Exception {
         width = Math.max(1, Math.min(1200, width));
         height = Math.max(1, Math.min(1200, height));
@@ -43,12 +49,12 @@ final class WidgetBackground {
                         / context.getResources().getDisplayMetrics().density;
         radius = Math.min(radius, Math.min(width, height) / 4f);
         Path outline = new Path();
-        if (options.layout.equals("circle")) outline.addCircle(width / 2f, height / 2f,
+        if (circle > 0 && !panel) outline.addCircle(width / 2f, height / 2f,
                 Math.min(width, height) / 2f, Path.Direction.CW);
         else outline.addRoundRect(0, 0, width, height, radius, radius, Path.Direction.CW);
         canvas.clipPath(outline);
         canvas.drawColor(Color.parseColor(colors.getString("lapis-800")));
-        if ("dial".equals(options.treatment) && !options.layout.equals("circle")) {
+        if ("dial".equals(options.treatment) && circle == 0) {
             android.graphics.Paint line = new android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG);
             line.setStyle(android.graphics.Paint.Style.STROKE);
             line.setColor(Color.parseColor(colors.getString("gold-400")));

@@ -17,6 +17,8 @@ final class WidgetOptions {
     String layout = "day", theme = "app", scene = "plain", shape = "rounded";
     // Explicit compact formats remain on the Next prayer provider. Older widgets still adapt.
     String format = "auto", treatment = "custom";
+    // "app" follows Miqat's own light or dark choice.
+    String look = "app";
     boolean date, hijri = true;
     int size = 100, opacity = 100;
 
@@ -26,6 +28,7 @@ final class WidgetOptions {
         if (stored == null) {
             options.layout = PrayerWidget.initialLayout(context, id);
             if ("next".equals(options.layout)) options.scene = "app";
+            if (PrayerWidget.isWide(context, id)) options.format = "wide";
         }
         return options;
     }
@@ -38,6 +41,8 @@ final class WidgetOptions {
             if (Arrays.asList("one", "wide", "pair").contains(format)) options.format = format;
             String treatment = data.optString("treatment");
             if (Arrays.asList("landscape", "paper", "dial").contains(treatment)) options.treatment = treatment;
+            String look = data.optString("look");
+            if (Arrays.asList("light", "dark").contains(look)) options.look = look;
             String layout = data.optString("layout", "day"), theme = data.optString("theme", "app");
             if (Arrays.asList(LAYOUTS).contains(layout)) options.layout = layout;
             if (theme.equals("app") || new Catalog(context).data.getJSONObject("themes").has(theme))
@@ -75,14 +80,14 @@ final class WidgetOptions {
         return layout.equals("day") ? 300 : layout.equals("next") ? 80 : 140;
     }
 
-    String layoutFor(int width, int height, float fontScale) {
-        if (layout.equals("circle") || width <= 0 || height <= 0) return layout;
-        if (layout.equals("next") && !format.equals("auto")) return "next";
-        float scale = Math.max(1f, fontScale) * size / 100f;
-        int dayHeight = Math.round(80 + 220 * scale);
-        if (width >= 220 * scale && height >= dayHeight) return "day";
-        if (width >= 360 * scale && height >= 110 * scale && height < 180 * scale) return "strip";
-        return "next";
+    String fit(int width, int height, float fontScale) {
+        return tv.miqat.companion.core.WidgetFit.INSTANCE.presentation(
+                layout, format, width, height, Math.max(1f, fontScale) * size / 100f);
+    }
+
+    /** The countdown ring is a picture, so it needs redrawing between prayers. */
+    boolean drawsRing() {
+        return layout.equals("circle") || layout.equals("next") && format.equals("pair");
     }
 
     String encode() {
@@ -91,6 +96,7 @@ final class WidgetOptions {
                     .put("layout", layout)
                     .put("format", format)
                     .put("treatment", treatment)
+                    .put("look", look)
                     .put("theme", theme)
                     .put("scene", scene)
                     .put("shape", shape)

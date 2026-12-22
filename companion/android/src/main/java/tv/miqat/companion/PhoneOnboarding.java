@@ -36,7 +36,7 @@ final class PhoneOnboarding {
         if (style()) a.phoneUi.appearance.background(shell, settings);
         else {
             try {
-                int shade = settings != null && settings.customTheme()
+                int shade = settings != null && (settings.customTheme() || settings.light)
                         ? PhoneTheme.artworkShade(settings.colors(), a.ground, 0x55)
                         : (a.ground & 0xffffff) | 0x55000000;
                 shell.setBackground(

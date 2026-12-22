@@ -9,9 +9,10 @@ final class PlaybackWave extends View {
     private final MainActivity activity;
     private final Paint paint=new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Path path=new Path();
+    private final int accent;
 
     PlaybackWave(MainActivity activity) {
-        super(activity);this.activity=activity;
+        super(activity);this.activity=activity;accent=activity.accent;
         setTag("phone.playback-wave");setTag(R.id.companion_action,"playback.controls");setFocusable(true);setClickable(true);
         setContentDescription(activity.t("phone_adhan_controls"));
         setOnClickListener(v->PhonePlayback.openControls(activity));
@@ -37,7 +38,7 @@ final class PlaybackWave extends View {
             float y=height*.55f+(float)(wave*height*.28*Math.sin(x/width*Math.PI));
             if(x==0)path.moveTo(x,y);else path.lineTo(x,y);
         }
-        paint.setColor(activity.accent);paint.setStyle(Paint.Style.STROKE);
+        paint.setColor(accent);paint.setStyle(Paint.Style.STROKE);
         paint.setStrokeWidth(activity.views.dp(2));paint.setAlpha(playing?200:90);
         canvas.drawPath(path,paint);
         path.lineTo(width,height);path.lineTo(0,height);path.close();

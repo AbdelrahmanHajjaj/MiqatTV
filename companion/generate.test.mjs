@@ -1020,7 +1020,7 @@ test('phone variants keep real platform differences and the six existing offset 
  for (const profile of [android, ios]) {
    const motion = profile.controls.find(control => control.id === 'display.reduce-motion');
    assert.equal(motion.semanticId, 'appearance.reduce-motion');
-   assert.equal(motion.section, 'appearance');
+   assert.equal(motion.section, 'display');
    assert.equal(motion.default, 'false');
    assert.equal(motion.component, 'toggle');
  }
