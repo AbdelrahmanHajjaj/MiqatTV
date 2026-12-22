@@ -3,6 +3,12 @@
 
 ## Unreleased
 
+Nothing yet.
+
+## v0.9.0
+
+- Miqat has a new look on phones and TVs, with redesigned widgets and a choice of mihrab or circle on the Adhan screen.
+- Android checks for automatic updates every six hours. Phones wait until idle to install them.
 - On Android phones, the bottom bar stays on every page with Prayer in the centre, and the Hijri calendar has its own tab.
 - The Home countdown ring now shows the time left and shrinks towards the next prayer. On Android phones the sky also moves, with drifting stars and haze.
 - Quran Radio has one button: Play joins the live broadcast and Stop ends it.
@@ -13,11 +19,6 @@
 - Android widgets adapt to any size: text grows, and the day becomes a list, two columns or a row.
 - Miqat Phone no longer requests phone or storage access, which it never used.
 - On Android TV, the Quran verse on Home shows every mark in full.
-
-## v0.9.0
-
-- Miqat has a new look on phones and TVs, with redesigned widgets and a choice of mihrab or circle on the Adhan screen.
-- Android checks for automatic updates every six hours. Phones wait until idle to install them.
 
 ## v0.8.1
 
