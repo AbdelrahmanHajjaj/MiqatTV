@@ -176,7 +176,7 @@ Android backup and device transfer.
 **Settings → About Miqat** shows the version, the changelog and a GitHub feedback
 link (sign-in required). **Check for updates** downloads and verifies a newer APK
 in the background after you select **Download and install**.
-Enable **Install updates automatically** to check every six hours and install
+Enable **Install updates automatically** to check on opening and every six hours, and install
 newer releases. If you previously enabled automatic checks, turn this setting
 on to allow installation. Android can delay scheduled work until the phone is idle and online.
 Miqat waits for radio and prayer audio to stop and checks again that the phone

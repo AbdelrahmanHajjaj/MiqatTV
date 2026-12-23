@@ -48,7 +48,7 @@ dates, storage, scheduling, playback and UI stay in this shell.
 - On a sideloaded build, **Check for updates** compares the installed version
   with the stable GitHub release. **Download and install** continues in the
   background when you press Back. Turn on **Install updates automatically**
-  to schedule a check every six hours. When Android
+  to check on opening and every six hours. When Android
   runs the check, Miqat verifies the newer release. Automatic and phone-queued
   installs wait until Miqat is off screen, including its screensaver, and
   radio and prayer audio are idle. Android can restart Miqat during installation.

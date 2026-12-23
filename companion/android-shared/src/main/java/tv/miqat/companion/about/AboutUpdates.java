@@ -31,6 +31,7 @@ public final class AboutUpdates {
     private static WeakReference<AlertDialog> progressDialog = new WeakReference<>(null);
     private static Labels progressLabels;
     private static Result progressUpdate;
+    private static long visitCheckStarted;
 
     public record Labels(String title, String checking, String current, String available,
                          String failed, String install, String downloading, String verifying,
@@ -119,7 +120,22 @@ public final class AboutUpdates {
             UpdateConfirmation.trackOffer(session, approval);
             return approval;
         }
+        offerOnVisit(activity, builder, rtl, labels);
         return null;
+    }
+
+    /** With automatic updates on, opening Miqat also looks for a release, at most once per check interval. */
+    private static void offerOnVisit(Activity activity, AlertDialog.Builder builder, boolean rtl, Labels labels) {
+        long started = SystemClock.elapsedRealtime();
+        if (visitCheckStarted != 0 && started - visitCheckStarted < 3 * TIMEOUT_MS || !UpdateJob.visitCheckDue(activity)) return;
+        visitCheckStarted = started;
+        check(activity, (found, installed) -> {
+            // Another window, such as a dialog or the Adhan, is in front. The next visit looks again.
+            if (found == null || !activity.hasWindowFocus()) return;
+            UpdateJob.visitChecked(activity);
+            if (found.code() <= installed || UpdateConfirmation.installing(activity) != null) return;
+            offer(activity, dialog(builder, rtl, labels, labels.available()), found, labels);
+        });
     }
 
     private static boolean retry(Activity activity, AlertDialog dialog, Result update, Labels labels) {

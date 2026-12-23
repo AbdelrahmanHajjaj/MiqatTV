@@ -119,6 +119,16 @@ public final class UpdateJob extends JobService {
         return context.getSharedPreferences("update-offer", MODE_PRIVATE);
     }
 
+    static boolean visitCheckDue(Context context) {
+        if (!optedIn(context)) return false;
+        long now = System.currentTimeMillis(), last = offerStore(context).getLong("visit-check", 0);
+        return last > now || now - last >= UpdateCadence.INTERVAL;
+    }
+
+    static void visitChecked(Context context) {
+        offerStore(context).edit().putLong("visit-check", System.currentTimeMillis()).apply();
+    }
+
     static AboutUpdates.Result lastOffer(Context context) {
         SharedPreferences prefs = offerStore(context);
         long code = prefs.getLong("code", 0);

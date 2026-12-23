@@ -3,6 +3,7 @@
 
 ## Unreleased
 
+- With automatic updates on, Miqat on Android also checks when you open it and offers the new version.
 - On low-memory phones and older LG TVs, Twinkling stars and Prayer indicator glow start off and work when you turn them on.
 
 ## v0.9.0
