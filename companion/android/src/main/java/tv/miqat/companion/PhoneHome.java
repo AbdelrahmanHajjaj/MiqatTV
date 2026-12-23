@@ -91,7 +91,7 @@ final class PhoneHome {
             dial.remaining(1 - tv.miqat.core.PrayerRules.INSTANCE.intervalProgress(intervalStart, nextTime, now));
     }
 
-    private long nextTime, nextRowRefreshAt, lastTick;
+    private long nextTime, lastTick;
     private int renderedDay;
     private String renderedZone = "";
     private RotationState rotation;
@@ -170,7 +170,6 @@ final class PhoneHome {
             playback = null;
             clockTime = null;
             nextTime = 0;
-            nextRowRefreshAt = 0;
         }
     }
 
@@ -185,7 +184,7 @@ final class PhoneHome {
     }
 
     boolean prayerTransitionDue(long now) {
-        return (nextTime > 0 && now >= nextTime) || (nextRowRefreshAt > 0 && now >= nextRowRefreshAt);
+        return nextTime > 0 && now >= nextTime;
     }
 
     void render(long now) throws Exception {
@@ -214,7 +213,6 @@ final class PhoneHome {
                     a.views.dp(16);
         }
         alertStatus();
-        nextRowRefreshAt = layout.nextRowRefreshAt(selection);
         renderTimes(layout.prayerRows(selection));
     }
 
@@ -228,7 +226,6 @@ final class PhoneHome {
         status = null;
         playback = null;
         nextTime = 0;
-        nextRowRefreshAt = 0;
         renderedDay = civilDay(now);
         renderedZone = ui.settings.zone().getID();
         lastTick = now;
@@ -297,7 +294,7 @@ final class PhoneHome {
         group.setBackground(dial);
         LinearLayout.LayoutParams size = new LinearLayout.LayoutParams(-1, a.views.dp(220));
         hero.addView(group, size);
-        String upcoming = a.t("phone_next") + (nextTime >= tomorrow.start ? " · " + a.t("phone_tomorrow") : "");
+        String upcoming = a.t(index == 1 ? "phone_fajr_ends" : "phone_next") + (nextTime >= tomorrow.start ? " · " + a.t("phone_tomorrow") : "");
         dialLine(group, upcoming, 12, a.muted, "phone.next.label");
         TextView prayer = dialLine(group, ui.settings.prayerName(index, nextTime, a.ar), 21, a.accent, "phone.next.name");
         Drawable glyph = Icons.get(a, PhoneStore.PRAYERS[index], a.accent);
@@ -337,7 +334,6 @@ final class PhoneHome {
         status = null;
         playback = null;
         nextTime = 0;
-        nextRowRefreshAt = 0;
         renderedDay = civilDay(now);
         renderedZone = ui.settings.zone().getID();
         lastTick = now;
@@ -547,7 +543,10 @@ final class PhoneHome {
             stamp.setTag("phone.prayer." + PhoneStore.PRAYERS[i] + ".time");
             stamp.setPaddingRelative(a.views.dp(8), 0, 0, 0);
             stamp.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
-            row.addView(stamp, new LinearLayout.LayoutParams(-2, -2));
+            LinearLayout.LayoutParams stampSize = new LinearLayout.LayoutParams(-2, -2);
+            // Sunrise has no alert, but its time stays in line with the others.
+            if (!editable) stampSize.setMarginEnd(a.views.dp(28));
+            row.addView(stamp, stampSize);
             if (editable) {
                 ImageView indicator = new ImageView(a);
                 String alert = ui.settings.prayerEnabled(i)
@@ -594,7 +593,7 @@ final class PhoneHome {
         double target = next == null ? 0 : next.getNextTime();
         TextView label =
                 a.views.text(
-                        a.t("phone_next")
+                        a.t(next != null && next.getNext() == 1 ? "phone_fajr_ends" : "phone_next")
                                 + (target >= tomorrow.start ? " · " + a.t("phone_tomorrow") : "")
                                 + (live ? "" : " · " + ui.location()),
                         12,

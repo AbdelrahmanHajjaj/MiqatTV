@@ -94,7 +94,7 @@ onScreen('settings', (stage, signal) => {
     rowsEl.classList.toggle('scrolling', true);
     rowsEl.classList.toggle('appearance', section === APPEARANCE);
     bar.hidden = !appearanceDraft;
-    appearance(stage, look(ctx.prefs), ctx.day.nextIndex);
+    appearance(stage, look(ctx.prefs), ctx.day.upcomingIndex);
     $('[data-label]').textContent = offsetsPage ? ctx.t.s('prayerOffsets') : sectionName(ctx.t, section);
     const h = rowsHtml(rowCtx(), section, radioOn, null, offsetsPage, advanced);
     if (h === lastRows) return;
@@ -105,7 +105,7 @@ onScreen('settings', (stage, signal) => {
       const kind = art.dataset.appearanceArt;
       const shown = { ...rowCtx().prefs, theme: kind === 'background' ? rowCtx().prefs.theme : THEMES[index],
         background: kind === 'theme' ? 'solid' : kind === 'preset' ? 'theme' : BACKGROUNDS[index] };
-      appearance(art, shown, ctx.day.nextIndex);
+      appearance(art, shown, ctx.day.upcomingIndex);
       if (kind === 'preset') art.innerHTML = homePreview(shown, rtl, backgroundOf(shown) === 'miqat_signature');
     });
     lastRows = h;

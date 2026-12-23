@@ -267,14 +267,14 @@ public class AllAppsActivity extends Screen {
     void onTick() {
         Date now = new Date();
         long minute = now.getTime() / 60000;
-        if (day == null || minute != lastMinute || secondsUntil(day.nextTime, now) == 0) {
+        if (day == null || minute != lastMinute || secondsUntil(day.upcomingTime, now) == 0) {
             lastMinute = minute;
-            boolean arrived = day != null && secondsUntil(day.nextTime, now) == 0;
+            boolean arrived = day != null && secondsUntil(day.upcomingTime, now) == 0;
             day = new PrayerDay(this, arrived ? new Date(now.getTime() + 1000) : now);
             String[] names = t.prayerNamesFor(day.friday);
-            PrayerIcon.set(chipLabel, day.nextIndex, t.chip(names[day.nextIndex]));
+            PrayerIcon.set(chipLabel, day.upcomingIndex, t.chip(names[day.upcomingIndex]));
         }
-        chipTime.setText(t.d(duration(secondsUntil(day.nextTime, now), false)));
+        chipTime.setText(t.d(duration(secondsUntil(day.upcomingTime, now), false)));
     }
 
     // ---------------------------------------------------------------- focus and paging

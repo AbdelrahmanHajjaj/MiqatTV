@@ -75,7 +75,7 @@ final class PhoneLookCheck {
             int prayer = PhoneAppearance.signaturePrayer(a.phoneUi.settings);
             if (seen.add(prayer)) page(test, a, "phone-settings", "clock", name + "-sky" + prayer, captures, failures);
         }
-        PhoneUiCheck.check(seen.equals(Set.of(0, 2, 3, 4, 5)), "Skies not covered: " + seen);
+        PhoneUiCheck.check(seen.equals(Set.of(0, 1, 2, 3, 4, 5)), "Skies not covered: " + seen);
     }
 
     private static Map<String, String> theme(String theme, String scene) {

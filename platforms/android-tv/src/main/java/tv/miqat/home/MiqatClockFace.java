@@ -86,7 +86,7 @@ final class MiqatClockFace extends FrameLayout {
 
     void update(Date now) {
         long minute = now.getTime() / 60_000;
-        boolean arrived = day != null && Screen.secondsUntil(day.nextTime, now) == 0;
+        boolean arrived = day != null && Screen.secondsUntil(day.upcomingTime, now) == 0;
         if (day == null || arrived || minute != lastMinute) {
             lastMinute = minute;
             day = new PrayerDay(getContext(), arrived ? new Date(now.getTime() + 1000) : now);
@@ -96,11 +96,11 @@ final class MiqatClockFace extends FrameLayout {
             String weekday = Screen.format(now, "EEEE", locale, day.zone);
             date.setText(t.d(weekday + t.sep() + day.hijriDay + " " + t.hijriMonths()[day.hijriMonth]));
             String[] names = t.prayerNamesFor(day.friday);
-            PrayerIcon.set(next, day.nextIndex, names[day.nextIndex] + " " + Screen.clock(t, day.nextTime, h24, 1f, day.zone));
+            PrayerIcon.set(next, day.upcomingIndex, names[day.upcomingIndex] + " " + Screen.clock(t, day.upcomingTime, h24, 1f, day.zone));
         }
         if (Double.isFinite(day.intervalStart)) outline.setProgress(
-                tv.miqat.core.PrayerRules.INSTANCE.intervalProgress(day.intervalStart, day.nextTime.getTime(), now.getTime()));
-        long seconds = Screen.secondsUntil(day.nextTime, now);
+                tv.miqat.core.PrayerRules.INSTANCE.intervalProgress(day.intervalStart, day.upcomingTime.getTime(), now.getTime()));
+        long seconds = Screen.secondsUntil(day.upcomingTime, now);
         left.setText(t.inMinutes((seconds + 59) / 60, Screen.duration(seconds, false)));
         boolean on = Radio.on();
         radioRow.setVisibility(on ? View.VISIBLE : View.GONE);

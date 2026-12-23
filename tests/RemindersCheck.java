@@ -28,6 +28,11 @@ public final class RemindersCheck {
             }
         }
         saved.values.remove(Prefs.PRAYER_ZONE);
+        Date dawn = new Date(civil[PrayerDay.SUNRISE].getTime() - 60000);
+        PrayerDay fajr = new PrayerDay(c, dawn), risen = new PrayerDay(c, civil[PrayerDay.SUNRISE]);
+        check(fajr.upcomingIndex == PrayerDay.SUNRISE && fajr.nextIndex == PrayerDay.DHUHR && !Reminders.dueReminder(c, fajr, dawn),
+            "The countdown to sunrise never becomes a reminder");
+        check(risen.upcomingIndex == PrayerDay.DHUHR && Reminders.dueCall(c, risen, civil[PrayerDay.SUNRISE]) < 0, "Sunrise never calls");
         PrayerDay day = new PrayerDay(Date.from(Instant.parse("2026-11-10T00:00:00Z")),
             new Coordinates(30.0444, 31.2357), PrayerMethod.EGYPTIAN, Madhab.SHAFI, 0, new int[6]);
         check(Prefs.adhan(c) && Prefs.announce(c) && Prefs.remindVoice(c), "Native audio defaults remain enabled");

@@ -13,7 +13,7 @@ struct AppearanceSample: View {
         let tone = PhoneAppearance.tone(preferences, over: preferences.background)
         HStack(alignment: .firstTextBaseline) {
             VStack(alignment: .leading, spacing: 4) {
-                Text(saved.text("phone_next")).font(.caption)
+                Text(saved.text(next?.next == 1 ? "phone_fajr_ends" : "phone_next")).font(.caption)
                     .foregroundStyle(PhoneAppearance.color("mist-400", preferences: tone))
                 Text(saved.prayerNames()[next.map { Int($0.next) } ?? 3]).font(.title2.weight(.semibold))
                     .foregroundStyle(PhoneAppearance.color("gold-400", preferences: tone))

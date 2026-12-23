@@ -90,7 +90,7 @@ struct WidgetSnapshot: Codable {
     func nextPrayer(at date: Date) -> (index: Int, time: Date)? {
         guard locationConfirmed == true, let day = day(at: date), day.times?.count == 6,
               let transition = day.transitions?.last(where: { $0.start <= date }),
-              [0, 2, 3, 4, 5].contains(transition.nextIndex), transition.nextTime > date else { return nil }
+              (0...5).contains(transition.nextIndex), transition.nextTime > date else { return nil }
         return (transition.nextIndex, transition.nextTime)
     }
 
@@ -105,7 +105,7 @@ struct WidgetSnapshot: Codable {
         if next.index == 0 && current?.times?.first == next.time {
             return calendar.date(byAdding: .day, value: -1, to: date).flatMap { day(at: $0)?.times?.last }
         }
-        let index = next.index == 0 ? 5 : next.index == 2 ? 0 : next.index - 1
+        let index = next.index == 0 ? 5 : next.index - 1
         guard let times = current?.times, times.indices.contains(index), times[index] < next.time else { return nil }
         return times[index]
     }

@@ -64,6 +64,10 @@
     "ar": "الصلاة القادمة",
     "en": "NEXT PRAYER"
   },
+  "fajrEnds": {
+    "ar": "ينتهي وقت الفجر",
+    "en": "FAJR ENDS"
+  },
   "today": {
     "ar": "مواقيت اليوم والقبلة",
     "en": "Today & Qibla"
@@ -122,6 +126,10 @@
   },
   "nextTag": {
     "ar": "التالية",
+    "en": "NEXT"
+  },
+  "nextTagSunrise": {
+    "ar": "التالي",
     "en": "NEXT"
   },
   "jumuahLabel": {

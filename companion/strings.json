@@ -165,6 +165,7 @@
   "phone_longitude":{"en":"Longitude","ar":"خط الطول"},
   "phone_location_needed":{"en":"Confirm your prayer location.","ar":"أكّد موقع حساب الصلاة."},
   "phone_next":{"en":"Next prayer","ar":"الصلاة القادمة"},
+  "phone_fajr_ends":{"en":"Fajr ends","ar":"ينتهي وقت الفجر"},
   "phone_today":{"en":"Today","ar":"اليوم"},
   "phone_tomorrow":{"en":"Tomorrow","ar":"غدًا"},
   "phone_previous_day":{"en":"Previous day","ar":"اليوم السابق"},

@@ -146,6 +146,7 @@ final class PrayerDock {
             names[i] = QuickMenus.text(service, "", Tokens.FONT_SIZE_COMPACT_LABEL, Palette.PLASTER_100); prayer.addView(names[i]);
             times[i] = QuickMenus.text(service, "", Tokens.FONT_SIZE_CONTROL, Palette.PLASTER_100); prayer.addView(times[i]);
             for (TextView text : new TextView[] {tags[i], names[i], times[i]}) text.setIncludeFontPadding(false);
+            Screen.showDescenders(tags[i]);
             names[i].setSingleLine(true); names[i].setEllipsize(android.text.TextUtils.TruncateAt.END);
             times[i].setSingleLine(true);
             LinearLayout.LayoutParams cell = new LinearLayout.LayoutParams(0, -2, 1); cell.setMarginEnd(Ui.ipx(Tokens.SPACE_1));
@@ -197,18 +198,18 @@ final class PrayerDock {
         PrayerDay day = new PrayerDay(service, now);
         Text t = Screen.loadText(service);
         String[] names = t.prayerNamesFor(day.friday);
-        if (next != null) PrayerIcon.set(next, day.nextIndex, names[day.nextIndex] + t.sep() + Screen.clock(t, day.nextTime, Prefs.clock24(service), 1f, day.zone));
+        if (next != null) PrayerIcon.set(next, day.upcomingIndex, names[day.upcomingIndex] + t.sep() + Screen.clock(t, day.upcomingTime, Prefs.clock24(service), 1f, day.zone));
         for (int i = 0; i < times.length; i++) if (times[i] != null) {
             PrayerIcon.set(this.names[i], i, names[i]);
             times[i].setText(Screen.clock(t, day.times[i], Prefs.clock24(service), 1f, day.zone));
-            boolean current = i == day.nowIndex, upcoming = i == day.nextIndex;
+            boolean current = i == day.nowIndex, upcoming = i == day.upcomingIndex;
             boolean past = !upcoming && !day.times[i].after(now);
             int color = current ? Palette.LAPIS_900 : upcoming ? Palette.GOLD_400 : past ? Palette.MIST_400 : Palette.PLASTER_100;
             GradientDrawable cell = new GradientDrawable(); cell.setCornerRadius(Ui.px(Tokens.RADIUS_CELL));
             cell.setColor(current ? Palette.PLASTER_100 : upcoming ? Palette.LAPIS_700 : 0);
             cell.setStroke(Ui.ipx(upcoming ? Tokens.BORDER_CHIP_WIDTH : Tokens.BORDER_THIN), upcoming ? Palette.GOLD_400 : 0);
             cells[i].setBackground(cell);
-            tags[i].setText(current ? t.nowTag() : upcoming ? t.nextTag() : "");
+            tags[i].setText(current ? t.nowTag() : !upcoming ? "" : i == PrayerDay.SUNRISE ? t.nextTagSunrise() : t.nextTag());
             tags[i].setTextColor(color); this.names[i].setTextColor(color); times[i].setTextColor(color);
         }
     }

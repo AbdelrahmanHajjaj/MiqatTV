@@ -1,9 +1,11 @@
 {
   "title": {"ar": "ميقات {version}", "en": "Miqat {version}"},
-  "unreleased": [
-    {"en": "The time and date on the Android phone clock screen are easier to read, especially in the morning.", "ar": "أصبح الوقت والتاريخ في شاشة الساعة على هواتف أندرويد أسهل قراءة، خاصة في الصباح."}
-  ],
+  "unreleased": [],
   "releases": [
+    {"version": "0.9.2", "changes": [
+      {"en": "The time and date on the Android phone clock screen are easier to read, especially in the morning.", "ar": "أصبح الوقت والتاريخ في شاشة الساعة على هواتف أندرويد أسهل قراءة، خاصة في الصباح."},
+      {"en": "After Fajr, the countdown on phones and TVs now runs to sunrise, when Fajr ends, and then to Dhuhr. Sunrise has no Adhan or alert.", "ar": "بعد الفجر، يعدّ العد التنازلي على الهاتف والتلفاز حتى الشروق حين ينتهي وقت الفجر، ثم حتى الظهر. ولا أذان ولا تنبيه للشروق."}
+    ]},
     {"version": "0.9.1", "changes": [
       {"en": "With automatic updates on, Miqat on Android also checks when you open it and offers the new version.", "ar": "عند تفعيل التحديث التلقائي على أندرويد، يتحقّق ميقات أيضًا عند فتحه ويعرض الإصدار الجديد."},
       {"en": "On low-memory phones and older LG TVs, Twinkling stars and Prayer indicator glow start off and work when you turn them on.", "ar": "على الهواتف محدودة الذاكرة وتلفازات LG القديمة، يبدأ تلألؤ النجوم وتوهج مؤشر الصلاة متوقفين، ويعملان عند تشغيلهما."},

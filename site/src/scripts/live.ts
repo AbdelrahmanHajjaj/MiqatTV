@@ -56,14 +56,14 @@ export function live(stage: HTMLElement, signal: AbortSignal, model: (c: Ctx) =>
     if (signal.aborted) return;
     const c = makeCtx(lang, prefs, new Date(Date.now() + shift), mode);
     sizeUi(stage, prefs);
-    appearance(stage, look(prefs), c.day.nextIndex);
+    appearance(stage, look(prefs), c.day.upcomingIndex);
     bind(stage, model(c));
     onTick?.(c);
     fitUi(stage);
     // Keep draft settings, prayer reminders and quick menus steady. No extra timer or reload.
     if (stage.dataset.screen === 'home' && !document.hidden && !stage.querySelector('[data-card]:not([hidden]), [data-radio-card]:not([hidden]), [data-quick]:not([hidden]), [data-screen-off-view]:not([hidden])')) {
       const next = cycleAppearance(prefs, Date.now());
-      if (next !== prefs) { prefs = next; savePrefs(prefs); appearance(stage, prefs, c.day.nextIndex); }
+      if (next !== prefs) { prefs = next; savePrefs(prefs); appearance(stage, prefs, c.day.upcomingIndex); }
     }
   };
   render();

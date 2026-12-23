@@ -223,7 +223,7 @@ public class MainActivity extends Screen implements tv.miqat.companion.about.Upd
         String previousPackage = previousNode < 0 ? null : nodePackage[previousNode];
         boolean signature = Appearance.signature();
         newRoot(!signature);
-        landscape = signature ? Appearance.skyline(day == null ? 3 : day.nextIndex) : null;
+        landscape = signature ? Appearance.skyline(day == null ? 3 : day.upcomingIndex) : null;
         if (landscape != null) root.setBackground(Appearance.readable(this, landscape));
         stars = landscape == null ? null : new tv.miqat.ui.Stillwater.Stars(root, Math.max(2, Ui.ipx(4)));
         if (Appearance.surface().modern()) { display = ui400; displayBold = ui600; }
@@ -336,6 +336,7 @@ public class MainActivity extends Screen implements tv.miqat.companion.about.Upd
             line.setIncludeFontPadding(false);
             panel.addView(line, new LinearLayout.LayoutParams(-1, -2));
         }
+        showDescenders(archLabel);
         panel.setPadding(Ui.ipx(30), 0, Ui.ipx(30), 0);
         place(panel, 690, 60, 540, 540);
         TextView verse = text(sacred, 46, Palette.GOLD_400);
@@ -517,6 +518,7 @@ public class MainActivity extends Screen implements tv.miqat.companion.about.Upd
             v.addView(head, new LinearLayout.LayoutParams(-1, 0, 1));
             v.addView(cellName[i], new LinearLayout.LayoutParams(-1, -2));
             v.addView(cellTime[i], new LinearLayout.LayoutParams(-1, -2));
+            showDescenders(cellTag[i]);
             lineHeight(cellName[i], 1.1f);
             lineHeight(cellTime[i], 1.1f);
             v.setClipChildren(false);
@@ -775,6 +777,7 @@ public class MainActivity extends Screen implements tv.miqat.companion.about.Upd
         }
         info.addView(archCount, new LinearLayout.LayoutParams(compact ? 0 : -1, compact ? -2 : 0, 1));
         info.addView(detail, new LinearLayout.LayoutParams(compact ? 0 : -1, -2, compact ? 1 : 0));
+        showDescenders(archLabel);
         lineHeight(archName, 1.15f); lineHeight(archCount, 1f);
         if (dial != null) info.setPadding(0, 0, 0, Ui.ipx(68));
         info.setClipChildren(false);
@@ -913,20 +916,20 @@ public class MainActivity extends Screen implements tv.miqat.companion.about.Upd
             day = new PrayerDay(this, now);
             renderMinute(now);
         }
-        if (secondsUntil(day.nextTime, now) == 0) {
+        if (secondsUntil(day.upcomingTime, now) == 0) {
             // The prayer time has arrived: move on to the next one at once.
             day = new PrayerDay(this, new Date(now.getTime() + 1000));
             renderMinute(now);
         }
-        if (landscape != null) landscape.setPrayer(day.nextIndex);
+        if (landscape != null) landscape.setPrayer(day.upcomingIndex);
         boolean motion = Appearance.motion(1) > 0 && android.animation.ValueAnimator.areAnimatorsEnabled();
-        if (stars != null) stars.tick(now.getTime(), motion && !Appearance.light(this) && Prefs.of(this).getBoolean("sky_motion", true), day.nextIndex);
+        if (stars != null) stars.tick(now.getTime(), motion && !Appearance.light(this) && Prefs.of(this).getBoolean("sky_motion", true), day.upcomingIndex);
         if (dial != null) dial.tick(now.getTime(), motion && Prefs.of(this).getBoolean("prayer_glow", true));
         if (dial != null && Double.isFinite(day.intervalStart))
             dial.remaining(1 - tv.miqat.core.PrayerRules.INSTANCE.intervalProgress(
-                    day.intervalStart, day.nextTime.getTime(), now.getTime()));
+                    day.intervalStart, day.upcomingTime.getTime(), now.getTime()));
         if (archCount != null) {
-            long left = secondsUntil(day.nextTime, now);
+            long left = secondsUntil(day.upcomingTime, now);
             archCount.setText(t.d(duration(left, true)));
             float size = Ui.px(home.mode == HomeLayout.COMPACT ? Tokens.LAYOUT_HOME_COMPACT_COUNTDOWN_SIZE
                 : left >= 36000 ? Tokens.FONT_SIZE_DISPLAY_L : left >= 3600 ? Tokens.FONT_SIZE_DISPLAY_XL_HOURS : Tokens.LAYOUT_HOME_COUNTDOWN_SIZE);
@@ -935,7 +938,7 @@ public class MainActivity extends Screen implements tv.miqat.companion.about.Upd
             else if (Appearance.surface().modern()) size *= Tokens.SURFACE_MODERN_COUNTDOWN_SCALE;
             if (archCount.getTextSize() != size) { archCount.setTextSize(TypedValue.COMPLEX_UNIT_PX, size); lineHeight(archCount, 1f); }
         }
-        if (arch != null) arch.setState(secondsUntil(day.nextTime, now) <= Tokens.APPROACH_MIN * 60L ? ArchView.APPROACHING : ArchView.REST);
+        if (arch != null) arch.setState(secondsUntil(day.upcomingTime, now) <= Tokens.APPROACH_MIN * 60L ? ArchView.APPROACHING : ArchView.REST);
     }
 
     private void renderMinute(Date now) {
@@ -945,13 +948,13 @@ public class MainActivity extends Screen implements tv.miqat.companion.about.Upd
         hdate.setText(centered ? t.city() + "  ·  " + hijri(day) : hijri(day));
 
         String[] names = t.prayerNamesFor(day.friday);
-        String label = t.nextPrayer(), name = names[day.nextIndex];
+        String label = day.upcomingIndex == PrayerDay.SUNRISE ? t.fajrEnds() : t.nextPrayer(), name = names[day.upcomingIndex];
         String sub2 = "";
-        if (day.friday && day.nextIndex == PrayerDay.DHUHR) label = t.jumuahLabel();
+        if (day.friday && day.upcomingIndex == PrayerDay.DHUHR) label = t.jumuahLabel();
         if (day.friday) sub2 = t.kahf();
         if (day.ramadan) {
             sub2 = t.suhoorEnds(time(day.suhoorEnd, 1f).toString());
-            if (day.nextIndex == PrayerDay.MAGHRIB) {
+            if (day.upcomingIndex == PrayerDay.MAGHRIB) {
                 label = t.iftarIn();
                 name = t.iftar();
             }
@@ -959,17 +962,17 @@ public class MainActivity extends Screen implements tv.miqat.companion.about.Upd
         if (archLabel != null) {
             archLabel.setText(label);
             if (centered) archLabel.setVisibility(label.equals(t.nextPrayer()) ? View.GONE : View.VISIBLE);
-            PrayerIcon.set(archName, day.nextIndex, name);
-            homePrayerTime.setText(time(day.nextTime, .55f));
+            PrayerIcon.set(archName, day.upcomingIndex, name);
+            homePrayerTime.setText(time(day.upcomingTime, .55f));
             archSub.setText(t.city());
             archSub2.setText(t.d(sub2));
             archSub2.setVisibility(sub2.isEmpty() ? View.GONE : View.VISIBLE);
         }
 
-        int[] prayers = HomeLayout.prayers(home.table, day.nowIndex, day.nextIndex);
+        int[] prayers = HomeLayout.prayers(home.table, day.nowIndex, day.upcomingIndex);
         for (int slot = 0; slot < prayers.length; slot++) {
             int i = prayers[slot];
-            if (centered) indicators[slot].setVisibility(i == day.nextIndex ? View.VISIBLE : View.INVISIBLE);
+            if (centered) indicators[slot].setVisibility(i == day.upcomingIndex ? View.VISIBLE : View.INVISIBLE);
             if (i < 0) {
                 cell[slot].setBackground(Appearance.prayerPanel(Palette.LAPIS_800));
                 cellIcon[slot].setText("");
@@ -981,13 +984,13 @@ public class MainActivity extends Screen implements tv.miqat.companion.about.Upd
                 continue;
             }
             cell[slot].setContentDescription(null);
-            String tag = i == day.nowIndex ? t.nowTag() : (i == day.nextIndex ? t.nextTag() : "");
+            String tag = i == day.nowIndex ? t.nowTag() : (i != day.upcomingIndex ? "" : i == PrayerDay.SUNRISE ? t.nextTagSunrise() : t.nextTag());
             if (day.ramadan && i == PrayerDay.FAJR) tag = t.suhoorTag();
             if (day.ramadan && i == PrayerDay.MAGHRIB) tag = t.iftarTag();
-            boolean past = i != day.nextIndex && !day.times[i].after(now);
+            boolean past = i != day.upcomingIndex && !day.times[i].after(now);
             int bg, fg, ring = 0;
             boolean bold;
-            if (i == day.nextIndex) { bg = 0; fg = Palette.GOLD_400; ring = Palette.GOLD_400; bold = true; }
+            if (i == day.upcomingIndex) { bg = 0; fg = Palette.GOLD_400; ring = Palette.GOLD_400; bold = true; }
             else if (past) { bg = Palette.LAPIS_800_60; fg = Palette.MIST_400; bold = false; }
             else { bg = Palette.LAPIS_800; fg = Palette.PLASTER_100; bold = false; }
             GradientDrawable g = Appearance.prayerPanel(bg);

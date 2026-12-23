@@ -330,7 +330,7 @@ public class PrayerDayActivity extends Screen {
     private void render(boolean force) {
         Date now = new Date();
         long minute = now.getTime() / 60000;
-        boolean arrived = day != null && secondsUntil(day.nextTime, now) == 0;
+        boolean arrived = day != null && secondsUntil(day.upcomingTime, now) == 0;
         if (force || arrived || minute != lastMinute || day == null) {
             lastMinute = minute;
             // At the moment a prayer arrives, look a second ahead so the next one takes over at once.
@@ -353,13 +353,14 @@ public class PrayerDayActivity extends Screen {
         dates.setText(t.join(hijri(day), gregorian(now), t.city()));
 
         String[] names = t.prayerNamesFor(day.friday);
-        archLabel.setText(day.friday && day.nextIndex == PrayerDay.DHUHR ? t.jumuahLabel() : t.nextPrayer());
-        PrayerIcon.set(archName, day.nextIndex, names[day.nextIndex]);
+        archLabel.setText(day.friday && day.upcomingIndex == PrayerDay.DHUHR ? t.jumuahLabel()
+            : day.upcomingIndex == PrayerDay.SUNRISE ? t.fajrEnds() : t.nextPrayer());
+        PrayerIcon.set(archName, day.upcomingIndex, names[day.upcomingIndex]);
         archSub.setText(t.methodName(Prefs.method(this)));
         archSub2.setText(t.school(Prefs.madhab(this)));
 
         for (int i = 0; i < ROWS; i++) {
-            state[i] = i == day.nowIndex ? 1 : (i != day.nextIndex && !day.times[i].after(now) ? 0 : 2);
+            state[i] = i == day.nowIndex ? 1 : (i != day.upcomingIndex && !day.times[i].after(now) ? 0 : 2);
             PrayerIcon.set(rowName[i], i, names[i]);
             rowTime[i].setText(time(day.times[i], 0.55f));
             paintRow(i);
@@ -396,7 +397,7 @@ public class PrayerDayActivity extends Screen {
         boolean focused = row[i] != null && row[i].isFocused();
         int s = state[i];
         int fill = s == 0 ? Palette.LAPIS_800_60 : Palette.LAPIS_800;
-        boolean next = day != null && i == day.nextIndex;
+        boolean next = day != null && i == day.upcomingIndex;
         if (row[i] != null) row[i].setRest(fill, next ? Palette.GOLD_400 : 0, next ? 3 : 0);
         boolean dark = focused;
         int fg = dark ? Palette.LAPIS_900 : (s == 0 ? Palette.MIST_400 : Palette.PLASTER_100);

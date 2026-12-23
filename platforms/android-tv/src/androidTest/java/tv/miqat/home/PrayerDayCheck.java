@@ -87,6 +87,7 @@ public final class PrayerDayCheck {
             PrayerDay at = day(boundary, new int[6]);
             check(before.nowIndex == beforeCurrent[i] && at.nowIndex == atCurrent[i], "Current prayer boundary " + i);
             check(before.nextIndex == beforeNext[i] && at.nextIndex == atNext[i], "Next prayer boundary " + i);
+            check(at.upcomingIndex == (i + 1) % 6 && at.upcomingTime.equals(at.times[at.upcomingIndex]), "Countdown boundary " + i);
             check(before.times[0].equals(morning.times[0]), "Keep today's Fajr before Isha");
             if (i < PrayerDay.ISHA) check(at.times[0].equals(morning.times[0]), "Keep today's Fajr at boundary " + i);
             else check(at.times[0].equals(at.nextTime) && at.nextTime.after(boundary), "Only after Isha display tomorrow's Fajr");

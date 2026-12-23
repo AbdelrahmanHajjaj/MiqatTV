@@ -1,5 +1,5 @@
 import { phoneDemoDay } from '../lib/phone-demo';
-import { duration, gregorian, hijri, hijriOf, secondsUntil } from '../lib/prayer';
+import { SUNRISE, duration, gregorian, hijri, hijriOf, secondsUntil } from '../lib/prayer';
 import { makeText, type Lang } from '../lib/text';
 
 const demo = document.querySelector<HTMLElement>('[data-phone-demo]');
@@ -27,15 +27,16 @@ if (demo) {
     const displayTime = (time: Date) => format.format(time);
     const calendarHijri = hijriOf(calendar);
     $('[data-phone-hijri]').textContent = hijri(t, today);
-    $('[data-phone-next-name]').textContent = names[today.nextIndex];
-    $('[data-phone-next-time]').textContent = displayTime(today.nextTime);
-    next = today.nextTime;
+    $('[data-phone-next-title]').textContent = t.s(today.upcomingIndex === SUNRISE ? 'fajrEnds' : 'nextPrayer');
+    $('[data-phone-next-name]').textContent = names[today.upcomingIndex];
+    $('[data-phone-next-time]').textContent = displayTime(today.upcomingTime);
+    next = today.upcomingTime;
     $('[data-phone-calendar-hijri]').textContent = t.d(
       `${calendarHijri.day} ${t.list('hijriMonths')[calendarHijri.month]} ${calendarHijri.year}${t.s('hijriSuffix')}`,
     );
     $('[data-phone-calendar-date]').textContent = gregorian(t, calendar);
     all('[data-phone-prayers] li').forEach((row, index) => {
-      row.toggleAttribute('data-next', index === today.nextIndex && +times[index] === +next);
+      row.toggleAttribute('data-next', index === today.upcomingIndex && +times[index] === +next);
       row.querySelector('time')!.textContent = displayTime(times[index]);
     });
     all('[data-phone-calendar-prayers] time').forEach((time, index) => time.textContent = displayTime(calendarTimes[index]));

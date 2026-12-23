@@ -235,7 +235,7 @@ abstract class Screen extends Activity {
 
     private android.graphics.drawable.Drawable interiorBackground() {
         android.graphics.drawable.Drawable scene = Appearance.signature()
-                ? Appearance.skyline(new PrayerDay(this, new Date()).nextIndex)
+                ? Appearance.skyline(new PrayerDay(this, new Date()).upcomingIndex)
                 : Appearance.background(this);
         return new android.graphics.drawable.LayerDrawable(
                 new android.graphics.drawable.Drawable[]{scene, new android.graphics.drawable.ColorDrawable(
@@ -376,7 +376,7 @@ abstract class Screen extends Activity {
     }
 
     void renderDayCountdown(PrayerDay day, Date now) {
-        long left = secondsUntil(day.nextTime, now);
+        long left = secondsUntil(day.upcomingTime, now);
         archCount.setText(t.d(duration(left, true)));
         float countSize = Ui.px(left >= 3600 ? 100 : 118);
         if (archCount.getTextSize() != countSize) {
@@ -384,7 +384,7 @@ abstract class Screen extends Activity {
             lineHeight(archCount, 1f);
         }
         dayDial.remaining(1 - tv.miqat.core.PrayerRules.INSTANCE.intervalProgress(
-                day.intervalStart, day.nextTime.getTime(), now.getTime()));
+                day.intervalStart, day.upcomingTime.getTime(), now.getTime()));
     }
 
     static long secondsUntil(Date when, Date now) {
@@ -502,6 +502,13 @@ abstract class Screen extends Activity {
         lp.topMargin = b[0] + half;
         lp.bottomMargin = b[1] + half;
         v.setLayoutParams(lp);
+    }
+
+    /** Room for dots below the line, as in "ينتهي", which a line without font padding cuts off. Moves nothing. */
+    static void showDescenders(TextView v) {
+        int room = Math.round(v.getTextSize() * .35f);
+        v.setPadding(v.getPaddingLeft(), v.getPaddingTop(), v.getPaddingRight(), v.getPaddingBottom() + room);
+        ((ViewGroup.MarginLayoutParams) v.getLayoutParams()).bottomMargin -= room;
     }
 
     /** English caps labels get 0.2em tracking; Arabic is never letter-spaced. */

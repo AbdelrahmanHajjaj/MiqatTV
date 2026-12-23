@@ -93,10 +93,11 @@ object PhonePrayerRules {
     fun selection(today: DoubleArray?, tomorrow: DoubleArray?, now: Double): PhonePrayerSelection {
         require(now.isFinite())
         val times = today ?: tomorrow ?: return PhonePrayerSelection(null, -1, null)
-        val selected = PrayerRules.select(times, tomorrow?.get(0) ?: now, now)
+        val selected = PrayerRules.upcoming(times, tomorrow?.get(0) ?: now, now)
         return PhonePrayerSelection(today, if (today == null) -1 else selected.current, selected.takeIf { it.nextTime > now })
     }
 
+    /** The next prayer, or the sunrise that ends Fajr. Alerts use nextEvent instead. */
     fun nextPrayer(today: DoubleArray?, tomorrow: DoubleArray?, now: Double): PrayerSelection? =
         selection(today, tomorrow, now).next
 

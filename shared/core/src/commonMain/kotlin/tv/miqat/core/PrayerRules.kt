@@ -65,16 +65,16 @@ object PrayerRules {
     }
 
     // Epoch milliseconds stay numeric on JVM and ES5 without a Long/BigInt bridge.
-    /** Elapsed share of the interval between obligatory prayers, independent of sunrise. */
+    /** Elapsed share of the interval a countdown covers. */
     fun intervalProgress(previous: Double, target: Double, now: Double): Double {
         if (!previous.isFinite() || !target.isFinite() || !now.isFinite() || target <= previous) return 0.0
         return ((now - previous) / (target - previous)).coerceIn(0.0, 1.0)
     }
 
+    /** Where the countdown to this time starts. Fajr ends at sunrise, so Dhuhr counts from there. */
     fun previousPrayer(index: Int): Int = when (index) {
         0 -> 5
-        2 -> 0
-        in 3..5 -> index - 1
+        in 1..5 -> index - 1
         else -> -1
     }
 
@@ -93,6 +93,12 @@ object PrayerRules {
             if (next == -1) 0 else next,
             if (next == -1) tomorrowFajr else times[next],
         )
+    }
+
+    /** What a countdown shows next: the next prayer, or the sunrise that ends Fajr. Never use it for alerts. */
+    fun upcoming(times: DoubleArray, tomorrowFajr: Double, now: Double): PrayerSelection {
+        val selected = select(times, tomorrowFajr, now)
+        return if (selected.current == 0) PrayerSelection(0, 1, times[1]) else selected
     }
 
     internal fun validateTimes(times: DoubleArray) {

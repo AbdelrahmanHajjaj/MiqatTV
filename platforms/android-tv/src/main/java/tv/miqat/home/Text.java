@@ -36,6 +36,7 @@ final class Text {
     /** The arch verse's reference (An-Nisa 4:103), in the screen's digits like every other number. */
     String ref() { return ar ? d("النساء 103") : d("An-Nisa 4:103"); }
     String nextPrayer() { return ar ? "الصلاة القادمة" : "NEXT PRAYER"; }
+    String fajrEnds() { return ar ? "ينتهي وقت الفجر" : "FAJR ENDS"; }
     String today() { return ar ? "مواقيت اليوم والقبلة" : "Today & Qibla"; }
     String settings() { return ar ? "الإعدادات" : "Settings"; }
     String settingsFiles() { return ar ? "ملفات الإعدادات" : "Settings files"; }
@@ -87,6 +88,7 @@ final class Text {
     String adhanHideInput() { return ar ? "إخفاء مدخل HDMI" : "Hide HDMI"; }
     String nowTag() { return ar ? "الآن" : "NOW"; }
     String nextTag() { return ar ? "التالية" : "NEXT"; }
+    String nextTagSunrise() { return ar ? "التالي" : "NEXT"; }
     String jumuahLabel() { return ar ? "صلاة الجمعة" : "JUMU'AH"; }
     String jumuah() { return ar ? "الجمعة" : "Jumu'ah"; }
     String kahf() { return ar ? "سورة الكهف اليوم" : "Surat Al-Kahf today"; }
