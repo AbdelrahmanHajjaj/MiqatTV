@@ -900,6 +900,7 @@ public final class MainActivity extends Activity implements tv.miqat.companion.a
         }
         if (request == TvSetup.REQUEST_SETUP && result == RESULT_OK) pairingUi.openAfterSetup();
         if (request == TvSetup.REQUEST_MANAGE_APPS && result == RESULT_OK) tab("pair");
+        else if (request == TvSetup.REQUEST_MANAGE_APPS && tvUpdates != null) tvUpdates.installerClosed();
         if (request == AndroidTvUpdateFiles.PICK_APK || request == AndroidTvUpdateFiles.SAVE_APK)
             tvUpdates.fileResult(request, result, data);
         if (request == 73 && result == RESULT_OK && data != null && data.getData() != null) {

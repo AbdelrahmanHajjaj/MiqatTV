@@ -2,6 +2,7 @@ package tv.miqat.installer;
 
 import org.json.*;
 import tv.miqat.companion.core.PublicReleaseVersion;
+import tv.miqat.core.StagingVersion;
 import java.io.*;
 import java.net.*;
 import java.nio.charset.StandardCharsets;
@@ -38,6 +39,11 @@ public final class PublicRelease {
             String version = PublicReleaseVersion.INSTANCE.fromTag(tag);
             if (version == null) throw new IOException("Invalid Miqat release version");
             return version;
+        }
+
+        /** The Android version this release installs; zero for LG. */
+        public long code() {
+            return staging && packageName(name, false) ? StagingVersion.INSTANCE.code(tag) : productionCode;
         }
 
         void verifyAndroidPackage(PairedAndroidUpdate.Version actual) throws IOException {

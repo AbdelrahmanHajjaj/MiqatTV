@@ -75,13 +75,13 @@ privacy manifest declares app-local UserDefaults use.
 
 ## TV setup from iPhone
 
-With Miqat open on a compatible sideloaded Android TV, choose **Check for
-updates → Production → Queue stable update on TV** on your iPhone. The TV
-checks once Miqat is off screen and idle.
+With Miqat open on a sideloaded Android TV, choose **Check for updates**, pick
+**Production** or **Staging**, then **Update TV now** on your iPhone. The TV
+downloads and installs the update and your iPhone shows its progress.
 
-To update a paired Android TV by USB, open the TV and choose **Check for
-updates**. Download Production or Staging, or select a local TV APK from Files.
-Use Share to save the APK to USB, then open it on the TV.
+If the TV cannot update itself, choose **Install from this phone** and connect
+to its debugging. For USB, choose **Save APK for USB** or select a local TV APK
+from Files. Use Share to save the APK, then open it on the TV.
 
 All under **TV → Set up my TV**:
 

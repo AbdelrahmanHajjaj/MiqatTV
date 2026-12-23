@@ -14,6 +14,7 @@ import android.system.OsConstants;
 import android.system.StructPollfd;
 import android.system.StructStat;
 import android.util.Log;
+import java.io.File;
 import java.io.FileDescriptor;
 import java.io.FileInputStream;
 import java.io.FileNotFoundException;
@@ -276,6 +277,10 @@ public final class ManualUpdatePackage {
     private static void checkCancelled(CancellationSignal cancellation) throws InterruptedIOException {
         if (cancellation != null && (cancellation.isCanceled() || Thread.currentThread().isInterrupted()))
             throw new InterruptedIOException("Update APK operation cancelled");
+    }
+
+    File file() {
+        return file.toFile();
     }
 
     public void discard() throws IOException {

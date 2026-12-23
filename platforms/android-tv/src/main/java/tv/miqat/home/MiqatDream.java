@@ -9,12 +9,19 @@ import android.view.View;
 import android.view.WindowManager;
 import android.widget.FrameLayout;
 
+import java.lang.ref.WeakReference;
 import java.util.Date;
 import java.util.Random;
 
 public class MiqatDream extends DreamService {
     private static final long DRIFT_MS = 60_000, FADE_MS = 800;
     static boolean running;
+    private static WeakReference<MiqatDream> shown = new WeakReference<>(null);
+
+    static void wake() {
+        MiqatDream dream = shown.get();
+        if (running && dream != null) dream.wakeUp();
+    }
 
     private final Handler tick = new Handler(Looper.getMainLooper());
     private final Random random = new Random();
@@ -62,6 +69,8 @@ public class MiqatDream extends DreamService {
     @Override public void onDreamingStarted() {
         super.onDreamingStarted();
         running = true;
+        shown = new WeakReference<>(this);
+        ((CompanionApplication) getApplication()).dreaming(true);
         group.reset();
         dreamStart = System.currentTimeMillis();
         tick.removeCallbacks(everySecond);
@@ -80,6 +89,7 @@ public class MiqatDream extends DreamService {
 
     private void stop() {
         running = false;
+        ((CompanionApplication) getApplication()).dreaming(false);
         setDark(false);
         tick.removeCallbacks(everySecond);
     }

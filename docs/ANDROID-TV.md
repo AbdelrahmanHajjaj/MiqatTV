@@ -49,10 +49,12 @@ dates, storage, scheduling, playback and UI stay in this shell.
   with the stable GitHub release. **Download and install** continues in the
   background when you press Back. Turn on **Install updates automatically**
   to check on opening and every six hours. When Android
-  runs the check, Miqat verifies the newer release. Automatic and phone-queued
+  runs the check, Miqat verifies the newer release. Automatic
   installs wait until Miqat is off screen, including its screensaver, and
   radio and prayer audio are idle. Android can restart Miqat during installation.
   If Android needs approval, open the notification or **Check for updates**.
+  **Update TV now** on a paired phone opens this page and installs at once,
+  after any Adhan or radio that is playing.
   The changelog stays under **About Miqat → Changelog**. Manual installs can
   open Android's approval screen and offer a retry on your next visit.
 - **Reminders & adhan → Adhan screen** controls the frame, the full-screen

@@ -52,6 +52,8 @@ public abstract class MainActivity extends Activity {
     private Finder finder, pairFinder;
     private Adb adb;
     private String manageHost;
+    /** A new version for the paired TV: no setup steps, no app cleanup. */
+    private boolean updating;
     protected enum Grant { CURRENT, REJECTED, UNAVAILABLE }
     protected abstract Grant verifyManagement(String host, boolean submittingCode);
     protected abstract String managementText(String key);
@@ -104,6 +106,7 @@ public abstract class MainActivity extends Activity {
         finder = new Finder(this, tvs -> runOnUiThread(() -> showTvs(tvs)));
 
         manageHost = getIntent().getStringExtra("manage-tv-apps");
+        updating = manageHost != null && getIntent().getBooleanExtra("update", false);
         if (manageHost != null) {
             int port = PairedAndroidUpdate.rememberedPort(this, manageHost);
             if (port > 0) typed(manageHost + ":" + port); else findManagedTv();
@@ -217,7 +220,7 @@ public abstract class MainActivity extends Activity {
         if (grant == Grant.CURRENT) return true;
         post(g, () -> {
             boolean repair = grant == Grant.REJECTED;
-            frame(CONNECT, Hero.Mode.PROBLEM, getString(R.string.cleanup_manage),
+            frame(CONNECT, Hero.Mode.PROBLEM, managedTitle(),
                     managementText(repair ? "pairing_rejected" : "tv_reopen_miqat"));
             if (repair) {
                 foot(Ui.primary(this, managementText("scan_qr"), v -> {
@@ -228,6 +231,10 @@ public abstract class MainActivity extends Activity {
             managementBack();
         });
         return false;
+    }
+
+    private String managedTitle() {
+        return updating ? managementText("tv_update_from_phone") : getString(R.string.cleanup_manage);
     }
 
     private void managementBack() {
@@ -245,7 +252,7 @@ public abstract class MainActivity extends Activity {
             foot(Ui.secondary(this, getString(R.string.back), v -> back.run()));
             return;
         }
-        frame(CONNECT, Hero.Mode.SEARCH, getString(manageHost == null ? R.string.find_title : R.string.cleanup_manage),
+        frame(CONNECT, Hero.Mode.SEARCH, manageHost == null ? getString(R.string.find_title) : managedTitle(),
                 getString(manageHost == null ? R.string.find_lead : R.string.cleanup_reconnect));
         LinearLayout heading = Ui.row(this);
         LinearLayout.LayoutParams sp = new LinearLayout.LayoutParams(dp(14), dp(14));
@@ -640,7 +647,7 @@ public abstract class MainActivity extends Activity {
     private void connected(int generation, int port) {
         post(generation, () -> {
             connectedPort = port;
-            if (manageHost == null) install(); else manage(port);
+            if (manageHost == null || updating) install(); else manage(port);
         });
     }
 
@@ -675,15 +682,21 @@ public abstract class MainActivity extends Activity {
     private void install() {
         stopFinders();
         if (host != null) getPreferences(MODE_PRIVATE).edit().putString("last_tv", host).apply();
-        frame(INSTALL, Hero.Mode.PROGRESS, getString(R.string.install_title), getString(R.string.install_lead));
+        frame(INSTALL, Hero.Mode.PROGRESS, updating ? managedTitle() : getString(R.string.install_title), getString(R.string.install_lead));
         installStatus = Ui.small(this, getString(R.string.install_check_tv));
         installStatus.setAccessibilityLiveRegion(View.ACCESSIBILITY_LIVE_REGION_POLITE);
         add(installStatus, 12);
         back = null;
         int g = gen;
         work.execute(() -> {
+            if (!verified(g, false, this::install)) return;
             try {
                 Adb a = adb();
+                if (updating) {
+                    PairedAndroidUpdate.verifyRemembered(this, manageHost, a);
+                    Bundle chosen = getIntent().getBundleExtra("update-package");
+                    if (chosen != null) localApk = ManualUpdatePackage.restore(this, chosen).file();
+                }
                 tv = new Tv(a);
                 Adb.Result sdk = a.shell("getprop ro.build.version.sdk");
                 int api = 0;
@@ -692,12 +705,13 @@ public abstract class MainActivity extends Activity {
                     fail(g, getString(R.string.tv_too_old));
                     return;
                 }
-                tv.recovery = new Recovery(a, getFilesDir(), host, tv);
-                steps = Setup.steps(null);
+                if (updating && tv.miqatVersion() == null) throw new IOException("Miqat is missing from the paired TV");
+                if (!updating) tv.recovery = new Recovery(a, getFilesDir(), host, tv);
+                steps = updating ? new ArrayList<>() : Setup.steps(null);
                 post(g, () -> {
                     timeline = timeline();
                     add(timeline, 20);
-                    add(Timeline.legend(this), 12);
+                    if (!updating) add(Timeline.legend(this), 12);
                     timeline.set(0, Timeline.State.WORKING);
                     installPhase(localApk == null ? R.string.install_find_release : R.string.install_check_package, -1);
                 });
@@ -727,7 +741,7 @@ public abstract class MainActivity extends Activity {
                     }
                 });
                 if (current) {
-                    runSteps(g, a);
+                    installed(g, a);
                     return;
                 }
                 send(g, a, apk, release != null);
@@ -781,7 +795,22 @@ public abstract class MainActivity extends Activity {
         post(g, () -> installPhase(R.string.install_check_version, -1));
         String now = tv.miqatVersion();
         post(g, () -> timeline.set(1, version.equals(now) ? Timeline.State.CHECKED : Timeline.State.DONE));
-        runSteps(g, a);
+        installed(g, a);
+    }
+
+    private void installed(int g, Adb a) throws IOException, InterruptedException {
+        if (!updating) {
+            runSteps(g, a);
+            return;
+        }
+        PairedAndroidUpdate.remember(this, manageHost, connectedPort, a);
+        post(g, () -> {
+            installStatus.setVisibility(View.GONE);
+            hero.set(Hero.Mode.DONE);
+            leadView.setText(managementText("tv_update_installed"));
+            foot(Ui.primary(this, getString(R.string.finish), v -> finish()));
+            back = this::finish;
+        });
     }
 
     /**

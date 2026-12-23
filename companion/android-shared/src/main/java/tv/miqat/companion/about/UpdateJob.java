@@ -31,6 +31,8 @@ public final class UpdateJob extends JobService {
         boolean automaticUpdatesEnabled();
         boolean updatePlaybackActive();
         default boolean waitForIdlePhone() { return false; }
+        /** Audio that an update asked for from the phone must let finish. */
+        default boolean updateAudioActive() { return updatePlaybackActive(); }
     }
 
     public interface AutomaticNotifications {
@@ -64,17 +66,7 @@ public final class UpdateJob extends JobService {
     }
 
     private static boolean automatic(PersistableBundle extras) {
-        return !extras.containsKey("code") && !extras.getBoolean("paired");
-    }
-
-    public static boolean queueFromPhone(Context context, AboutUpdates.Labels labels) {
-        if (!AboutUpdates.available(context) || committed(context)) return false;
-        JobScheduler scheduler = context.getSystemService(JobScheduler.class);
-        JobInfo queued = scheduler.getPendingJob(MANUAL);
-        if (queued != null && !automatic(queued.getExtras())) return queued.getExtras().getBoolean("paired");
-        PersistableBundle extras = pack(labels.notification());
-        extras.putBoolean("paired", true);
-        return schedule(scheduler, builder(context, MANUAL, extras).setMinimumLatency(30_000).build());
+        return !extras.containsKey("code");
     }
 
     // The persisted job ID stays unchanged. Before 0.9, slot was a civil day number.
@@ -145,11 +137,13 @@ public final class UpdateJob extends JobService {
                 extras.getString("version"), extras.getString("url")) : null;
     }
 
-    static boolean install(Context context, AboutUpdates.Result update, UpdateNotifications.Labels labels) {
+    static boolean install(Context context, AboutUpdates.Result update, UpdateNotifications.Labels labels, boolean paired) {
         PersistableBundle extras = pack(labels);
         extras.putLong("code", update.code());
         extras.putString("version", update.version());
         extras.putString("url", update.url());
+        extras.putBoolean("paired", paired);
+        UpdateStatus.progress(UpdatePackage.INDETERMINATE);
         if (startWork(context, extras)) return true;
         UpdateConfirmation.failedOffer(context, update);
         return false;
@@ -257,7 +251,7 @@ public final class UpdateJob extends JobService {
             return false;
         }
         boolean quiet = !extras.containsKey("code");
-        if (quiet && (extras.getBoolean("paired") || extras.getBoolean("deferred")) && busy()) {
+        if (quiet && extras.getBoolean("deferred") && busy()) {
             jobFinished(params, true);
             return true;
         }
@@ -341,33 +335,43 @@ public final class UpdateJob extends JobService {
                 if (running == worker) UpdateNotifications.progress(this, labels, percent);
             });
         });
-        main.post(() -> {
-            PackageInstaller installer = getPackageManager().getPackageInstaller();
-            if (running != worker || !requested(params)) {
-                installer.abandonSession(session);
-                if (running == worker) UpdateNotifications.clear(this);
-                finish(params, worker);
-                return;
-            }
-            if (quiet && busy()) {
-                installer.abandonSession(session);
-                UpdateNotifications.clear(this);
-                PersistableBundle retry = new PersistableBundle(params.getExtras());
-                retry.putBoolean("deferred", true);
-                running = null;
-                if (!schedule(getSystemService(JobScheduler.class), builder(this, MANUAL, retry).setMinimumLatency(60_000).build()))
-                    jobFinished(params, true);
-                return;
-            }
-            try {
-                UpdatePackage.confirm(this, session, update, labels, quiet);
-            } catch (IOException | RuntimeException failure) {
-                Log.w(TAG, "Could not commit Miqat update", failure);
-                UpdateConfirmation.commitFailed(this, session, update, quiet);
-                installer.abandonSession(session);
-            }
+        main.post(() -> commit(params, worker, session, update, labels));
+    }
+
+    private void commit(JobParameters params, Thread worker, int session, AboutUpdates.Result update, UpdateNotifications.Labels labels) {
+        boolean quiet = !params.getExtras().containsKey("code");
+        PackageInstaller installer = getPackageManager().getPackageInstaller();
+        if (running != worker || !requested(params)) {
+            installer.abandonSession(session);
+            if (running == worker) UpdateNotifications.clear(this);
             finish(params, worker);
-        });
+            return;
+        }
+        if (params.getExtras().getBoolean("paired") && ((Preferences) getApplication()).updateAudioActive()) {
+            UpdateStatus.set(UpdateStatus.State.WAITING);
+            main.postDelayed(() -> commit(params, worker, session, update, labels), 5_000);
+            return;
+        }
+        if (quiet && busy()) {
+            installer.abandonSession(session);
+            UpdateNotifications.clear(this);
+            PersistableBundle retry = new PersistableBundle(params.getExtras());
+            retry.putBoolean("deferred", true);
+            running = null;
+            if (!schedule(getSystemService(JobScheduler.class), builder(this, MANUAL, retry).setMinimumLatency(60_000).build()))
+                jobFinished(params, true);
+            return;
+        }
+        try {
+            if (!quiet) UpdateStatus.set(UpdateStatus.State.INSTALLING);
+            if (params.getExtras().getBoolean("paired")) UpdateConfirmation.follow(session);
+            UpdatePackage.confirm(this, session, update, labels, quiet);
+        } catch (IOException | RuntimeException failure) {
+            Log.w(TAG, "Could not commit Miqat update", failure);
+            UpdateConfirmation.commitFailed(this, session, update, quiet);
+            installer.abandonSession(session);
+        }
+        finish(params, worker);
     }
 
     private void deferPremature(JobParameters params) {

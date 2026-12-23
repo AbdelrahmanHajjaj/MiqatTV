@@ -155,8 +155,8 @@ and paired TVs stay on the original phone.
 
 The **TV** tab has **Pair a TV**, **Set up my TV** and your paired TVs. Tap a TV to
 change its settings, use the remote (Home, inputs, Quran Radio, Adhan test) or
-**Check for updates**. For an offline Android TV, use **Save update APK** to
-copy a local or downloaded APK to USB. [TV installation and pairing](../companion/README.md)
+**Check for updates**. **Update TV now** makes an Android TV update itself;
+**Install from this phone** and **Save APK for USB** are there when it cannot. [TV installation and pairing](../companion/README.md)
 
 In a TV's **Settings → Sync settings**, choose what to copy and select **Sync
 now**. Choices are saved per TV. Supported items include the prayer city,

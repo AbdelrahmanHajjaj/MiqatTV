@@ -34,6 +34,7 @@ final class TvUpdates {
     private final MainActivity a;
     private final LgCredentials lgCredentials;
     private final AndroidTvUpdateFiles androidFiles;
+    private final AndroidTvUpdateNow androidNow;
     private final Releases releases;
     private final Handler expiry = new Handler(Looper.getMainLooper());
     private final Runnable expire = () -> expireRetry(SystemClock.elapsedRealtime());
@@ -60,6 +61,7 @@ final class TvUpdates {
         a = activity;
         this.releases = releases;
         androidFiles = new AndroidTvUpdateFiles(activity);
+        androidNow = new AndroidTvUpdateNow(activity);
         lgCredentials = new LgCredentials(a.prefs());
     }
 
@@ -68,6 +70,7 @@ final class TvUpdates {
         targetGrant = target == null ? null : target.grantKey;
         clearCheck();
         androidFiles.clear();
+        androidNow.reset();
         a.navigate("updates");
         if (target != null && target.phone.profile.equals("lg")) check();
     }
@@ -100,6 +103,13 @@ final class TvUpdates {
     void leave() {
         discardRetry();
         androidFiles.clear();
+        androidNow.reset();
+    }
+
+    /** The installer may have changed the TV's version. */
+    void installerClosed() {
+        androidNow.reset();
+        if (a.page.equals("updates")) a.render();
     }
 
     private void discardRetry() {
@@ -144,11 +154,15 @@ final class TvUpdates {
     void openApps() {
         LanTv target = a.real();
         if (target == null || !target.phone.profile.equals("android") || a.networkBusy) return;
+        a.startActivityForResult(management(a, target), TvSetup.REQUEST_MANAGE_APPS);
+    }
+
+    static android.content.Intent management(MainActivity a, LanTv target) {
         Phones.Phone selected = target.phone;
-        a.startActivityForResult(new android.content.Intent(a, SetupActivity.class)
+        return new android.content.Intent(a, SetupActivity.class)
                 .putExtra("manage-tv-apps", URI.create(selected.url).getHost())
                 .putExtra("manage-pin", selected.pin)
-                .putExtra("manage-grant", target.grantKey), TvSetup.REQUEST_MANAGE_APPS);
+                .putExtra("manage-grant", target.grantKey);
     }
 
     void render() {
@@ -156,12 +170,12 @@ final class TvUpdates {
         if (retry != null && !retryMatches(target)) discardRetry();
         if (target == null) return;
         boolean androidTv = "android".equals(target.phone.profile);
-        if (androidTv) androidFiles.instructions(channel);
+        if (androidTv) androidNow.render(target, channel);
         else if (result == null) a.views.numberedSteps(a.body, a.t("tv_lg_paired_steps"), "setup.instruction");
         a.views.segmentedChoices(a.body, "updates.channel", Arrays.asList(
                 new Choices.Option("production", a.t("tv_channel_production")),
                 new Choices.Option("staging", a.t("tv_channel_staging"))), channel, value -> {
-            if (a.networkBusy || channel.equals(value)) return;
+            if (a.networkBusy || androidNow.running() || channel.equals(value)) return;
             channel = value;
             if (androidTv) {
                 androidFiles.clear();
@@ -169,6 +183,7 @@ final class TvUpdates {
             } else check();
         });
         if (androidTv) {
+            androidNow.action(target);
             androidFiles.render(channel);
             return;
         }
@@ -193,7 +208,7 @@ final class TvUpdates {
         }
         Check checked = result;
         if (checked != null && checked.available() != null) {
-            a.views.button(a.body, a.t("aboutInstallUpdate"), () -> confirm(checked))
+            a.views.primaryAction(a.body, a.t("tv_update_from_phone"), () -> confirm(checked))
                     .setTag("tv.update.install");
         }
     }
@@ -434,6 +449,7 @@ final class TvUpdates {
 
     void stop() {
         discardRetry();
+        androidNow.pause();
         if (!a.page.equals("updates") || !a.networkBusy) return;
         if (a.real() != null && "android".equals(a.real().phone.profile)) {
             androidFiles.interrupted();

@@ -345,6 +345,7 @@ struct TVRemoteClient {
 struct TVRemoteState: Decodable {
     struct Input: Decodable { let value: String; let label: String }
     struct Media: Decodable { let kind: String?; let state: String }
+    struct Update: Decodable { let installed: Int64; let state: String; let percent: Int }
     struct Result: Decodable {
         enum Status: String, Decodable { case accepted, busy, unavailable, uncertain }
         let status: Status
@@ -355,6 +356,7 @@ struct TVRemoteState: Decodable {
     let inputs: [Input]
     var media: Media?
     var input: String?
+    var update: Update?
 
     func supported(allowed: [String]) -> Self? {
         guard Set(commands).count == commands.count,
@@ -362,7 +364,7 @@ struct TVRemoteState: Decodable {
               inputs.count <= 128, Set(inputs.map(\.value)).count == inputs.count,
               inputs.allSatisfy({ (1...2048).contains($0.value.utf16.count) && (1...255).contains($0.label.utf16.count) })
         else { return nil }
-        return Self(commands: commands.filter(allowed.contains), inputs: inputs, media: media, input: input)
+        return Self(commands: commands.filter(allowed.contains), inputs: inputs, media: media, input: input, update: update)
     }
 
     func permits(_ command: String, value: String = "", fresh: Bool, allowed: [String]) -> Bool {

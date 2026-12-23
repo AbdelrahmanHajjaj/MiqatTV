@@ -12,12 +12,13 @@ import android.net.ConnectivityManager;
 import android.net.LinkAddress;
 import android.net.LinkProperties;
 import android.util.Log;
+import tv.miqat.companion.about.UpdateStatus;
 import tv.miqat.companion.lan.*;
 import java.net.Inet4Address;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 
-/** Foreground activities own LAN availability; no service, wake lock or scheduler is added. */
+/** Foreground activities, Miqat's own screensaver and an update a phone is following own LAN availability; no service, wake lock or scheduler is added. */
 public final class CompanionApplication extends Application implements Application.ActivityLifecycleCallbacks, tv.miqat.companion.about.UpdateJob.Preferences {
     private final ExecutorService worker=Executors.newSingleThreadExecutor();
     private final Object serverLock=new Object();
@@ -34,7 +35,13 @@ public final class CompanionApplication extends Application implements Applicati
     private CompanionSettings settings;
     private Activity resumed;
     private int started;
+    private boolean dreaming;
+    /** Android's own approval covers Miqat for as long as someone needs to answer it, but not forever. */
+    private static final long UPDATE_REACH_MS=5*60_000;
+    private long updateReach;
+    private final Runnable hide=this::hidden;
     private final Handler main=new Handler(Looper.getMainLooper());
+    private Runnable phoneUpdate=()->{};
     private Toast notice;
     private String lastNotice="";
     private long noticeTime,noticeRevision;
@@ -43,7 +50,32 @@ public final class CompanionApplication extends Application implements Applicati
     };
 
     @Override public boolean updatePlaybackActive() {
-        return Radio.on() || MiqatDream.running || Announce.playing();
+        return updateAudioActive() || MiqatDream.running;
+    }
+
+    @Override public boolean updateAudioActive() {
+        return Radio.on() || Announce.playing();
+    }
+
+    /** Opens About and updates there, as if someone had pressed it on the TV. Playing audio finishes first. */
+    boolean updateNow(boolean staging) {
+        if(!tv.miqat.companion.about.AboutUpdates.available(this))return false;
+        main.removeCallbacks(phoneUpdate);
+        phoneUpdate=()->{
+            if(!foreground)UpdateStatus.set(UpdateStatus.State.CANCELLED);
+            else if(updateAudioActive()) {
+                UpdateStatus.set(UpdateStatus.State.WAITING);
+                main.postDelayed(phoneUpdate,5000);
+            } else {
+                UpdateStatus.set(UpdateStatus.State.CHECKING);
+                updateReach=SystemClock.elapsedRealtime()+UPDATE_REACH_MS;
+                startActivity(new android.content.Intent(this,AboutActivity.class).putExtra(AboutActivity.PHONE_UPDATE,staging?"staging":"production")
+                    .addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK|android.content.Intent.FLAG_ACTIVITY_CLEAR_TOP));
+                MiqatDream.wake();
+            }
+        };
+        phoneUpdate.run();
+        return true;
     }
 
     @Override public boolean automaticUpdatesEnabled() {
@@ -126,12 +158,28 @@ public final class CompanionApplication extends Application implements Applicati
         return "";
     }
     @Override public void onActivityStarted(Activity activity){
-        started++;foreground=true;if(activity instanceof PairingActivity)pairingPages.add(activity);pairingPage=!pairingPages.isEmpty();
+        started++;if(activity instanceof PairingActivity)pairingPages.add(activity);pairingPage=!pairingPages.isEmpty();
+        visible();
+    }
+    /** The screensaver stops the page behind it, and a paired phone must still reach the TV. */
+    void dreaming(boolean on){
+        if(dreaming==on)return;
+        dreaming=on;
+        if(on)visible();else hidden();
+    }
+    private void visible(){
+        main.removeCallbacks(hide);
+        foreground=true;
         worker.execute(()->{try{initialize();refresh();}catch(Exception error){Log.w("MiqatCompanion","Companion task failed",error);unavailable(error);}});
     }
     @Override public void onActivityStopped(Activity activity){
         if(pairingPages.remove(activity)&&pairingPages.isEmpty()){pairingPage=false;cancel();}
-        if(--started==0){foreground=false;generation++;clearNotice();token="";if(pairing!=null)pairing.close();closeServer();}
+        started--;hidden();
+    }
+    private void hidden(){
+        if(started!=0 || dreaming)return;
+        if(UpdateStatus.running() && SystemClock.elapsedRealtime()<updateReach){main.postDelayed(hide,3000);return;}
+        foreground=false;generation++;clearNotice();token="";if(pairing!=null)pairing.close();closeServer();
     }
     @Override public void onActivityResumed(Activity activity){resumed=activity;}
     @Override public void onActivityPaused(Activity activity){if(resumed==activity){resumed=null;clearNotice();}}

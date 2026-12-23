@@ -61,56 +61,39 @@ final class AndroidTvUpdateFiles {
         }).start();
     }
 
-    void instructions(String channel) {
-        if ("production".equals(channel)) {
-            a.views.button(a.body, a.t("tv_queue_update"), this::queueUpdate).setTag("tv.update.queue");
-            if (!status.isEmpty()) {
-                TextView result = a.views.text(a.t(status), 15, a.accent);
-                result.setTag("tv.update.status");
-                a.body.addView(result);
-            }
-            TextView text = a.views.text(a.t("tv_manual_update_on_tv"), 16, a.ink);
-            text.setTag("tv.update.on-tv");
-            a.body.addView(text);
-        }
-        TextView usb = a.views.text(a.t("tv_manual_update_usb"), 15, a.muted);
-        usb.setTag("tv.update.usb");
-        a.body.addView(usb);
-    }
-
-    private void queueUpdate() {
-        LanTv target = a.real();
-        if (a.networkBusy || target == null || !target.phone.profile.equals("android")) return;
-        String grant = target.grantKey;
-        status = "";
-        a.networkMessage = "tv_queue_update";
-        a.network(() -> {
-            if (!grant.equals(target.grantKey)) throw new IOException("TV pairing changed");
-            return target.command("about.check-updates", "").getString("status");
-        }, result -> {
-            if (target != a.real() || !grant.equals(target.grantKey)) return;
-            status = switch (result) {
-                case "accepted" -> "tv_update_queued";
-                case "unavailable" -> "tv_queue_unavailable";
-                default -> "tv_update_interrupted";
-            };
-            a.render();
-        }, () -> {
-            if (target != a.real() || !grant.equals(target.grantKey)) return;
-            status = "tv_reopen_miqat";
-            a.render();
-        });
-    }
-
     void render(String channel) {
-        a.views.button(a.body, a.t("tv_public_download"), () -> download(channel)).setTag("tv.update.download");
+        a.views.button(a.body, a.t("tv_update_from_phone"), () -> install(channel)).setTag("tv.update.phone");
+        a.body.addView(a.views.text(a.t("tv_update_from_phone_info"), 13, a.muted));
+        a.body.addView(a.views.groupTitle(a.t("tv_update_other")));
         a.views.button(a.body, a.t("tv_local"), () -> choose(PICK_APK)).setTag("tv.update.local");
         if (selection != null && current()) {
-            a.body.addView(a.views.text("Miqat " + selection.getString("name"), 16, a.ink));
-            a.views.button(a.body, a.t("tv_manual_update_save"), () -> choose(SAVE_APK)).setTag("tv.update.save");
+            TextView chosen = a.views.text("Miqat \u2066" + selection.getString("name") + "\u2069", 16, a.ink);
+            chosen.setTag("tv.update.selected");
+            a.body.addView(chosen);
         }
-        if (a.networkBusy || !status.isEmpty() && !"production".equals(channel))
-            a.body.addView(a.views.text(a.t(a.networkBusy ? a.networkMessage : status), 15, a.accent));
+        a.views.button(a.body, a.t("tv_manual_update_save"), () -> save(channel)).setTag("tv.update.save");
+        TextView usb = a.views.text(a.t("tv_manual_update_usb"), 13, a.muted);
+        usb.setTag("tv.update.usb");
+        a.body.addView(usb);
+        if (a.networkBusy || !status.isEmpty()) {
+            TextView result = a.views.text(a.t(a.networkBusy ? a.networkMessage : status), 15, a.accent);
+            result.setTag("tv.update.file-status");
+            a.body.addView(result);
+        }
+    }
+
+    /** The chosen package, or else the newest release, goes to the TV over its debugging connection. */
+    private void install(String channel) {
+        LanTv target = a.real();
+        if (a.networkBusy || target == null) return;
+        Intent setup = TvUpdates.management(a, target).putExtra("update", true).putExtra("release-channel", channel);
+        if (selection != null && current()) setup.putExtra("update-package", selection);
+        a.startActivityForResult(setup, TvSetup.REQUEST_MANAGE_APPS);
+    }
+
+    private void save(String channel) {
+        if (selection != null && current()) choose(SAVE_APK);
+        else download(channel);
     }
 
     private boolean current() {
@@ -178,6 +161,7 @@ final class AndroidTvUpdateFiles {
             selectedFile = file;
             selection = file.save();
             a.render();
+            if (message.equals("tv_public_downloading")) choose(SAVE_APK);
         }, error -> {
             status = error instanceof PublicRelease.Unavailable ? "tv_public_unavailable" : failed;
             a.render();
@@ -194,7 +178,7 @@ final class AndroidTvUpdateFiles {
         CancellationSignal cancellation = new CancellationSignal();
         exportCancellation = cancellation;
         status = "";
-        a.networkMessage = "tv_manual_update_save";
+        a.networkMessage = "tv_manual_update_saving";
         a.network(() -> {
             ManualUpdatePackage file = cached == null ? ManualUpdatePackage.restore(a, selected) : cached;
             file.export(a, output, cancellation);
@@ -209,7 +193,6 @@ final class AndroidTvUpdateFiles {
     }
 
     void interrupted() {
-        if ("tv_queue_update".equals(a.networkMessage)) status = "tv_update_interrupted";
         if (exportCancellation != null) status = "tv_manual_update_save_failed";
         cancelExport();
         if ("tv_public_downloading".equals(a.networkMessage)) status = "tv_public_cancelled";
