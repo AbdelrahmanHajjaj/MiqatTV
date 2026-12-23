@@ -33,6 +33,7 @@ public final class AboutUpdates {
     private static Labels progressLabels;
     private static Result progressUpdate;
     private static long visitCheckStarted;
+    private static WeakReference<Activity> visitor = new WeakReference<>(null);
 
     public record Labels(String title, String checking, String current, String available,
                          String failed, String install, String downloading, String verifying,
@@ -128,8 +129,13 @@ public final class AboutUpdates {
     /** With automatic updates on, opening Miqat also looks for a release, at most once per check interval. */
     private static void offerOnVisit(Activity activity, AlertDialog.Builder builder, boolean rtl, Labels labels) {
         long started = SystemClock.elapsedRealtime();
-        if (visitCheckStarted != 0 && started - visitCheckStarted < VISIT_RETRY_MS || !UpdateJob.visitCheckDue(activity)) return;
+        Activity last = visitor.get();
+        // A page that has closed, as when the phone turns, never hears its answer.
+        boolean waiting = last != null && !last.isDestroyed()
+                && visitCheckStarted != 0 && started - visitCheckStarted < VISIT_RETRY_MS;
+        if (waiting || !UpdateJob.visitCheckDue(activity)) return;
         visitCheckStarted = started;
+        visitor = new WeakReference<>(activity);
         check(activity, (found, installed) -> {
             if (found == null) return;
             visitCheckStarted = 0;
