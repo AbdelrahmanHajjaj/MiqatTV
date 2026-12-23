@@ -130,6 +130,7 @@ public final class AboutUpdates {
         if (visitCheckStarted != 0 && started - visitCheckStarted < 3 * TIMEOUT_MS || !UpdateJob.visitCheckDue(activity)) return;
         visitCheckStarted = started;
         check(activity, (found, installed) -> {
+            visitCheckStarted = 0;
             // Another window, such as a dialog or the Adhan, is in front. The next visit looks again.
             if (found == null || !activity.hasWindowFocus()) return;
             UpdateJob.visitChecked(activity);
