@@ -1725,7 +1725,10 @@ final class UiContractDeviceCheck {
                 default -> throw new AssertionError("Unexpected default for " + id);
             };
         };
-        check(value.equals(expected.optString("default")), "Wrong fresh default for " + id + ": " + value);
+        // TVs with little memory start with Reduce motion on.
+        String fresh = id.equals("appearance.reduce-motion") && tv.miqat.ui.LightGraphics.on(settings)
+                ? "true" : expected.optString("default");
+        check(value.equals(fresh), "Wrong fresh default for " + id + ": " + value);
     }
 
     static JSONObject layout(Instrumentation test) throws Exception {
