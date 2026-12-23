@@ -3,7 +3,7 @@
 
 ## Unreleased
 
-Nothing yet.
+- The time and date on the Android phone clock screen are easier to read, especially in the morning.
 
 ## v0.9.1
 
