@@ -377,7 +377,7 @@ final class PhoneHome {
         TextView text = a.views.text(sacred.toString(), 19, a.accent);
         text.setTag("phone.verse");
         text.setTypeface(a.getResources().getFont(R.font.amiri_bold));
-        text.setTextLocale(new Locale("ar"));
+        text.setTextLocale(Locale.forLanguageTag("ar"));
         text.setTextDirection(View.TEXT_DIRECTION_RTL);
         text.setTextAlignment(View.TEXT_ALIGNMENT_CENTER);
         text.setGravity(Gravity.CENTER);

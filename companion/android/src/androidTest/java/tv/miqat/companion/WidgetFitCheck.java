@@ -44,7 +44,7 @@ final class WidgetFitCheck {
                 for (float font : new float[] {1f, 1.5f}) {
                     Configuration config = new Configuration(c.getResources().getConfiguration());
                     config.fontScale = font;
-                    config.setLocale(new Locale(lang));
+                    config.setLocale(Locale.forLanguageTag(lang));
                     Context scaled = c.createConfigurationContext(config);
                     for (WidgetType type : WidgetType.values()) for (int percent : new int[] {100, 120}) {
                         List<Bitmap> shots = new ArrayList<>();

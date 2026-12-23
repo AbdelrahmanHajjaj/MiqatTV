@@ -42,7 +42,7 @@ public final class ScanActivity extends Activity implements SurfaceHolder.Callba
             int ink=getColor(R.color.companion_gold_400),ground=getColor(R.color.companion_lapis_900);
             cameraFailed=catalog.label(catalog.data.getJSONObject("text").getJSONObject("camera_failed"),ar);
             detected=catalog.label(catalog.data.getJSONObject("text").getJSONObject("scan_detected"),ar);otherCode=catalog.label(catalog.data.getJSONObject("text").getJSONObject("scan_other"),ar);
-            getWindow().setStatusBarColor(ground);getWindow().setNavigationBarColor(ground);
+            SystemBars.paint(getWindow(),ground,ground);
             root=new FrameLayout(this);root.setBackgroundColor(ground);root.setLayoutDirection(ar?android.view.View.LAYOUT_DIRECTION_RTL:android.view.View.LAYOUT_DIRECTION_LTR);
             preview=new SurfaceView(this);preview.getHolder().addCallback(this);root.addView(preview,new FrameLayout.LayoutParams(-1,-1,Gravity.CENTER));
             android.view.View guide=new Guide(this,ink,ground);guide.setTag("scan.frame");guide.setImportantForAccessibility(android.view.View.IMPORTANT_FOR_ACCESSIBILITY_NO);root.addView(guide,new FrameLayout.LayoutParams(-1,-1));

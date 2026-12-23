@@ -23,6 +23,7 @@ android {
     defaultConfig {
         applicationId 'tv.miqat.home'
         minSdk 26
+        // From 35, Android refuses audio focus to spoken reminders over another app without a foreground service.
         targetSdk 34
         versionCode((providers.environmentVariable('MIQAT_RELEASE_CODE').getOrElse('') ?: '16').toInteger())
         versionName(providers.environmentVariable('MIQAT_RELEASE_VERSION').getOrElse('') ?: '0.7.5')

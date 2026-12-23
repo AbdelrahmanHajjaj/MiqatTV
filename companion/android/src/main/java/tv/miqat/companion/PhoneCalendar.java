@@ -54,7 +54,7 @@ final class PhoneCalendar {
         IslamicCalendar date =
                 new IslamicCalendar(
                         android.icu.util.TimeZone.getTimeZone(settings.zone().getID()),
-                        new Locale(ar ? "ar" : "en"));
+                        Locale.forLanguageTag(ar ? "ar" : "en"));
         date.setCalculationType(IslamicCalendar.CalculationType.ISLAMIC_UMALQURA);
         date.setTimeInMillis(stamp);
         date.set(android.icu.util.Calendar.HOUR_OF_DAY, 12);

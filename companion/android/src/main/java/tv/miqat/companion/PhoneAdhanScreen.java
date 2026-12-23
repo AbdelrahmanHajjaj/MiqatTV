@@ -126,8 +126,7 @@ public final class PhoneAdhanScreen extends Activity {
             ground = Color.parseColor(colors.getString("lapis-900"));
             ink = Color.parseColor(colors.getString("plaster-100"));
             accent = Color.parseColor(colors.getString("gold-400"));
-            getWindow().setStatusBarColor(ground);
-            getWindow().setNavigationBarColor(ground);
+            SystemBars.paint(getWindow(), ground, ground);
             LinearLayout shell = new LinearLayout(this);
             shell.setOrientation(LinearLayout.VERTICAL);
             shell.setBackground(PhoneMediaArtwork.adhanScreen(this, settings, prayer));

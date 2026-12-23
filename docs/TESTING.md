@@ -43,7 +43,7 @@ power and live-network results separate from emulator and browser evidence.
 
 ## Setup
 
-Run from the repository root with JDK 17 and Node 24. Android needs SDK 34 and
+Run from the repository root with JDK 17 and Node 24. Android needs SDK 34, SDK 36 and
 Build Tools 35.0.0. Set `ANDROID_HOME` to the SDK path for checks that use Build
 Tools. On Windows use `gradlew.bat`, `npm.cmd` and `python` in place of `./gradlew`,
 `npm` and `python3`, and use `$env:ANDROID_HOME` in PowerShell.

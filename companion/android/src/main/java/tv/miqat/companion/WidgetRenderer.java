@@ -170,7 +170,7 @@ final class WidgetRenderer {
         settings = PhoneStore.read(context).tone(light);
         data = PhoneData.get(context);
         ar = PhoneAlarms.arabic(context);
-        locale = new Locale(ar ? "ar" : "en");
+        locale = Locale.forLanguageTag(ar ? "ar" : "en");
         String digits = settings.value("display.digits");
         eastern = digits.equals("eastern") || digits.equals("auto") && ar;
         JSONObject palette = options.theme.equals("app") ? settings.colors() : settings.colors(options.theme);

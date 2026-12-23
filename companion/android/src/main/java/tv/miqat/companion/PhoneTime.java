@@ -30,7 +30,7 @@ final class PhoneTime {
         android.icu.util.IslamicCalendar calendar =
                 new android.icu.util.IslamicCalendar(
                         android.icu.util.TimeZone.getTimeZone(settings.zone().getID()),
-                        new Locale(ar ? "ar" : "en"));
+                        Locale.forLanguageTag(ar ? "ar" : "en"));
         calendar.setCalculationType(
                 android.icu.util.IslamicCalendar.CalculationType.ISLAMIC_UMALQURA);
         calendar.setTimeInMillis(stamp);
@@ -46,7 +46,7 @@ final class PhoneTime {
 
     static String at(Context context, PhoneStore settings, double stamp, boolean ar) {
         String time =
-                formatter(context, settings, new Locale(ar ? "ar" : "en")).format(new Date((long) stamp));
+                formatter(context, settings, Locale.forLanguageTag(ar ? "ar" : "en")).format(new Date((long) stamp));
         String mode = settings.value("display.digits");
         return tv.miqat.core.DisplayText.INSTANCE.digits(
                 time, mode.equals("eastern") || mode.equals("auto") && ar);

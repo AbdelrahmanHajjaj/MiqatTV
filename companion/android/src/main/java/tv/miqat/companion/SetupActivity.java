@@ -61,8 +61,8 @@ public final class SetupActivity extends tv.miqat.installer.MainActivity {
             Log.w(TAG, "Appearance preferences invalid", invalidPreferences);
         }
         super.onCreate(state);
-        int ground = getWindow().getStatusBarColor();
-        MainActivity.systemBars(getWindow(), ground, ground);
+        int ground = createPalette().ground;
+        SystemBars.paint(getWindow(), ground, ground);
     }
 
     @Override protected tv.miqat.installer.InstallerPalette createPalette() {
