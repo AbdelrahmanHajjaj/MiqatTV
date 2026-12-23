@@ -135,9 +135,14 @@ public final class AboutUpdates {
             visitCheckStarted = 0;
             // Another window, such as a dialog or the Adhan, is in front. The next visit looks again.
             if (!activity.hasWindowFocus()) return;
-            UpdateJob.visitChecked(activity);
-            if (found.code() <= installed || UpdateConfirmation.installing(activity) != null) return;
-            offer(activity, dialog(builder, rtl, labels, labels.available()), found, labels);
+            if (found.code() <= installed || UpdateConfirmation.installing(activity) != null) {
+                UpdateJob.visitChecked(activity);
+                return;
+            }
+            AlertDialog dialog = dialog(builder, rtl, labels, labels.available());
+            // Only an answer counts: turning the phone closes the window without one, and the offer returns.
+            dialog.setOnDismissListener(ignored -> UpdateJob.visitChecked(activity));
+            offer(activity, dialog, found, labels);
         });
     }
 
