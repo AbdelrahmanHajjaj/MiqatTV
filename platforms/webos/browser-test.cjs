@@ -278,6 +278,18 @@ const server = http.createServer((req, res) => {
       sessionStorage.setItem('exercise-input', 'true');
       sessionStorage.setItem('full-input-inventory', 'true');
     });
+    await page.addInitScript(() => {
+      const engine = sessionStorage.getItem('fixture-engine');
+      if (engine) Object.defineProperty(navigator, 'userAgent', {get: () => engine});
+    });
+    for (const [engine, moves] of [['Mozilla/5.0 (Web0S) AppleWebKit/538.2 Safari/538.2', 'false'],
+      ['Mozilla/5.0 (Web0S) AppleWebKit/537.36 Chrome/38.0.2125.122', 'false'], ['Mozilla/5.0 (Web0S) AppleWebKit/537.36 Chrome/53.0.2785.34', 'true']]) {
+      await page.evaluate(value => sessionStorage.setItem('fixture-engine', value), engine);
+      await page.reload(); await inputRestored();
+      for (const name of ['data-sky-motion', 'data-prayer-glow'])
+        assert.equal(await page.locator('#stage').getAttribute(name), moves, name + ' on ' + engine);
+    }
+    await page.evaluate(() => sessionStorage.removeItem('fixture-engine'));
     await page.reload();
     await inputRestored();
     const beforeSpacing = await page.evaluate(() => localStorage.getItem('fixture'));
@@ -2854,7 +2866,7 @@ const server = http.createServer((req, res) => {
       assert.equal(await svg.locator('pattern, image').count(), 0, 'old WebKit preview must not clip controls through an SVG image paint server');
       assert.match(await landscape.evaluate(el => getComputedStyle(el).backgroundImage), /eight_point_stars/, 'preview retains the selected CSS pattern');
       assert.match(await landscape.evaluate(el => getComputedStyle(el).backgroundImage), /forest-eight_point_stars/, 'draft theme chooses the matching tinted mask');
-      assert.equal(await svg.evaluate(el => getComputedStyle(el).backgroundSize), '100% 100%', 'preview shows the complete composition');
+      assert.match(await svg.evaluate(el => getComputedStyle(el).backgroundSize), /^100% 100%(, 100% 100%)*$/, 'every layer of the preview shows the complete composition');
       assert.deepEqual(await svg.locator('rect').evaluateAll(nodes => nodes.flatMap(el => {
         const box = el.getBBox();
         return box.x < 0 || box.y < 0 || box.x + box.width > 1920 || box.y + box.height > 1080 ? [el.outerHTML] : [];

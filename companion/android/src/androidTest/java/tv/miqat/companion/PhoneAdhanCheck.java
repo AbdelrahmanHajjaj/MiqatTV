@@ -85,6 +85,7 @@ final class PhoneAdhanCheck {
         PhoneRuntimeCheck.shell(test, "cmd statusbar expand-notifications");
         try {
             PhonePresentationCheck.expandNotification(test, title);
+            LiveUiCheck.until(()->{android.view.accessibility.AccessibilityNodeInfo open=PhonePresentationCheck.notificationText(test,expected);if(open==null)return false;open.recycle();return true;});
             PhoneUiCheck.capture(test,c,"adhan-notification-actions",true);
             android.view.accessibility.AccessibilityNodeInfo label=PhonePresentationCheck.notificationText(test,expected);
             check(label!=null,"Playing recording label is not visible");label.recycle();

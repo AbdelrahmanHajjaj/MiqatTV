@@ -45,21 +45,27 @@ final class PhonePresentationCheck {
         return null;
     }
     static void expandNotification(Instrumentation test,String title) throws Exception {
-        LiveUiCheck.until(()->{AccessibilityNodeInfo node=notificationText(test,title);if(node==null)return false;node.recycle();return true;});
-        AccessibilityNodeInfo row=notificationText(test,title);
-        try {
-            while(row!=null && !String.valueOf(row.getViewIdResourceName()).endsWith("/expandableNotificationRow")) {
-                AccessibilityNodeInfo parent=row.getParent();row.recycle();row=parent;
-            }
-            check(row!=null,"Notification row is missing");
-            AccessibilityNodeInfo button=find(row,"android:id/expand_button",true);
-            check(button!=null,"Notification expansion control is missing");
+        // The shade binds its rows while it slides open, so look again until the row has its control.
+        String[] missing={"Notification title is missing"};
+        LiveUiCheck.until(()->{
+            AccessibilityNodeInfo row=notificationText(test,title);
             try {
-                CharSequence state=button.getContentDescription();
-                if(state!=null && "Expand".contentEquals(state))check(button.performAction(AccessibilityNodeInfo.ACTION_CLICK),"Notification cannot expand");
-                else check(state!=null && "Collapse".contentEquals(state),"Unknown notification expansion state: "+state);
-            } finally {button.recycle();}
-        } finally {if(row!=null)row.recycle();}
+                while(row!=null && !String.valueOf(row.getViewIdResourceName()).endsWith("/expandableNotificationRow")) {
+                    AccessibilityNodeInfo parent=row.getParent();row.recycle();row=parent;
+                }
+                if(row==null)return false;
+                missing[0]="Notification expansion control is missing";
+                AccessibilityNodeInfo button=find(row,"android:id/expand_button",true);
+                if(button==null)return false;
+                try {
+                    CharSequence state=button.getContentDescription();
+                    if(state!=null && "Collapse".contentEquals(state))return true;
+                    check(state!=null && "Expand".contentEquals(state),"Unknown notification expansion state: "+state);
+                    missing[0]="Notification cannot expand";
+                    return button.performAction(AccessibilityNodeInfo.ACTION_CLICK);
+                } finally {button.recycle();}
+            } finally {if(row!=null)row.recycle();}
+        },()->missing[0]);
     }
     private static Bitmap wave(Instrumentation test, MainActivity a) {
         Bitmap[] frame = {null};

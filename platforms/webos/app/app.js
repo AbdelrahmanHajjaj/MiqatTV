@@ -28,6 +28,8 @@
   var rotationChoices = appearanceRotation.choices(D.themes, D.backgrounds);
   var prayerRules = window['tv.miqat:core'].tv.miqat.core.PrayerRules;
   var tv = typeof window.PalmServiceBridge !== 'undefined';
+  // TVs up to webOS 3 keep a still sky: their engine is either pre-Chrome WebKit or Chrome 38.
+  var engine = /Chrome\/(\d+)/.exec(window.navigator ? window.navigator.userAgent : ''), olderTv = tv && (!engine || Number(engine[1]) < 53);
   var prefs = A.prefs(), startup = false, loaded = false, busy = false;
   var systemFormats = {language: displayText.language('system', ''), clock: displayText.clock('system', '', ''), fallback: true};
   var systemFormatBridge = null, systemFormatTimer = null, pendingSystemFormats = null;
@@ -1071,8 +1073,8 @@
     var look = currentLook(view === 'home'), stage = document.getElementById('stage');
     paintTheme(look);
         stage.setAttribute('data-layout', prefs.homeLayout); stage.setAttribute('data-side', prefs.archSide);
-    stage.setAttribute('data-sky-motion', String(prefs.skyMotion));
-    stage.setAttribute('data-prayer-glow', String(prefs.prayerGlow));
+    stage.setAttribute('data-sky-motion', String(prefs.skyMotion && !olderTv));
+    stage.setAttribute('data-prayer-glow', String(prefs.prayerGlow && !olderTv));
     stage.setAttribute('data-reduce-motion', String(prefs.reduceMotion));
     var background = backgroundMode(look.theme, look.background, look.preset);
     stage.setAttribute('data-pattern', background); stage.setAttribute('data-prayers', prefs.prayerMode);
