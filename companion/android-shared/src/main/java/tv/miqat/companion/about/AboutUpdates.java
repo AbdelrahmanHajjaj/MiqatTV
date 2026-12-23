@@ -28,6 +28,7 @@ public final class AboutUpdates {
     private static final String DOWNLOAD = "https://github.com/AbdelrahmanHajjaj/MiqatTV/releases/download/";
     private static final int MAX_BYTES = 4096;
     private static final int TIMEOUT_MS = 5000;
+    private static final int VISIT_RETRY_MS = 10 * 60_000;
     private static WeakReference<AlertDialog> progressDialog = new WeakReference<>(null);
     private static Labels progressLabels;
     private static Result progressUpdate;
@@ -127,12 +128,13 @@ public final class AboutUpdates {
     /** With automatic updates on, opening Miqat also looks for a release, at most once per check interval. */
     private static void offerOnVisit(Activity activity, AlertDialog.Builder builder, boolean rtl, Labels labels) {
         long started = SystemClock.elapsedRealtime();
-        if (visitCheckStarted != 0 && started - visitCheckStarted < 3 * TIMEOUT_MS || !UpdateJob.visitCheckDue(activity)) return;
+        if (visitCheckStarted != 0 && started - visitCheckStarted < VISIT_RETRY_MS || !UpdateJob.visitCheckDue(activity)) return;
         visitCheckStarted = started;
         check(activity, (found, installed) -> {
+            if (found == null) return;
             visitCheckStarted = 0;
             // Another window, such as a dialog or the Adhan, is in front. The next visit looks again.
-            if (found == null || !activity.hasWindowFocus()) return;
+            if (!activity.hasWindowFocus()) return;
             UpdateJob.visitChecked(activity);
             if (found.code() <= installed || UpdateConfirmation.installing(activity) != null) return;
             offer(activity, dialog(builder, rtl, labels, labels.available()), found, labels);

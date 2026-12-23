@@ -1,4 +1,6 @@
 ---
+import { createHash } from 'node:crypto';
+import { readFileSync } from 'node:fs';
 import '../styles/product.css';
 import ProductShowcase from '../components/ProductShowcase.astro';
 import { REPO, BASE, href, type Page } from '../lib/site';
@@ -11,7 +13,9 @@ const ar = lang === 'ar';
 const other: Lang = ar ? 'en' : 'ar';
 const abs = (path: string) => new URL(path, Astro.site!).href;
 const canonical = abs(href(page.slug, lang));
-const ogImage = abs(`${BASE}branding/product-${lang}.png`);
+// Apps keep a shared picture for as long as its address stays the same.
+const card = `branding/product-${lang}.png`;
+const ogImage = abs(`${BASE}${card}?v=${createHash('sha256').update(readFileSync(`public/${card}`)).digest('hex').slice(0, 8)}`);
 const name = ar ? 'ميقات' : 'Miqat';
 const L = ar ? {
   phone: 'الهاتف', tv: 'التلفاز', install: 'تنزيل ميقات', source: 'المصدر على GitHub',
