@@ -207,6 +207,7 @@ final class CompanionSettings implements PairingRoutes.Settings {
         if(id.equals("display.size"))return String.valueOf(Prefs.uiScale(app));
         if(id.equals("appearance.sky-motion"))return String.valueOf(Prefs.of(app).getBoolean("sky_motion",true));
         if(id.equals("appearance.prayer-glow"))return String.valueOf(Prefs.of(app).getBoolean("prayer_glow",true));
+        if(id.equals("appearance.reduce-motion"))return String.valueOf(Appearance.reduced(app));
         if(id.equals("reminders.spoken"))return String.valueOf(Prefs.remindVoice(app));
         if(id.equals("reminders.close"))return String.valueOf(Prefs.callCloseMinutes(app));
         if(id.equals("reminders.volume"))return String.valueOf(Prefs.adhanVolume(app));

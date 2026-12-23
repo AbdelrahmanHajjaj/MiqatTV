@@ -420,9 +420,9 @@ final class PhoneSizeCheck {
                 View tile = a.body.findViewWithTag("phone.appearance.background.option.daylight");
                 visible(tile, "Daylight background tile clipped at " + size);
                 tile.performClick();
-                visible(a.getWindow().getDecorView().findViewWithTag("phone.appearance.apply"),
-                        "Appearance Apply clipped at " + size);
             });
+            PhoneUiCheck.on(test, () -> visible(a.getWindow().getDecorView().findViewWithTag("phone.appearance.apply"),
+                    "Appearance Apply clipped at " + size));
             PhoneUiCheck.capture(
                     test, a, (a.ar ? "ar" : "en") + "-journey-background-" + size, capture);
             PhoneUiCheck.on(

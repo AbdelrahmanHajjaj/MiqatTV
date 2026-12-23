@@ -57,7 +57,7 @@ final class HomeSky {
             for (int i = 0; i < STARS.length; i++) {
                 float[] star = STARS[i];
                 if (dusk && i % 3 != 0) continue;
-                View view = new View(frame.getContext());
+                View view = new Flat(frame.getContext());
                 view.setBackground(new Star());
                 view.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
                 int size = Math.round(star[2] * density);
@@ -87,7 +87,7 @@ final class HomeSky {
     }
 
     private static View layer(FrameLayout frame, Drawable drawable) {
-        View view = new View(frame.getContext());
+        View view = new Flat(frame.getContext());
         view.setBackground(drawable);
         view.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
         frame.addView(view, frame.getChildCount() - 1, new FrameLayout.LayoutParams(-1, -1));
@@ -114,6 +114,12 @@ final class HomeSky {
         animator.setInterpolator(new AccelerateDecelerateInterpolator());
         animators.add(animator);
         animator.start();
+    }
+
+    /** Fades its own paint, so Android needs no screen-sized buffer to blend the layer. */
+    private static final class Flat extends View {
+        Flat(android.content.Context context) { super(context); }
+        @Override public boolean hasOverlappingRendering() { return false; }
     }
 
     private abstract static class Layer extends Drawable {

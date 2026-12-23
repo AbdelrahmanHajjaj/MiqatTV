@@ -79,7 +79,8 @@ final class Appearance {
     static int tint(int color, Map<Integer, Integer> colors) {
         return (color & 0xff000000) | (colors.getOrDefault(color | 0xff000000, color) & 0xffffff);
     }
-    static boolean reduced(Context c) { return Prefs.of(c).getBoolean("reduce_motion", false); }
+    /** Starts on for TVs with little memory; the viewer's own choice always wins. */
+    static boolean reduced(Context c) { return Prefs.of(c).getBoolean("reduce_motion", tv.miqat.ui.LightGraphics.on(c)); }
 
     static int cycleMinutes(Context c) { return AppearanceCycle.minutes(Prefs.of(c).getInt("appearance_cycle", 0)); }
 
@@ -228,11 +229,11 @@ final class Appearance {
     }
 
     private static Bitmap scene(Context c, Style style, int width, int height) {
-        Bitmap next = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888);
+        Bitmap next = Bitmap.createBitmap(width, height, tv.miqat.ui.LightGraphics.format());
         Canvas canvas = new Canvas(next);
         // Keep the artwork's 480x270 coordinates, rasterising edges at the destination size.
         canvas.scale(width / Tokens.BACKGROUND_PREVIEW_WIDTH, height / Tokens.BACKGROUND_PREVIEW_HEIGHT);
-        Paint p = new Paint(Paint.ANTI_ALIAS_FLAG);
+        Paint p = new Paint(Paint.ANTI_ALIAS_FLAG | Paint.DITHER_FLAG);
         if (Arrays.asList(ThemeCatalog.SCENES).contains(style.mode)) {
             BitmapFactory.Options options = new BitmapFactory.Options();
             options.inSampleSize = 1;

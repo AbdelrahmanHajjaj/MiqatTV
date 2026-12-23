@@ -1,5 +1,6 @@
 package tv.miqat.ui;
 
+import android.graphics.Bitmap;
 import android.graphics.Canvas;
 import android.graphics.Color;
 import android.graphics.ColorFilter;
@@ -19,7 +20,7 @@ import android.widget.FrameLayout;
 public final class Stillwater extends Drawable {
     private static final int[] SKY = {0xff4a577d, 0, 0xfff9ce61, 0xff33737b, 0xff874862, 0xff182953};
     private static final int[] LIGHT = {0xffffb897, 0, 0xfffff2a0, 0xffedc28c, 0xffff995a, 0xff645687};
-    private final Paint brush = new Paint(Paint.ANTI_ALIAS_FLAG);
+    private final Paint brush = new Paint(Paint.ANTI_ALIAS_FLAG | Paint.DITHER_FLAG);
     private static final Path DOME = new Path(), TOWER = new Path();
     static {
         SignatureShape.dome(DOME);
@@ -31,6 +32,7 @@ public final class Stillwater extends Drawable {
     private LinearGradient gradient;
     private final boolean light;
     private int prayer = -1;
+    private Bitmap painted;
 
     public Stillwater(int ground, int hill, int gold, int next) {
         this.ground = ground;
@@ -57,6 +59,7 @@ public final class Stillwater extends Drawable {
     public void setPrayer(int next) {
         if (next < 0 || next >= SKY.length || next == 1 || next == prayer) return;
         prayer = next;
+        painted = null;
         boolean noon = next == 2;
         if (light) {
             // Misty daylight: the prayer tints the sky while text over it stays dark.
@@ -85,6 +88,16 @@ public final class Stillwater extends Drawable {
     @Override public void draw(Canvas canvas) {
         Rect b = getBounds();
         if (gradient == null || b.isEmpty()) return;
+        if (!canvas.isHardwareAccelerated()) { paint(canvas, b); return; }
+        // Large outlines are costly to redraw under an animation, so the GPU reuses one finished image.
+        if (painted == null || painted.getWidth() != b.width() || painted.getHeight() != b.height()) {
+            painted = Bitmap.createBitmap(b.width(), b.height(), LightGraphics.format());
+            paint(new Canvas(painted), new Rect(0, 0, b.width(), b.height()));
+        }
+        canvas.drawBitmap(painted, b.left, b.top, null);
+    }
+
+    private void paint(Canvas canvas, Rect b) {
         int save = canvas.save();
         canvas.clipRect(b);
         canvas.translate(b.left, b.top);

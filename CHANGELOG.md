@@ -19,6 +19,7 @@ Nothing yet.
 - Android widgets adapt to any size: text grows, and the day becomes a list, two columns or a row.
 - Miqat Phone no longer requests phone or storage access, which it never used.
 - On Android TV, the Quran verse on Home shows every mark in full.
+- Phones and Android TVs with about 2 GB of memory or less use a still sky and lighter graphics. On Android TV, you can turn motion back on in Appearance. Older LG TVs keep a still sky too.
 
 ## v0.8.1
 

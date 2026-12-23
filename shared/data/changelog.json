@@ -14,7 +14,8 @@
       {"en": "Swipe through larger theme previews in Appearance and see each one on the whole page before you apply it. Build your own theme with colour swatches and sliders; text always stays readable.", "ar": "تصفّح معاينات أكبر للسمات في المظهر وشاهد كل سمة على الصفحة كاملة قبل تطبيقها. أنشئ سمتك الخاصة بعيّنات الألوان وأشرطة التمرير، ويبقى النص واضحًا دائمًا."},
       {"en": "Android widgets adapt to any size: text grows, and the day becomes a list, two columns or a row.", "ar": "أدوات أندرويد تتكيّف مع أي حجم: يكبر النص، وتظهر مواقيت اليوم قائمةً أو عمودين أو صفًا."},
       {"en": "Miqat Phone no longer requests phone or storage access, which it never used.", "ar": "لم يعد تطبيق الهاتف يطلب إذن الهاتف أو التخزين، إذ لم يكن يستخدمهما."},
-      {"en": "On Android TV, the Quran verse on Home shows every mark in full.", "ar": "على تلفاز أندرويد، تظهر الآية في الشاشة الرئيسية بتشكيلها كاملًا."}
+      {"en": "On Android TV, the Quran verse on Home shows every mark in full.", "ar": "على تلفاز أندرويد، تظهر الآية في الشاشة الرئيسية بتشكيلها كاملًا."},
+      {"en": "Phones and Android TVs with about 2 GB of memory or less use a still sky and lighter graphics. On Android TV, you can turn motion back on in Appearance. Older LG TVs keep a still sky too.", "ar": "تستخدم الهواتف وأجهزة تلفاز أندرويد ذات ذاكرة 2 غيغابايت تقريبًا أو أقل سماءً ثابتة ورسومات أخف. ويمكنك إعادة تشغيل الحركة على تلفاز أندرويد من المظهر. وتبقى السماء ثابتة أيضًا على أجهزة LG القديمة."}
     ]},
     {"version": "0.8.1", "changes": [
       {"en": "Fixed a blank TV tab on Android phones when only one TV was paired. A TV alone in the last row now appears too.",
