@@ -187,7 +187,7 @@ final class PhoneUi {
     }
 
     Locale locale() {
-        return new Locale(a.ar ? "ar" : "en");
+        return Locale.forLanguageTag(a.ar ? "ar" : "en");
     }
 
     String time(double stamp) {
@@ -947,6 +947,7 @@ final class PhoneUi {
             button.setAccessibilityDelegate(
                     new View.AccessibilityDelegate() {
                         @Override
+                        @SuppressWarnings("deprecation") // The replacement needs Android 16.
                         public void onInitializeAccessibilityNodeInfo(
                                 View v, android.view.accessibility.AccessibilityNodeInfo info) {
                             super.onInitializeAccessibilityNodeInfo(v, info);

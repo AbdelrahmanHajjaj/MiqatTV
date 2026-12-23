@@ -28,7 +28,7 @@
   var rotationChoices = appearanceRotation.choices(D.themes, D.backgrounds);
   var prayerRules = window['tv.miqat:core'].tv.miqat.core.PrayerRules;
   var tv = typeof window.PalmServiceBridge !== 'undefined';
-  // TVs up to webOS 3 keep a still sky: their engine is either pre-Chrome WebKit or Chrome 38.
+  // TVs up to webOS 3 start with a still sky: their engine is either pre-Chrome WebKit or Chrome 38.
   var engine = /Chrome\/(\d+)/.exec(window.navigator ? window.navigator.userAgent : ''), olderTv = tv && (!engine || Number(engine[1]) < 53);
   var prefs = A.prefs(), startup = false, loaded = false, busy = false;
   var systemFormats = {language: displayText.language('system', ''), clock: displayText.clock('system', '', ''), fallback: true};
@@ -1073,8 +1073,8 @@
     var look = currentLook(view === 'home'), stage = document.getElementById('stage');
     paintTheme(look);
         stage.setAttribute('data-layout', prefs.homeLayout); stage.setAttribute('data-side', prefs.archSide);
-    stage.setAttribute('data-sky-motion', String(prefs.skyMotion && !olderTv));
-    stage.setAttribute('data-prayer-glow', String(prefs.prayerGlow && !olderTv));
+    stage.setAttribute('data-sky-motion', String(prefs.skyMotion));
+    stage.setAttribute('data-prayer-glow', String(prefs.prayerGlow));
     stage.setAttribute('data-reduce-motion', String(prefs.reduceMotion));
     var background = backgroundMode(look.theme, look.background, look.preset);
     stage.setAttribute('data-pattern', background); stage.setAttribute('data-prayers', prefs.prayerMode);
@@ -2368,6 +2368,22 @@
   }
   window.addEventListener('resize', scale); scale();
   if (!tv) { document.getElementById('preview').style.display = 'block'; }
+  // Saved once as ordinary choices, so the switches and paired phones show what this TV does.
+  function stillOlderTv() {
+    var mark = 'miqat-older-tv-still';
+    try {
+      if (!olderTv || localStorage.getItem(mark)) { return; }
+      if (!prefs.skyMotion && !prefs.prayerGlow) { localStorage.setItem(mark, '1'); return; }
+    } catch (error) { console.warn('Motion default unavailable', error); return; }
+    var next = A.prefs(prefs); next.skyMotion = next.prayerGlow = false; busy = true;
+    request('savePrefs', {expected: prefs, prefs: next}, function (reply) {
+      busy = false;
+      if (!reply.returnValue) { return; }
+      localStorage.setItem(mark, '1'); setPrefs(A.prefs(reply.prefs));
+      var stage = document.getElementById('stage');
+      stage.setAttribute('data-sky-motion', String(prefs.skyMotion)); stage.setAttribute('data-prayer-glow', String(prefs.prayerGlow));
+    });
+  }
   function load(retry) {
     request('status', {}, function (reply) {
       if (!reply.returnValue) {
@@ -2376,6 +2392,7 @@
       }
       try { setPrefs(A.prefs(reply.state.prefs)); } catch (error) { console.warn('Saved settings unreadable', error && error.message); show('home'); notify(t('تعذر قراءة الإعدادات المحفوظة.', 'Saved settings could not be read.'), error.message); return; }
       startup = !!(reply.state.startup && reply.state.startup.enabled); loaded = true;
+      stillOlderTv();
       refreshSystemFormats();
       if (!reply.state.startup) {
         request('setStartup', {enabled: true}, function (result) {

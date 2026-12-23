@@ -241,7 +241,7 @@ final class WidgetHostCheck {
                 PhoneUiCheck.check(((TextView) views[1].findViewById(R.id.widget_title)).getText().toString().contains(hijri),
                         "Default Hijri date is missing from the actual hosted widget");
                 java.text.SimpleDateFormat date = new java.text.SimpleDateFormat(
-                        "EEE d MMM", new java.util.Locale(a.ar ? "ar" : "en"));
+                        "EEE d MMM", java.util.Locale.forLanguageTag(a.ar ? "ar" : "en"));
                 date.setTimeZone(original.zone());
                 String gregorian = a.phoneUi.digits(date.format(new java.util.Date()));
                 PhoneUiCheck.check(((TextView) views[0].findViewById(R.id.widget_title))
@@ -715,7 +715,7 @@ final class WidgetHostCheck {
             android.content.Context context = a.getApplicationContext().createConfigurationContext(config);
             PhoneStore settings = PhoneStore.read(context);
             boolean ar = PhoneAlarms.arabic(context);
-            java.util.Locale locale = new java.util.Locale(ar ? "ar" : "en");
+            java.util.Locale locale = java.util.Locale.forLanguageTag(ar ? "ar" : "en");
             java.text.SimpleDateFormat date = new java.text.SimpleDateFormat("EEE d MMM", locale);
             date.setTimeZone(settings.zone());
             long now = System.currentTimeMillis();

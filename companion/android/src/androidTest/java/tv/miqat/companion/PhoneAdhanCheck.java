@@ -99,15 +99,11 @@ final class PhoneAdhanCheck {
             try {check(play.performAction(android.view.accessibility.AccessibilityNodeInfo.ACTION_CLICK),"Notification Play icon is not clickable");}
             finally {play.recycle();}
             await(test,PhonePlayback::outputStarted,5000,"Notification Play icon did not resume");
-            LiveUiCheck.until(() -> {
-                android.view.accessibility.AccessibilityNodeInfo control = stopControl(test, c);
-                if (control == null) return false;
-                control.recycle();
-                return true;
-            });
             PhoneUiCheck.capture(test, c, "adhan-notification-playing", true);
-            android.view.accessibility.AccessibilityNodeInfo control = stopControl(test, c);
-            check(control != null, "Notification Stop disappeared");
+            // The row redraws with playback progress, so a second lookup can miss the button.
+            android.view.accessibility.AccessibilityNodeInfo[] found = new android.view.accessibility.AccessibilityNodeInfo[1];
+            LiveUiCheck.until(() -> (found[0] = stopControl(test, c)) != null);
+            android.view.accessibility.AccessibilityNodeInfo control = found[0];
             try {
                 check(
                         control.performAction(

@@ -28,11 +28,11 @@ def unpackAdhan = tasks.register('unpackAdhanSources', Sync) {
 android {
     namespace 'tv.miqat.companion'
     buildFeatures { buildConfig true }
-    compileSdk 34
+    compileSdk 36
     defaultConfig {
         applicationId 'tv.miqat.companion'
         minSdk 26
-        targetSdk 34
+        targetSdk 36
         versionCode((providers.environmentVariable('MIQAT_RELEASE_CODE').getOrElse('') ?: '40').toInteger())
         versionName(providers.environmentVariable('MIQAT_RELEASE_VERSION').getOrElse('') ?: '0.5.24')
         testInstrumentationRunner 'tv.miqat.companion.CompanionCheck'

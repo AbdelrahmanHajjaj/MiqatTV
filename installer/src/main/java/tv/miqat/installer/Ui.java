@@ -61,7 +61,8 @@ final class Ui {
         t.setTextSize(TypedValue.COMPLEX_UNIT_SP, sp);
         t.setTypeface(face);
         t.setLineSpacing(0, 1.3f);
-        t.setIncludeFontPadding(false);
+        // Arabic marks and dots reach below the line height.
+        t.setIncludeFontPadding(arabic(c));
         return t;
     }
 

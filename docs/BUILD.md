@@ -1,6 +1,6 @@
 # Build and install Miqat
 
-Use JDK 17 and Node 24. Android also needs SDK 34 and `ANDROID_HOME` or an
+Use JDK 17 and Node 24. Android also needs SDK 34 and 36 and `ANDROID_HOME` or an
 ignored `local.properties`. Run commands from the repository root. On Windows
 use `gradlew.bat` and `npm.cmd` in place of `./gradlew` and `npm`.
 

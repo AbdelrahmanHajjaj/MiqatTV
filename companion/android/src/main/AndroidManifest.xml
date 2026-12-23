@@ -31,7 +31,7 @@
     <application android:name=".PhoneApplication" android:label="@string/app_name" android:icon="@drawable/miqat_icon"
         android:theme="@style/Theme.Companion" android:supportsRtl="true" android:allowBackup="false"
         android:dataExtractionRules="@xml/data_extraction_rules" android:fullBackupContent="false"
-        android:usesCleartextTraffic="true">
+        android:usesCleartextTraffic="true" android:enableOnBackInvokedCallback="false" tools:targetApi="tiramisu">
         <provider android:name=".SettingsFileProvider" android:authorities="tv.miqat.companion.settings"
             android:exported="false" android:grantUriPermissions="true">
             <meta-data android:name="android.support.FILE_PROVIDER_PATHS" android:resource="@xml/settings_files" />

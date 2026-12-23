@@ -5,6 +5,13 @@
 
 Nothing yet.
 
+## v0.9.1
+
+- With automatic updates on, Miqat on Android also checks when you open it and offers the new version.
+- On low-memory phones and older LG TVs, Twinkling stars and Prayer indicator glow start off and work when you turn them on.
+- Miqat Phone is updated for Android 16.
+- Fixed Arabic letters cut off at the bottom in TV setup on Android phones.
+
 ## v0.9.0
 
 - Miqat has a new look on phones and TVs, with redesigned widgets and a choice of mihrab or circle on the Adhan screen.

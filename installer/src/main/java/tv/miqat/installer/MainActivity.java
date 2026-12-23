@@ -82,8 +82,6 @@ public abstract class MainActivity extends Activity {
         palette = createPalette();
         Ui.init(this);
         getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
-        getWindow().setStatusBarColor(Ui.palette(this).ground);
-        getWindow().setNavigationBarColor(Ui.palette(this).ground);
 
         LinearLayout root = Ui.column(this);
         root.setBackgroundColor(Ui.palette(this).ground);

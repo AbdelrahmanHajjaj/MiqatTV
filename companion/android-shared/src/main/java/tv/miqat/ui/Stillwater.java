@@ -33,6 +33,8 @@ public final class Stillwater extends Drawable {
     private final boolean light;
     private int prayer = -1;
     private Bitmap painted;
+    /** Opacity and tint of the finished scene. */
+    private final Paint finish = new Paint();
 
     public Stillwater(int ground, int hill, int gold, int next) {
         this.ground = ground;
@@ -88,13 +90,19 @@ public final class Stillwater extends Drawable {
     @Override public void draw(Canvas canvas) {
         Rect b = getBounds();
         if (gradient == null || b.isEmpty()) return;
-        if (!canvas.isHardwareAccelerated()) { paint(canvas, b); return; }
+        if (!canvas.isHardwareAccelerated()) {
+            boolean plain = finish.getAlpha() == 255 && finish.getColorFilter() == null;
+            int save = plain ? 0 : canvas.saveLayer(new RectF(b), finish);
+            paint(canvas, b);
+            if (!plain) canvas.restoreToCount(save);
+            return;
+        }
         // Large outlines are costly to redraw under an animation, so the GPU reuses one finished image.
         if (painted == null || painted.getWidth() != b.width() || painted.getHeight() != b.height()) {
             painted = Bitmap.createBitmap(b.width(), b.height(), LightGraphics.format());
             paint(new Canvas(painted), new Rect(0, 0, b.width(), b.height()));
         }
-        canvas.drawBitmap(painted, b.left, b.top, null);
+        canvas.drawBitmap(painted, b.left, b.top, finish);
     }
 
     private void paint(Canvas canvas, Rect b) {
@@ -140,8 +148,8 @@ public final class Stillwater extends Drawable {
         canvas.restoreToCount(saved);
     }
 
-    @Override public void setAlpha(int alpha) { brush.setAlpha(alpha); }
-    @Override public void setColorFilter(ColorFilter filter) { brush.setColorFilter(filter); }
+    @Override public void setAlpha(int alpha) { finish.setAlpha(alpha); invalidateSelf(); }
+    @Override public void setColorFilter(ColorFilter filter) { finish.setColorFilter(filter); invalidateSelf(); }
     @SuppressWarnings("deprecation")
     @Override public int getOpacity() { return PixelFormat.TRANSLUCENT; }
 

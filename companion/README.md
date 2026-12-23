@@ -55,7 +55,7 @@ confirm the newer version. [LG setup](../docs/WEBOS.md)
 - `ios/`: iPhone app.
 - `generate.mjs`: builds profiles and resources from `contract.json` and shared sources.
 
-[Architecture](../docs/ARCHITECTURE.md). With JDK 17, Node 24 and Android SDK 34,
+[Architecture](../docs/ARCHITECTURE.md). With JDK 17, Node 24 and Android SDK 34 and 36,
 from the repository root:
 
 ```sh

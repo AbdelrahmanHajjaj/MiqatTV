@@ -95,7 +95,7 @@ public final class MainActivity extends Activity implements tv.miqat.companion.a
         android.content.res.Configuration config =
                 new android.content.res.Configuration(base.getResources().getConfiguration());
         if (!language.equals("system")) {
-            Locale locale = new Locale(language);
+            Locale locale = Locale.forLanguageTag(language);
             config.setLocale(locale);
             config.setLayoutDirection(locale);
         }
@@ -299,21 +299,8 @@ public final class MainActivity extends Activity implements tv.miqat.companion.a
         barAccent = accent;
     }
 
-    // One call covers every supported Android version.
-    @SuppressWarnings("deprecation")
-    static void systemBars(android.view.Window window, int status, int navigation) {
-        window.setStatusBarColor(status);
-        window.setNavigationBarColor(navigation);
-        View decor = window.getDecorView();
-        int flags = decor.getSystemUiVisibility()
-                & ~(View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR | View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR);
-        if (tv.miqat.core.LightPalette.INSTANCE.isLight(status)) flags |= View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR;
-        if (tv.miqat.core.LightPalette.INSTANCE.isLight(navigation)) flags |= View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR;
-        decor.setSystemUiVisibility(flags);
-    }
-
     private void systemBars(int status, int navigation) {
-        systemBars(getWindow(), status, navigation);
+        SystemBars.paint(getWindow(), status, navigation);
     }
 
     /** Fields, pickers and dialogs take their colours from the Android theme, which needs a new start. */

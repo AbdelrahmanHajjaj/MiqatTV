@@ -28,9 +28,12 @@ public final class AboutUpdates {
     private static final String DOWNLOAD = "https://github.com/AbdelrahmanHajjaj/MiqatTV/releases/download/";
     private static final int MAX_BYTES = 4096;
     private static final int TIMEOUT_MS = 5000;
+    private static final int VISIT_RETRY_MS = 10 * 60_000;
     private static WeakReference<AlertDialog> progressDialog = new WeakReference<>(null);
     private static Labels progressLabels;
     private static Result progressUpdate;
+    private static long visitCheckStarted;
+    private static WeakReference<Activity> visitor = new WeakReference<>(null);
 
     public record Labels(String title, String checking, String current, String available,
                          String failed, String install, String downloading, String verifying,
@@ -119,7 +122,34 @@ public final class AboutUpdates {
             UpdateConfirmation.trackOffer(session, approval);
             return approval;
         }
+        offerOnVisit(activity, builder, rtl, labels);
         return null;
+    }
+
+    /** With automatic updates on, opening Miqat also looks for a release, at most once per check interval. */
+    private static void offerOnVisit(Activity activity, AlertDialog.Builder builder, boolean rtl, Labels labels) {
+        long started = SystemClock.elapsedRealtime();
+        Activity last = visitor.get();
+        // A page that has closed, as when the phone turns, never hears its answer.
+        boolean waiting = last != null && !last.isDestroyed()
+                && visitCheckStarted != 0 && started - visitCheckStarted < VISIT_RETRY_MS;
+        if (waiting || !UpdateJob.visitCheckDue(activity)) return;
+        visitCheckStarted = started;
+        visitor = new WeakReference<>(activity);
+        check(activity, (found, installed) -> {
+            if (found == null) return;
+            visitCheckStarted = 0;
+            // Another window, such as a dialog or the Adhan, is in front. The next visit looks again.
+            if (!activity.hasWindowFocus()) return;
+            if (found.code() <= installed || UpdateConfirmation.installing(activity) != null) {
+                UpdateJob.visitChecked(activity);
+                return;
+            }
+            AlertDialog dialog = dialog(builder, rtl, labels, labels.available());
+            // Only an answer counts: turning the phone closes the window without one, and the offer returns.
+            dialog.setOnDismissListener(ignored -> UpdateJob.visitChecked(activity));
+            offer(activity, dialog, found, labels);
+        });
     }
 
     private static boolean retry(Activity activity, AlertDialog dialog, Result update, Labels labels) {

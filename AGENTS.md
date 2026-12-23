@@ -37,8 +37,8 @@ from one set of shared rules, data and design sources.
   horizontal remote input once, at the shell boundary.
 - Runtime networking is limited to selected radio, manual prayer-time comparison, explicit update
   checks and downloads, phone Qibla maps and the household-LAN companion protocol. On Miqat Phone
-  and Android TV, enabling automatic updates in About also permits scheduled release checks and APK
-  downloads. No ads, analytics, accounts or feeds.
+  and Android TV, enabling automatic updates in About also permits release checks on a schedule and
+  on opening, and APK downloads. No ads, analytics, accounts or feeds.
 - Use `tv.miqat.*` identifiers. No legacy aliases.
 - Keep keys, signing material, `local.properties`, device state and unreviewed or original audio
   out of Git; private material lives in ignored `state/`. Never replace release keys to fix a
@@ -53,7 +53,7 @@ from one set of shared rules, data and design sources.
 ## Checks
 Required before delivery. Java, Kotlin and Android Lint warnings fail the build; `lint.xml` holds
 the project's lint settings. Run from the repository root with JDK 17, Node 24, Python 3 and Android
-SDK 34 and Build Tools 35.0.0 (on Windows use `gradlew.bat`, `npm.cmd`, `python` and
+SDK 34 and 36 and Build Tools 35.0.0 (on Windows use `gradlew.bat`, `npm.cmd`, `python` and
 `$env:ANDROID_HOME` in PowerShell). Install dependencies once with
 `npm --prefix shared/core ci --ignore-scripts`, `npm --prefix site ci` and
 `npm --prefix platforms/webos ci`. Run the rows for the areas you changed; shared, tooling or

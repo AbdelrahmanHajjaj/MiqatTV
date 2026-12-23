@@ -21,6 +21,8 @@ final class PhoneStore {
     // 0.8.1 rejects unknown keys inside values. Keep the optional visual preferences
     // outside that map so rolling back preserves prayer alarms and installation consent.
     private static final String[] MOTION_KEYS = {"appearance.sky-motion", "appearance.prayer-glow"};
+    /** Present once settings are saved with the motion choices this device actually shows. */
+    static final String MOTION_CHOSEN = "motion-chosen";
     private static final String LOOK_KEY = "appearance.mode", LOOK_RECORD = "look";
     private static final String INSTALL_CONSENT = "installUpdatesAutomatically";
     static final String DETECTED_CITY_PREFIX = "detected:";
@@ -115,15 +117,24 @@ final class PhoneStore {
             } catch (ClassCastException invalid) {
                 throw new IOException("Phone settings have an invalid storage type", PhoneFailure.redact(invalid));
             }
-            if (stored == null) return new PhoneStore(data, data.defaults, data.defaults.get("prayer.location"));
+            if (stored == null)
+                return shown(context, new PhoneStore(data, data.defaults, data.defaults.get("prayer.location")));
             if (stored.length() > 65536) throw new IOException("Phone settings too large");
             try {
-                return parse(data, stored);
+                return shown(context, parse(data, stored));
             } catch (org.json.JSONException | NumberFormatException invalid) {
                 throw new IOException("Phone settings invalid: " + invalid.getClass().getSimpleName(),
                         PhoneFailure.redact(invalid));
             }
         }
+    }
+
+    /** A low-memory device starts with home motion off, whatever older settings held. The next save keeps the choice. */
+    private static PhoneStore shown(Context context, PhoneStore saved) throws IOException, JSONException {
+        if (!tv.miqat.ui.LightGraphics.on(context) || preferences(context).contains(MOTION_CHOSEN)) return saved;
+        Map<String, String> values = new LinkedHashMap<>(saved.values);
+        for (String key : MOTION_KEYS) values.put(key, "false");
+        return new PhoneStore(saved.data, values, saved.methodCity);
     }
 
     static PhoneStore parse(PhoneData data, String stored) throws IOException, JSONException {
@@ -228,6 +239,7 @@ final class PhoneStore {
         String stored = serialize();
         synchronized (LOCK) {
             SharedPreferences.Editor edit = preferences(context).edit().putString("settings", stored);
+            if (tv.miqat.ui.LightGraphics.on(context)) edit.putBoolean(MOTION_CHOSEN, true);
             if (saveAlertChoice)
                 edit.putBoolean("onboarding-enable-with-permission", Boolean.parseBoolean(value("reminders.enabled")));
             if (!edit.commit())
