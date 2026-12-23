@@ -25,7 +25,9 @@ window, 16 phones, body and timeout bounds) are in
 - Reconnecting to a known address only reads identity and status. Rescanning the
   same pinned TV can repair a changed address.
 - The server runs only while Miqat is in the foreground on the TV: Android through
-  the activity lifecycle, LG through a foreground app subscription.
+  the activity lifecycle and Miqat's screensaver, LG through a foreground app subscription.
+  During an update a phone asked for, Android TV also stays reachable behind
+  Android's approval screen, for five minutes at most.
 
 ## Pairing
 
@@ -43,10 +45,15 @@ New pairing, sync and uploads require matching versions. Only a matching 403 can
 Endpoints: `/v1/info`, `/v1/pair`, `/v1/pair-status`, `/v1/pair-complete`,
 `/v1/settings`, `/v1/remote`, `/v1/command`, and on Android TV only
 `/v1/adhan-default` and `/v1/adhan-fajr`. A sideloaded Android TV advertises
-`about.check-updates` through the authenticated remote. It accepts an empty
-value only and queues one stable check using the TV's own release source,
-version and signature checks. The phone cannot supply an APK or URL.
-Acceptance confirms scheduling only. The automatic update setting is unchanged.
+`about.check-updates` (Production) and `about.update-staging` through the
+authenticated remote. Both accept an empty value only. The TV opens About and
+updates itself at once using its own release source, version and signature
+checks, after any Adhan or radio that is playing. The phone cannot supply an APK
+or URL. `/v1/remote` on Android TV adds `update` with the `installed` version
+code, a `state` (`idle`, `checking`, `waiting`, `downloading`, `verifying`,
+`installing`, `approval`, `current`, `cancelled` or `failed`) and a `percent`, or
+-1 when unknown. Miqat 0.9.1 and earlier offer only `about.check-updates`, which
+waits until Miqat is off screen. The automatic update setting is unchanged.
 
 Both TVs report their version in authenticated identity JSON and send `Miqat-Protocol` on success, 403 and 409.
 Headerless v1 means version 1. Writes use the declared version in their route. An authenticated upload while a recording is in progress returns `busy`.

@@ -10,7 +10,7 @@ import org.json.JSONArray;
 import org.json.JSONObject;
 import tv.miqat.companion.ThemeJson;
 import tv.miqat.companion.about.AboutUpdates;
-import tv.miqat.companion.about.UpdateJob;
+import tv.miqat.companion.about.UpdateStatus;
 import tv.miqat.companion.lan.Json;
 import tv.miqat.companion.lan.PairingRoutes;
 import tv.miqat.core.PrayerRules;
@@ -27,6 +27,7 @@ import java.util.concurrent.TimeUnit;
 
 /** Semantic LAN IDs bind to the same preference keys and side effects as the native editors. */
 final class CompanionSettings implements PairingRoutes.Settings {
+    private static final String UPDATE_STAGING = "about.update-staging";
     private static final String COMPANION_PREVIEW = "companionPreview";
     private final CompanionApplication app;
     private final JSONObject catalog;
@@ -98,27 +99,25 @@ final class CompanionSettings implements PairingRoutes.Settings {
     private static boolean isCompanionPreview(Activity activity) {
         return activity instanceof AdhanPreviewActivity && activity.getIntent().getBooleanExtra(COMPANION_PREVIEW, false);
     }
+    private static boolean isUpdate(String id){return id.equals("about.check-updates")||id.equals(UPDATE_STAGING);}
     @Override public JSONObject remote()throws Exception{return onMain(()->{
         if(!app.foreground)throw new IllegalStateException("Launcher inactive");
         JSONArray commands=new JSONArray(),inputs=new JSONArray();
         for(String id:app.config.commands) {
-            if(id.equals("device.exit-input") || id.equals("about.check-updates") && !AboutUpdates.available(app))continue;
+            if(id.equals("device.exit-input") || isUpdate(id) && !AboutUpdates.available(app))continue;
             commands.put(id);
         }
         for(InputSources.Source source:InputSources.list(app))inputs.put(new JSONObject().put("value",source.intent.toUri(0)).put("label",source.label));
         Activity activity=app.activity();boolean preview=isCompanionPreview(activity);
         String radio=Radio.state()==Radio.PLAYING?"playing":Radio.state()==Radio.CONNECTING||Radio.state()==Radio.RETRYING?"loading":Radio.state()==Radio.PAUSED?"paused":"idle";
-        return new JSONObject().put("commands",commands).put("inputs",inputs).put("input","")
+        return new JSONObject().put("commands",commands).put("inputs",inputs).put("input","").put("update",UpdateStatus.json(app))
             .put("view",activity==null?"":activity.getClass().getSimpleName()).put("media",new JSONObject().put("kind",preview?"adhan":Radio.on()?"radio":"")
                 .put("state",preview?((NowActivity)activity).companionPlayback():radio));
     });}
     @Override public JSONObject command(String id,String value)throws Exception{return onMain(()->{
         if(!app.foreground)throw new IllegalStateException("Launcher inactive");
         if(!app.config.acceptsCommand(id,value))throw new IllegalArgumentException("Unsupported command");
-        if(id.equals("about.check-updates")) {
-            boolean queued=UpdateJob.queueFromPhone(app,AboutActivity.updateLabels(Screen.loadText(app)));
-            return Json.object("status",queued?"accepted":"unavailable");
-        }
+        if(isUpdate(id))return Json.object("status",app.updateNow(id.equals(UPDATE_STAGING))?"accepted":"unavailable");
         boolean stopping=id.equals("radio.stop")||id.equals("tests.cancel");
         if(!stopping&&app.busy())return Json.object("status","busy");
         Activity activity=app.activity();

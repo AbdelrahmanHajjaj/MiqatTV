@@ -214,24 +214,22 @@ final class CompanionDeviceCheck {
             phase(test,"Authenticated Remote capabilities");
             JSONObject remote=client.call("GET","/v1/remote",null,credential).body;
             check(remote.getJSONArray("commands").toString().contains("device.home")&&remote.has("inputs"),"Real shell command/input discovery");
-            String queue="about.check-updates";
-            check(remote.getJSONArray("commands").toString().contains(queue),"Sideloaded TV offers paired updates");
-            JSONObject request=Json.object("id",queue).put("value","");
-            android.app.job.JobScheduler jobs=host.getSystemService(android.app.job.JobScheduler.class);
-            int updateJob=tv.miqat.companion.about.UpdateJob.MANUAL;
-            check(jobs.getPendingJob(updateJob)==null,"Expected an empty update queue");
-            try {
-                check(client.call("POST","/v1/command",request,null).status==403,"TV updates require pairing");
-                check(client.call("POST","/v1/command",Json.object("id",queue).put("value","custom.apk"),credential).status==400,
+            LanClient updater=client;String phoneGrant=credential;
+            for(String update:new String[]{"about.check-updates","about.update-staging"}) {
+                check(remote.getJSONArray("commands").toString().contains("\""+update+"\""),"Sideloaded TV offers paired updates");
+                check(client.call("POST","/v1/command",Json.object("id",update).put("value",""),null).status==403,"TV updates require pairing");
+                check(client.call("POST","/v1/command",Json.object("id",update).put("value","custom.apk"),credential).status==400,
                         "A paired phone cannot choose an update source");
-                check(jobs.getPendingJob(updateJob)==null,"Rejected update queued work");
-                check(client.call("POST","/v1/command",request,credential).body.getString("status").equals("accepted"),"Queue stable TV update");
-                android.app.job.JobInfo queued=jobs.getPendingJob(updateJob);
-                check(queued!=null && queued.isPersisted() && queued.getExtras().getBoolean("paired")
-                        && host.activity()==activity && activity.hasWindowFocus(),"Queued TV update interrupted the current screen");
-            } finally {
-                jobs.cancel(updateJob);
             }
+            check(remote.getJSONObject("update").getString("state").equals("idle"),"Rejected update started work");
+            check(client.call("POST","/v1/command",Json.object("id","about.check-updates").put("value",""),credential).body.getString("status").equals("accepted"),"Update the TV now");
+            until(()->host.activity() instanceof AboutActivity);
+            until(()->!updater.call("GET","/v1/remote",null,phoneGrant).body.getJSONObject("update").getString("state").equals("idle"));
+            android.app.Activity about=host.activity();
+            test.runOnMainSync(about::finish);
+            until(()->host.activity() instanceof PairingActivity && host.activity().hasWindowFocus());
+            host.getSystemService(android.app.job.JobScheduler.class).cancel(tv.miqat.companion.about.UpdateJob.MANUAL);
+            tv.miqat.companion.about.UpdateStatus.set(tv.miqat.companion.about.UpdateStatus.State.IDLE);
             check(client.call("POST","/v1/command",Json.object("id","pairing.approve").put("value",""),credential).status==400,"Remote cannot approve pairing");
             check(client.call("POST","/v1/command",Json.object("id","device.inputs").put("value","not-a-discovered-input"),credential).body.getString("status").equals("unavailable"),"Only discovered inputs may launch");
             phase(test,"Home command");

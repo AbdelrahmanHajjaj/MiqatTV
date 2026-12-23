@@ -245,7 +245,7 @@ final class InstallationCheck {
                 }
                 return false;
             }, () -> "The source APK could not be selected in Downloads");
-            LiveUiCheck.untilUi(test, () -> phone.hasWindowFocus() && phone.body.findViewWithTag("tv.update.save") != null
+            LiveUiCheck.untilUi(test, () -> phone.hasWindowFocus() && phone.body.findViewWithTag("tv.update.selected") != null
                     && phone.body.findViewWithTag("tv.update.save").isEnabled());
             LiveUiCheck.click(test, phone, "tv.update.save");
             LiveUiCheck.until(() -> {
@@ -317,7 +317,7 @@ final class InstallationCheck {
             try {
                 CompanionCheck.check(waiting.await(10, java.util.concurrent.TimeUnit.SECONDS), "Could not pause export");
                 LiveUiCheck.click(test, phone, "tv.update.save");
-                LiveUiCheck.untilUi(test, () -> phone.networkBusy && "tv_manual_update_save".equals(phone.networkMessage));
+                LiveUiCheck.untilUi(test, () -> phone.networkBusy && "tv_manual_update_saving".equals(phone.networkMessage));
                 LiveUiCheck.returnFromSettings(test, phone);
                 CompanionCheck.check(!phone.networkBusy && phone.body.findViewWithTag("tv.update.save").isEnabled(),
                         "Returning to Updates must preserve the APK and wait for an explicit retry");

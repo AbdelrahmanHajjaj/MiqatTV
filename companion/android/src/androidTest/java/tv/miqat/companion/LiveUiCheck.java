@@ -183,12 +183,10 @@ final class LiveUiCheck {
             check(initial.getString("display.size").equals("100"),"Actual TV host prerequisites");
             if (expectedProfile.equals("android")) {
                 click(test, a, "tv.updates");
-                click(test, a, "tv.update.queue");
-                untilUi(test, () -> !a.networkBusy);
-                test.runOnMainSync(() -> {
-                    android.widget.TextView status = a.body.findViewWithTag("tv.update.status");
-                    check(status != null && a.t("tv_update_queued").contentEquals(status.getText()), "TV did not accept the queued update");
-                });
+                untilUi(test, () -> a.body.findViewWithTag("tv.update.now") != null);
+                // Pressing it would really update the TV under this test. The TV's own suite sends the command.
+                check(a.body.findViewWithTag("tv.update.phone") != null && a.body.findViewWithTag("tv.update.old") == null,
+                        "Both ways to update a paired TV");
                 key(test, android.view.KeyEvent.KEYCODE_BACK);
                 untilUi(test, () -> a.page.equals("overview"));
             }

@@ -195,6 +195,10 @@ final class LanTv implements TvSettings {
         }
     }
 
+    synchronized String installedVersion() throws Exception {
+        return client().pairedIdentity(credential(), phone.profile).version();
+    }
+
     synchronized boolean ensureRemoteConnection() { return !phone.pending && !store.hasStage(phone) || connect(); }
 
     synchronized JSONObject readRemote() throws Exception {
@@ -269,7 +273,7 @@ final class LanTv implements TvSettings {
 
     synchronized JSONObject command(String id, String value) throws Exception {
         boolean stopping = CompanionProtocol.INSTANCE.isStopCommand(id);
-        boolean update = id.equals("about.check-updates") && phone.profile.equals("android");
+        boolean update = (id.equals("about.check-updates") || id.equals("about.update-staging")) && phone.profile.equals("android");
         if (!stopping && !update && (!online || remoteUncertain))
             throw new IllegalStateException("Refresh remote first");
         LanClient.Remote verified = refreshRemote(stopping);

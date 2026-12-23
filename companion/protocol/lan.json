@@ -1,6 +1,6 @@
 {
   "version": 2,
-  "androidCommands": ["about.check-updates"],
+  "androidCommands": ["about.check-updates", "about.update-staging"],
   "qrVersion": 4,
   "commands": ["device.home", "device.inputs", "device.exit-input", "radio.play", "radio.stop", "tests.adhan-short", "tests.cancel"],
   "port": 45761,

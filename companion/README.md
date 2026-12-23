@@ -33,15 +33,22 @@ phones** on the TV. [Pairing protocol](../docs/COMPANION-LAN.md)
 
 ## Update a paired TV
 
-On a compatible sideloaded Android TV, open Miqat. On the phone, choose
-**Check for updates → Production → Queue stable update on TV**. The TV accepts
-a one-time check and waits until you leave Miqat and playback stops. It needs
-internet access. If Android requires approval, open **About → Check for updates**
-on the TV. Older builds can update from About or USB. Use the store for store builds.
-For a USB install, open the paired TV on your phone and choose **Check for
-updates**. Download **Production** or **Staging**, or choose a local TV APK.
-Save the APK to USB and open it on the TV to confirm installation. Preparing
-the file works without a connection to the TV or debugging access.
+Open Miqat on the TV. On the phone, open the paired TV, choose **Check for
+updates** and pick **Production** or **Staging**. There are two ways to update
+an Android TV:
+
+- **Update TV now**: the TV downloads the update over its own internet
+  connection and installs it at once, even over its screensaver. It waits only
+  while the Adhan or radio is playing. The phone shows the progress. Android can
+  ask for approval on the TV, always so before Android 12.
+- **Install from this phone**: the phone downloads the update and installs it
+  over the TV's debugging connection. Use it when the TV cannot update itself or
+  runs Miqat 0.9.1 or earlier. Its settings and setup stay as they are.
+
+**Other ways** has a local APK, which both **Install from this phone** and
+**Save APK for USB** then use. Saving works without a connection to the TV. Open
+the saved file on the TV to confirm installation. Update store builds from
+their store.
 
 On LG, start Developer Mode and Key Server. Open the paired TV on your phone
 and choose **Check for updates**. Pick **Production** or **Staging** and

@@ -32,6 +32,7 @@ final class UpdateNotifications {
         long now = SystemClock.elapsedRealtime();
         if (percent > 0 && percent < 100 && now - lastProgress < 1000) return;
         lastProgress = now;
+        UpdateStatus.progress(percent);
         AboutUpdates.progress(percent);
         String text = percent == UpdatePackage.VERIFYING ? labels.verifying() : labels.downloading();
         post(context, labels.title(), builder(context, labels.title(), text)

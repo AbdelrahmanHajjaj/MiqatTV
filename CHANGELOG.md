@@ -9,6 +9,7 @@ Nothing yet.
 
 - The time and date on the Android phone clock screen are easier to read, especially in the morning.
 - After Fajr, the countdown on phones and TVs now runs to sunrise, when Fajr ends, and then to Dhuhr. Sunrise has no Adhan or alert.
+- Updating a TV from the phone is clearer. Update TV now makes an Android TV download and install the new version at once and shows its progress, and Install from this phone is there if the TV can’t update itself.
 
 ## v0.9.1
 

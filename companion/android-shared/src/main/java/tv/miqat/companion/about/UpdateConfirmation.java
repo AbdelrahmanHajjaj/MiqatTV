@@ -34,6 +34,10 @@ public final class UpdateConfirmation extends BroadcastReceiver {
 
     private static int presentedSession = -1;
     private static int awaitingTerminal = -1;
+    /** The session a paired phone is following, and how far it was when Android asked for approval. */
+    private static int phoneSession = -1;
+    private static float askedAt;
+    private static final long ANSWER_WAIT = 3_000;
 
     static void startVisit() {
         awaitingTerminal = -1;
@@ -54,7 +58,40 @@ public final class UpdateConfirmation extends BroadcastReceiver {
     private static void returned(Context context, SharedPreferences state) {
         if (!state.edit().putBoolean("returned", true).putLong("observed", SystemClock.elapsedRealtime()).commit())
             Log.w("MiqatUpdate", "Could not save the return from installer approval");
-        watch(context, state.getInt("session", -1), CALLBACK_GRACE);
+        int id = state.getInt("session", -1);
+        watch(context, id, CALLBACK_GRACE);
+        if (id != -1 && id == phoneSession) {
+            Context app = context.getApplicationContext();
+            main.postDelayed(() -> answered(app, id), ANSWER_WAIT);
+        }
+    }
+
+    static void follow(int session) {
+        phoneSession = session;
+    }
+
+    /** Some Android versions close the approval without a result, and the phone would wait for it forever. */
+    private static synchronized void answered(Context context, int id) {
+        SharedPreferences state = store(context);
+        if (state.getInt("session", -1) != id || !state.contains("returned")) return;
+        PackageInstaller installer = context.getPackageManager().getPackageInstaller();
+        PackageInstaller.SessionInfo session = installer.getSessionInfo(id);
+        if (session == null || session.getProgress() > askedAt) {
+            UpdateStatus.set(UpdateStatus.State.INSTALLING);
+            return;
+        }
+        finish(context, id, false);
+        abandon(installer, id);
+        UpdateStatus.set(UpdateStatus.State.CANCELLED);
+    }
+
+    /** Shows an approval that is still open once more. */
+    static synchronized boolean askAgain(Activity activity) {
+        if (installing(activity) == null || !store(activity).contains("intent")) return false;
+        if (!store(activity).edit().remove("presented").remove("returned").commit())
+            Log.w("MiqatUpdate", "Could not reopen the installer approval");
+        UpdateStatus.set(UpdateStatus.State.APPROVAL);
+        return resume(activity);
     }
 
     static void onPause(Activity activity) {
@@ -271,6 +308,7 @@ public final class UpdateConfirmation extends BroadcastReceiver {
         if (failed && !state.getBoolean("quiet", false)) saveFailure(change, candidate(context));
         if (updated) change.putLong("quiet-version", code).putLong("quiet-installed-at", installed.lastUpdateTime);
         if (!change.commit()) Log.w("MiqatUpdate", "Could not save the result for installer session " + id);
+        UpdateStatus.ended(failed ? UpdateStatus.State.FAILED : UpdateStatus.State.IDLE);
         if (deadline != null) {
             main.removeCallbacks(deadline);
             deadline = null;
@@ -337,6 +375,7 @@ public final class UpdateConfirmation extends BroadcastReceiver {
         SharedPreferences.Editor change = store(context).edit();
         saveFailure(change, update);
         if (!change.commit()) Log.w("MiqatUpdate", "Could not save the failed update " + update.version());
+        UpdateStatus.ended(UpdateStatus.State.FAILED);
         presentFailure(context, update);
     }
 
@@ -493,6 +532,9 @@ public final class UpdateConfirmation extends BroadcastReceiver {
                     : result.getParcelableExtra(Intent.EXTRA_INTENT);
             if (confirm != null) {
                 confirm.setFlags(confirm.getFlags() & ~Intent.FLAG_ACTIVITY_NEW_TASK);
+                if (!quiet) UpdateStatus.set(UpdateStatus.State.APPROVAL);
+                PackageInstaller.SessionInfo asked = context.getPackageManager().getPackageInstaller().getSessionInfo(id);
+                if (asked != null) askedAt = asked.getProgress();
                 if (!pending.edit().putString("intent", confirm.toUri(Intent.URI_INTENT_SCHEME)).commit()) {
                     Log.w("MiqatUpdate", "Could not save the installer approval for session " + id);
                     commitFailed(context, id, update, quiet);
@@ -528,6 +570,7 @@ public final class UpdateConfirmation extends BroadcastReceiver {
                 resolveSuccess(context, pending, update != null ? update.code() : AboutUpdates.code(AboutMiqat.packageInfo(context)));
             }
             finish(context, id, false, status == PackageInstaller.STATUS_SUCCESS);
+            if (status != PackageInstaller.STATUS_SUCCESS && !quiet) UpdateStatus.set(UpdateStatus.State.CANCELLED);
             AboutUpdates.dismissProgress();
         } else {
             Log.w("MiqatUpdate", "Installer returned status " + status + " for update session " + id);

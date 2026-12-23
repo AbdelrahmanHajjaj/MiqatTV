@@ -47,6 +47,14 @@ public final class UpdateMetadataCheck {
         reject(stable.replace("v0.7.6", "v0.7.6-preview.1"), "tv.miqat.companion");
         reject(stable.replace(":38", ":38.5"), "tv.miqat.companion");
         reject(stable, "tv.miqat.webos");
+        String releases = "[{\"tag_name\":\"v0.9.2-staging.2\",\"draft\":false,\"prerelease\":true,\"published_at\":\"2026-12-22T10:00:00Z\",\"assets\":[{\"name\":\"miqat.apk\"}]},"
+                + "{\"tag_name\":\"v0.9.2-staging.1\",\"draft\":false,\"prerelease\":true,\"published_at\":\"2026-12-21T10:00:00Z\",\"assets\":[{\"name\":\"miqat.apk\"},{\"name\":\"miqat-phone.apk\"}]},"
+                + "{\"tag_name\":\"v0.9.3\",\"draft\":false,\"prerelease\":false,\"published_at\":\"2026-12-23T10:00:00Z\",\"assets\":[{\"name\":\"miqat.apk\"}]}]";
+        AboutUpdates.Result staging = AboutUpdates.readStaging(releases, "tv.miqat.home");
+        if (staging.code() != 9002002 || !staging.version().equals("0.9.2")
+                || !staging.url().equals("https://github.com/AbdelrahmanHajjaj/MiqatTV/releases/download/v0.9.2-staging.2/miqat.apk")
+                || AboutUpdates.readStaging(releases, "tv.miqat.companion").code() != 9002001)
+            throw new AssertionError("Staging must be the newest prerelease that has this app");
         if (!UpdatePackage.trustedHost(new URL("https://release-assets.githubusercontent.com/example"))
                 || UpdatePackage.trustedHost(new URL("http://github.com/example"))
                 || UpdatePackage.trustedHost(new URL("https://github.com:444/example"))
@@ -467,7 +475,7 @@ public final class UpdateMetadataCheck {
                     .putExtra(PackageInstaller.EXTRA_STATUS, PackageInstaller.STATUS_FAILURE_ABORTED)));
         } else if (rebooted || unsealed || unavailable || aborted) {
             retryOnVisit(test, context, candidate.version(), unavailable, id);
-        } else if (!UpdateJob.install(context, candidate, labels().notification())) {
+        } else if (!UpdateJob.install(context, candidate, labels().notification(), false)) {
             throw new AssertionError("Manual install was rejected");
         }
         if (!rebooted && !unsealed && !unavailable && !aborted && !lost) {

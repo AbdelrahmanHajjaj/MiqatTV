@@ -19,14 +19,18 @@ import java.lang.ref.WeakReference;
 import java.net.URL;
 import java.nio.charset.StandardCharsets;
 import javax.net.ssl.HttpsURLConnection;
+import org.json.JSONArray;
 import org.json.JSONException;
 import org.json.JSONObject;
+import tv.miqat.core.StagingVersion;
 
-/** Checks public stable release metadata and offers verified Android updates. */
+/** Checks public release metadata and offers verified Android updates. */
 public final class AboutUpdates {
     private static final String METADATA = "https://abdelrahmanhajjaj.github.io/MiqatTV/updates.json";
     private static final String DOWNLOAD = "https://github.com/AbdelrahmanHajjaj/MiqatTV/releases/download/";
+    private static final String RELEASES = "https://api.github.com/repos/AbdelrahmanHajjaj/MiqatTV/releases?per_page=30";
     private static final int MAX_BYTES = 4096;
+    private static final int MAX_RELEASES_BYTES = 2 * 1024 * 1024;
     private static final int TIMEOUT_MS = 5000;
     private static final int VISIT_RETRY_MS = 10 * 60_000;
     private static WeakReference<AlertDialog> progressDialog = new WeakReference<>(null);
@@ -88,11 +92,45 @@ public final class AboutUpdates {
             return dialog;
         }
         dialog.getButton(AlertDialog.BUTTON_POSITIVE).setVisibility(View.GONE);
-        check(activity, (found, installed) -> {
+        check(activity, false, (found, installed) -> {
             if (!dialog.isShowing()) return;
             if (found == null) dialog.setMessage(labels.failed());
             else if (found.code() <= installed) dialog.setMessage(labels.current());
             else offer(activity, dialog, found, labels);
+        });
+        return dialog;
+    }
+
+    /** Runs the update a paired phone asked for, without another press here. */
+    public static AlertDialog update(Activity activity, AlertDialog.Builder builder, boolean rtl, Labels labels, boolean staging) {
+        if (!available(activity)) return null;
+        if (UpdateConfirmation.askAgain(activity)) return null;
+        AlertDialog dialog = dialog(builder, rtl, labels, labels.checking());
+        Result queued = UpdateJob.manualOffer(activity);
+        if (queued == null) queued = UpdateConfirmation.installing(activity);
+        if (queued != null) {
+            offer(activity, dialog, queued, labels);
+            watch(activity, dialog, queued, labels);
+            return dialog;
+        }
+        dialog.getButton(AlertDialog.BUTTON_POSITIVE).setVisibility(View.GONE);
+        UpdateStatus.set(UpdateStatus.State.CHECKING);
+        check(activity, staging, (found, installed) -> {
+            if (!dialog.isShowing()) {
+                UpdateStatus.set(UpdateStatus.State.CANCELLED);
+            } else if (found == null) {
+                UpdateStatus.set(UpdateStatus.State.FAILED);
+                dialog.setMessage(labels.failed());
+            } else if (found.code() <= installed) {
+                UpdateStatus.set(UpdateStatus.State.CURRENT);
+                dialog.setMessage(labels.current());
+            } else {
+                UpdateNotifications.takeFailure(activity);
+                UpdateConfirmation.acknowledge(activity, found);
+                offer(activity, dialog, found, labels);
+                watch(activity, dialog, found, labels);
+                UpdateJob.install(activity, found, labels.notification(), true);
+            }
         });
         return dialog;
     }
@@ -136,7 +174,7 @@ public final class AboutUpdates {
         if (waiting || !UpdateJob.visitCheckDue(activity)) return;
         visitCheckStarted = started;
         visitor = new WeakReference<>(activity);
-        check(activity, (found, installed) -> {
+        check(activity, false, (found, installed) -> {
             if (found == null) return;
             visitCheckStarted = 0;
             // Another window, such as a dialog or the Adhan, is in front. The next visit looks again.
@@ -176,7 +214,7 @@ public final class AboutUpdates {
                 return;
             }
             watch(activity, dialog, update, labels);
-            UpdateJob.install(activity, update, labels.notification());
+            UpdateJob.install(activity, update, labels.notification(), false);
         });
     }
 
@@ -223,25 +261,58 @@ public final class AboutUpdates {
         if (dialog != null && dialog.getOwnerActivity() == activity) dismissProgress();
     }
 
-    private static void check(Activity activity, ObjLongConsumer<Result> finished) {
+    private static void check(Activity activity, boolean staging, ObjLongConsumer<Result> finished) {
         PackageInfo installed = AboutMiqat.packageInfo(activity);
         new Thread(() -> {
             Result result;
             try {
-                result = latest(installed.packageName);
+                result = staging ? latestStaging(installed.packageName) : latest(installed.packageName);
             } catch (IOException | JSONException invalid) {
                 Log.w("MiqatUpdate", "Update check failed", invalid);
                 result = null;
             }
             Result found = result;
             activity.runOnUiThread(() -> {
-                if (!activity.isFinishing() && !activity.isDestroyed()) finished.accept(found, code(installed));
+                if (activity.isFinishing() || activity.isDestroyed()) UpdateStatus.closed();
+                else finished.accept(found, code(installed));
             });
         }, "miqat-update-check").start();
     }
 
     static Result latest(String packageName) throws IOException, JSONException {
-        return read(stableMetadata(), packageName);
+        return read(text(METADATA, MAX_BYTES, TIMEOUT_MS), packageName);
+    }
+
+    private static Result latestStaging(String packageName) throws IOException, JSONException {
+        return readStaging(text(RELEASES, MAX_RELEASES_BYTES, 4 * TIMEOUT_MS), packageName);
+    }
+
+    /** The newest published Staging release that has this app. Its APK is still checked against this install. */
+    static Result readStaging(String json, String appId) throws IOException, JSONException {
+        String asset = asset(appId), published = "", newest = null;
+        JSONArray releases = new JSONArray(json);
+        for (int i = 0; i < releases.length(); i++) {
+            JSONObject release = releases.getJSONObject(i);
+            String tag = release.getString("tag_name"), date = release.optString("published_at", "");
+            if (release.getBoolean("draft") || !release.getBoolean("prerelease") || StagingVersion.INSTANCE.code(tag) == 0
+                    || date.compareTo(published) <= 0) continue;
+            JSONArray files = release.getJSONArray("assets");
+            for (int j = 0; j < files.length(); j++) {
+                if (!asset.equals(files.getJSONObject(j).getString("name"))) continue;
+                newest = tag;
+                published = date;
+            }
+        }
+        if (newest == null) throw new IOException("No published Staging release");
+        return new Result(StagingVersion.INSTANCE.code(newest), StagingVersion.INSTANCE.name(newest), DOWNLOAD + newest + "/" + asset);
+    }
+
+    private static String asset(String appId) throws IOException {
+        return switch (appId) {
+            case "tv.miqat.companion" -> "miqat-phone.apk";
+            case "tv.miqat.home" -> "miqat.apk";
+            default -> throw new IOException("Unknown Android update package");
+        };
     }
 
     static Result read(String json, String appId) throws IOException, JSONException {
@@ -255,28 +326,23 @@ public final class AboutUpdates {
                 || !(value instanceof Integer) || ((Integer) value) < 1) {
             throw new IOException("Invalid stable release metadata");
         }
-        String asset = switch (appId) {
-            case "tv.miqat.companion" -> "miqat-phone.apk";
-            case "tv.miqat.home" -> "miqat.apk";
-            default -> throw new IOException("Unknown Android update package");
-        };
-        return new Result((Integer) value, version, DOWNLOAD + tag + "/" + asset);
+        return new Result((Integer) value, version, DOWNLOAD + tag + "/" + asset(appId));
     }
 
-    private static String stableMetadata() throws IOException {
-        HttpsURLConnection connection = (HttpsURLConnection) new URL(METADATA).openConnection();
+    private static String text(String address, int limit, int bodyTimeout) throws IOException {
+        HttpsURLConnection connection = (HttpsURLConnection) new URL(address).openConnection();
         connection.setConnectTimeout(TIMEOUT_MS);
         connection.setReadTimeout(TIMEOUT_MS);
         connection.setInstanceFollowRedirects(false);
         connection.setUseCaches(false);
         try {
             if (connection.getResponseCode() != 200) throw new IOException("Update metadata unavailable");
-            long deadline = SystemClock.elapsedRealtime() + TIMEOUT_MS;
+            long deadline = SystemClock.elapsedRealtime() + bodyTimeout;
             try (InputStream input = connection.getInputStream()) {
                 ByteArrayOutputStream output = new ByteArrayOutputStream();
-                byte[] buffer = new byte[1024];
+                byte[] buffer = new byte[8192];
                 for (int length; (length = input.read(buffer)) != -1; ) {
-                    if (output.size() + length > MAX_BYTES || SystemClock.elapsedRealtime() >= deadline) {
+                    if (output.size() + length > limit || SystemClock.elapsedRealtime() >= deadline) {
                         throw new IOException("Update metadata exceeded request bounds");
                     }
                     output.write(buffer, 0, length);

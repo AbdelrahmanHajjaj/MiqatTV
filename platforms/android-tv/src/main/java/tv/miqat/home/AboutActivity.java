@@ -24,6 +24,7 @@ import tv.miqat.ui.AndroidUiBinding.Widget;
 public final class AboutActivity extends Screen implements tv.miqat.companion.about.UpdateVisits.Host {
     static final String PAGE = "tv.miqat.home.ABOUT_PAGE";
     static final String CHANGELOG = "changelog", CREDITS = "credits";
+    static final String PHONE_UPDATE = "tv.miqat.home.PHONE_UPDATE";
     static final String AUTO_UPDATES = "about.auto-updates";
     private static final float ACTION_GAP = 26;
     private String page;
@@ -32,8 +33,18 @@ public final class AboutActivity extends Screen implements tv.miqat.companion.ab
     private FrameLayout popup;
 
     @Override public boolean showUpdateResult() {
-        return t != null && tv.miqat.companion.about.UpdateVisits.takeFocus(this)
-                && AboutUpdates.onVisit(this, new AlertDialog.Builder(this), rtl, updateLabels(t)) != null;
+        if (t == null || !tv.miqat.companion.about.UpdateVisits.takeFocus(this)) return false;
+        String channel = getIntent().getStringExtra(PHONE_UPDATE);
+        if (channel != null) {
+            getIntent().removeExtra(PHONE_UPDATE);
+            // The screensaver would otherwise cover the progress and Android's approval.
+            getWindow().addFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+            AboutUpdates.Labels labels = updateLabels(t);
+            return AboutUpdates.update(this, new AlertDialog.Builder(this), rtl, new AboutUpdates.Labels(t.aboutPhoneUpdate(),
+                    labels.checking(), t.aboutUpToDate(), labels.available(), labels.failed(), labels.install(), labels.downloading(),
+                    labels.verifying(), labels.installFailed(), labels.close()), channel.equals("staging")) != null;
+        }
+        return AboutUpdates.onVisit(this, new AlertDialog.Builder(this), rtl, updateLabels(t)) != null;
     }
 
     @Override public void onWindowFocusChanged(boolean focused) {
@@ -43,6 +54,8 @@ public final class AboutActivity extends Screen implements tv.miqat.companion.ab
 
     @Override protected void onCreate(android.os.Bundle state) {
         page = getIntent().getStringExtra(PAGE);
+        // A page Android restores, as after the update restarts Miqat, has already run its request.
+        if (state != null) getIntent().removeExtra(PHONE_UPDATE);
         pageOnly = page != null;
         super.onCreate(state);
     }

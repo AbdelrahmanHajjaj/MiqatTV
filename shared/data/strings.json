@@ -36,6 +36,8 @@
   "aboutUpdateFailed": {"ar": "تعذر التحقق من التحديثات. حاول مرة أخرى.", "en": "Couldn’t check for updates. Try again."},
   "aboutInstallUpdate": {"ar": "تنزيل وتثبيت", "en": "Download and install"},
   "aboutDownloadingUpdate": {"ar": "جارٍ تنزيل التحديث…", "en": "Downloading update…"},
+  "aboutPhoneUpdate": {"ar": "تحديث طلبه هاتفك", "en": "Update requested from your phone"},
+  "aboutUpToDate": {"ar": "ميقات محدّث.", "en": "Miqat is up to date."},
   "aboutVerifyingUpdate": {"ar": "جارٍ التحقّق من التحديث…", "en": "Verifying update…"},
   "aboutChangelog": {"ar": "سجل التغييرات", "en": "Changelog"},
   "aboutCredits": {"ar": "شكر وتقدير", "en": "Credits"},

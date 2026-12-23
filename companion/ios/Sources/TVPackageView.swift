@@ -29,6 +29,7 @@ struct TVPackageView: View {
     @State private var task: Task<Void, Never>?
     @State private var progress: TVPackageDownload.Progress?
     @State private var status: String?
+    @State private var tvUpdate: TVRemoteState.Update?
     @State private var package: TVPackageDownload.Package?
     @State private var importing = false
     @State private var confirmingInstall = false
@@ -87,11 +88,23 @@ struct TVPackageView: View {
     var body: some View {
         Form {
             if let updatingAndroid {
-                if channel == .production {
-                    Button(preferences.text("tv_queue_update")) { queueUpdate(updatingAndroid) }
-                        .disabled(task != nil || !pairedTVs.contains(updatingAndroid))
-                    Text(preferences.text("tv_manual_update_on_tv"))
-                }
+                channelPicker
+                Section {
+                    if let tvUpdate {
+                        ProgressView(preferences.text(Self.label(for: tvUpdate.state)),
+                                     value: tvUpdate.percent >= 0 ? Double(tvUpdate.percent) / 100 : nil)
+                    } else {
+                        Button(preferences.text("tv_update_now")) { updateNow(updatingAndroid) }
+                            .disabled(task != nil || !pairedTVs.contains(updatingAndroid))
+                    }
+                } footer: { Text(preferences.text("tv_update_now_info")) }
+                Section {
+                    NavigationLink(preferences.text("tv_update_from_phone")) {
+                        TVPackageView(preferences: preferences, setup: .android, host: updatingAndroid.endpoint.url.host ?? "")
+                    }
+                    .disabled(task != nil)
+                } footer: { Text(preferences.text("tv_update_from_phone_info")) }
+                Text(preferences.text("tv_update_other")).font(.headline)
                 Text(preferences.text("tv_manual_update_usb"))
             } else if setup == .lg {
                 lgConnection.disabled(lgVerification != nil)
@@ -126,12 +139,7 @@ struct TVPackageView: View {
                 }
             }
             if managedTV == nil, updatingLG == nil || lg.connected {
-                Picker(preferences.text("tv_public"), selection: $channel) {
-                    ForEach(TVPackageChannel.allCases, id: \.self) { value in
-                        Text(preferences.text("tv_channel_" + value.rawValue)).tag(value)
-                    }
-                }
-                .disabled(task != nil || setupBusy)
+                if updatingAndroid == nil { channelPicker }
                 if let progress {
                     switch progress {
                     case .lookup: ProgressView(preferences.text("tv_public_lookup"))
@@ -168,7 +176,7 @@ struct TVPackageView: View {
                 if let task {
                     Button(preferences.text("cancel")) { task.cancel() }
                 } else if !setupBusy {
-                    Button(preferences.text("tv_public_download")) { start() }
+                    Button(preferences.text(updatingAndroid == nil ? "tv_public_download" : "tv_manual_update_save")) { start() }
                         .disabled(setup != nil && !connected)
                     Button(preferences.text("tv_local")) { importing = true }
                 }
@@ -676,25 +684,79 @@ struct TVPackageView: View {
         }
     }
 
-    private func queueUpdate(_ tv: PairedTV) {
+    private var channelPicker: some View {
+        Picker(preferences.text("tv_public"), selection: $channel) {
+            ForEach(TVPackageChannel.allCases, id: \.self) { value in
+                Text(preferences.text("tv_channel_" + value.rawValue)).tag(value)
+            }
+        }
+        .disabled(task != nil || setupBusy)
+    }
+
+    private static func label(for state: String) -> String {
+        switch state {
+        case "waiting": "tv_update_waiting"
+        case "downloading": "aboutDownloadingUpdate"
+        case "verifying": "aboutVerifyingUpdate"
+        case "installing": "tv_update_installing"
+        case "approval": "tv_update_approve"
+        default: "aboutCheckingUpdates"
+        }
+    }
+
+    private func updateNow(_ tv: PairedTV) {
         guard task == nil, tv.profile == "android", !tv.pending, pairedTVs.contains(tv) else { return }
         status = nil
+        let command = channel == .staging ? "about.update-staging" : "about.check-updates"
         task = Task {
-            defer { task = nil }
+            defer {
+                task = nil
+                tvUpdate = nil
+            }
             do {
                 let link = try pairedTVs.connection(to: tv)
                 defer { link.close() }
-                let result = try await TVRemoteSession().command("about.check-updates", value: "", on: link.remote(for: tv))
-                guard !Task.isCancelled, pairedTVs.contains(tv) else { return }
-                switch result.status {
-                case .accepted: status = "tv_update_queued"
-                case .unavailable: status = "tv_queue_unavailable"
-                case .busy, .uncertain: status = "tv_update_interrupted"
-                }
+                let client = link.remote(for: tv), session = TVRemoteSession()
+                _ = try await session.refresh(client)
+                guard let before = session.state?.update else { status = "tv_update_old_tv"; return }
+                guard session.state?.commands.contains(command) == true else { status = "tv_update_store"; return }
+                tvUpdate = .init(installed: before.installed, state: "checking", percent: -1)
+                let result = try await session.command(command, value: "", on: client)
+                if result.status == .unavailable { status = "tv_update_store"; return }
+                let ended = try await follow(client, session, from: before.installed)
+                if !Task.isCancelled { status = ended }
             } catch {
-                TVConnectionError.report(error, action: "Queue Android TV update")
+                TVConnectionError.report(error, action: "Update Android TV")
                 if !Task.isCancelled { status = TVPairingError.message(for: error, fallback: "tv_reopen_miqat") }
             }
+        }
+    }
+
+    /// The TV leaves the network while Android installs, so a lost connection is only an answer after a while.
+    private func follow(_ client: TVRemoteClient, _ session: TVRemoteSession, from installed: Int64) async throws -> String {
+        var heard = ContinuousClock.now
+        while true {
+            try await Task.sleep(for: .seconds(2))
+            do {
+                _ = try await session.refresh(client)
+                if let now = session.state?.update {
+                    if now.installed > installed { return "tv_update_installed" }
+                    switch now.state {
+                    case "current": return "tv_sync_current_item"
+                    case "cancelled": return "tv_update_cancelled"
+                    case "failed": return "tv_update_failed"
+                    case "idle": break
+                    default:
+                        tvUpdate = now
+                        heard = .now
+                    }
+                }
+            } catch {
+                try Task.checkCancellation()
+                TVConnectionError.report(error, action: "Follow Android TV update")
+            }
+            let installing = ["downloading", "verifying", "installing", "approval"].contains(tvUpdate?.state)
+            if ContinuousClock.now - heard > .seconds(installing ? 180 : 30) { return "tv_update_lost" }
         }
     }
 

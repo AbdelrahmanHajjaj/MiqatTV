@@ -62,6 +62,8 @@ final class Text {
     String aboutUpdateFailed() { return ar ? "تعذر التحقق من التحديثات. حاول مرة أخرى." : "Couldn’t check for updates. Try again."; }
     String aboutInstallUpdate() { return ar ? "تنزيل وتثبيت" : "Download and install"; }
     String aboutDownloadingUpdate() { return ar ? "جارٍ تنزيل التحديث…" : "Downloading update…"; }
+    String aboutPhoneUpdate() { return ar ? "تحديث طلبه هاتفك" : "Update requested from your phone"; }
+    String aboutUpToDate() { return ar ? "ميقات محدّث." : "Miqat is up to date."; }
     String aboutVerifyingUpdate() { return ar ? "جارٍ التحقّق من التحديث…" : "Verifying update…"; }
     String aboutChangelog() { return ar ? "سجل التغييرات" : "Changelog"; }
     String aboutCredits() { return ar ? "شكر وتقدير" : "Credits"; }

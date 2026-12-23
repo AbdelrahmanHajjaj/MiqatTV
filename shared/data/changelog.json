@@ -4,7 +4,8 @@
   "releases": [
     {"version": "0.9.2", "changes": [
       {"en": "The time and date on the Android phone clock screen are easier to read, especially in the morning.", "ar": "أصبح الوقت والتاريخ في شاشة الساعة على هواتف أندرويد أسهل قراءة، خاصة في الصباح."},
-      {"en": "After Fajr, the countdown on phones and TVs now runs to sunrise, when Fajr ends, and then to Dhuhr. Sunrise has no Adhan or alert.", "ar": "بعد الفجر، يعدّ العد التنازلي على الهاتف والتلفاز حتى الشروق حين ينتهي وقت الفجر، ثم حتى الظهر. ولا أذان ولا تنبيه للشروق."}
+      {"en": "After Fajr, the countdown on phones and TVs now runs to sunrise, when Fajr ends, and then to Dhuhr. Sunrise has no Adhan or alert.", "ar": "بعد الفجر، يعدّ العد التنازلي على الهاتف والتلفاز حتى الشروق حين ينتهي وقت الفجر، ثم حتى الظهر. ولا أذان ولا تنبيه للشروق."},
+      {"en": "Updating a TV from the phone is clearer. Update TV now makes an Android TV download and install the new version at once and shows its progress, and Install from this phone is there if the TV can’t update itself.", "ar": "أصبح تحديث التلفاز من الهاتف أوضح. يجعل «حدّث التلفاز الآن» تلفاز أندرويد ينزّل الإصدار الجديد ويثبّته فورًا مع عرض التقدم، ويبقى «التثبيت من هذا الهاتف» إذا تعذّر على التلفاز تحديث نفسه."}
     ]},
     {"version": "0.9.1", "changes": [
       {"en": "With automatic updates on, Miqat on Android also checks when you open it and offers the new version.", "ar": "عند تفعيل التحديث التلقائي على أندرويد، يتحقّق ميقات أيضًا عند فتحه ويعرض الإصدار الجديد."},

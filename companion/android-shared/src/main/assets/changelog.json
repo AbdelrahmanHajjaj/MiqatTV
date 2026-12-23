@@ -13,6 +13,10 @@
     {
      "en": "After Fajr, the countdown on phones and TVs now runs to sunrise, when Fajr ends, and then to Dhuhr. Sunrise has no Adhan or alert.",
      "ar": "بعد الفجر، يعدّ العد التنازلي على الهاتف والتلفاز حتى الشروق حين ينتهي وقت الفجر، ثم حتى الظهر. ولا أذان ولا تنبيه للشروق."
+    },
+    {
+     "en": "Updating a TV from the phone is clearer. Update TV now makes an Android TV download and install the new version at once and shows its progress, and Install from this phone is there if the TV can’t update itself.",
+     "ar": "أصبح تحديث التلفاز من الهاتف أوضح. يجعل «حدّث التلفاز الآن» تلفاز أندرويد ينزّل الإصدار الجديد ويثبّته فورًا مع عرض التقدم، ويبقى «التثبيت من هذا الهاتف» إذا تعذّر على التلفاز تحديث نفسه."
     }
    ]
   }
