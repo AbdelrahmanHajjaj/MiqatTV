@@ -1,10 +1,13 @@
 {
   "title": {"ar": "ميقات {version}", "en": "Miqat {version}"},
-  "unreleased": [
-    {"en": "With automatic updates on, Miqat on Android also checks when you open it and offers the new version.", "ar": "عند تفعيل التحديث التلقائي على أندرويد، يتحقّق ميقات أيضًا عند فتحه ويعرض الإصدار الجديد."},
-    {"en": "On low-memory phones and older LG TVs, Twinkling stars and Prayer indicator glow start off and work when you turn them on.", "ar": "على الهواتف محدودة الذاكرة وتلفازات LG القديمة، يبدأ تلألؤ النجوم وتوهج مؤشر الصلاة متوقفين، ويعملان عند تشغيلهما."}
-  ],
+  "unreleased": [],
   "releases": [
+    {"version": "0.9.1", "changes": [
+      {"en": "With automatic updates on, Miqat on Android also checks when you open it and offers the new version.", "ar": "عند تفعيل التحديث التلقائي على أندرويد، يتحقّق ميقات أيضًا عند فتحه ويعرض الإصدار الجديد."},
+      {"en": "On low-memory phones and older LG TVs, Twinkling stars and Prayer indicator glow start off and work when you turn them on.", "ar": "على الهواتف محدودة الذاكرة وتلفازات LG القديمة، يبدأ تلألؤ النجوم وتوهج مؤشر الصلاة متوقفين، ويعملان عند تشغيلهما."},
+      {"en": "Miqat Phone is updated for Android 16.", "ar": "حُدّث ميقات للهاتف ليتوافق مع أندرويد 16."},
+      {"en": "Fixed Arabic letters cut off at the bottom in TV setup on Android phones.", "ar": "إصلاح اقتطاع أسفل الحروف العربية في إعداد التلفاز على هواتف أندرويد."}
+    ]},
     {"version": "0.9.0", "changes": [
       {"en": "Miqat has a new look on phones and TVs, with redesigned widgets and a choice of mihrab or circle on the Adhan screen.", "ar": "تصميم جديد لميقات على الهاتف والتلفاز، مع أدوات محدّثة وإمكانية اختيار المحراب أو الدائرة لشاشة الأذان."},
       {"en": "Android checks for automatic updates every six hours. Phones wait until idle to install them.", "ar": "عند تفعيل التحديث التلقائي على أندرويد، يتحقّق ميقات من التحديثات كل ست ساعات وينتظر خمول الهاتف لتثبيتها."},
