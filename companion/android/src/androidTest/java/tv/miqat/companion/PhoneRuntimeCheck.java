@@ -152,6 +152,8 @@ final class PhoneRuntimeCheck {
         try {
             PhonePlayback.stop(c);
             PhoneAlarms.cancel(c);
+            // An alert left by an earlier run would be grouped with the Adhan notification checked below.
+            c.getSystemService(NotificationManager.class).cancelAll();
             Map<String, String> changes = new LinkedHashMap<>();
             changes.put("reminders.volume", "0");
             changes.put("reminders.duration", "30");
