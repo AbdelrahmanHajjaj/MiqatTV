@@ -87,8 +87,10 @@ final class PhoneAppearance {
                 Drawable sky = new tv.miqat.ui.Stillwater(ground, surface,
                         Color.parseColor(palette.getString("gold-400")), prayer);
                 frame.setBackground(new LayerDrawable(new Drawable[] {shape, sky}));
-                content.setBackgroundColor(custom ? PhoneTheme.artworkShade(palette, ground, 0x38)
-                        : (ground & 0xffffff) | 0x38000000);
+                // The clock's text sits on the sky itself, which is pale after sunrise.
+                int shade = a.section.equals("clock") ? 0x99 : 0x38;
+                content.setBackgroundColor(custom ? PhoneTheme.artworkShade(palette, ground, shade)
+                        : (ground & 0xffffff) | (shade << 24));
                 frame.setClipToOutline(true);
                 return content;
             }
@@ -106,7 +108,7 @@ final class PhoneAppearance {
         background(shell, settings, false, false);
     }
 
-    private static int signaturePrayer(PhoneStore settings) throws Exception {
+    static int signaturePrayer(PhoneStore settings) throws Exception {
         long now = System.currentTimeMillis();
         tv.miqat.core.PrayerSelection next = tv.miqat.companion.core.PhonePrayerRules.INSTANCE.nextPrayer(
                 settings.day(now, 0).times, settings.day(now, 1).times, now);

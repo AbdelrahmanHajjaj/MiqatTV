@@ -1,6 +1,8 @@
 {
   "title": {"ar": "ميقات {version}", "en": "Miqat {version}"},
-  "unreleased": [],
+  "unreleased": [
+    {"en": "The time and date on the Android phone clock screen are easier to read, especially in the morning.", "ar": "أصبح الوقت والتاريخ في شاشة الساعة على هواتف أندرويد أسهل قراءة، خاصة في الصباح."}
+  ],
   "releases": [
     {"version": "0.9.1", "changes": [
       {"en": "With automatic updates on, Miqat on Android also checks when you open it and offers the new version.", "ar": "عند تفعيل التحديث التلقائي على أندرويد، يتحقّق ميقات أيضًا عند فتحه ويعرض الإصدار الجديد."},

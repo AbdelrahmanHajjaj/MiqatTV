@@ -51,6 +51,7 @@ final class PhoneLookCheck {
                         }
                     }
                 }
+                if (lang.equals("en")) skies(test, a, name, captures, failures);
                 PhoneUiCheck.on(test, a::finish);
             }
             follow(test, original, c);
@@ -60,6 +61,21 @@ final class PhoneLookCheck {
             PhoneRuntimeCheck.shell(test, "cmd uimode night no");
         }
         PhoneUiCheck.check(failures.isEmpty(), failures.size() + " unreadable: " + failures.subList(0, Math.min(25, failures.size())));
+    }
+
+    /** The sky follows the next prayer, so places around the world show every one at any hour. */
+    private static void skies(Instrumentation test, MainActivity a, String name, boolean captures, List<String> failures)
+            throws Exception {
+        PhoneUiCheck.on(test, () -> PhoneUiCheck.check(a.phoneUi.save(theme("mihrab", "miqat_signature"), false), "Theme not saved"));
+        Set<Integer> seen = new TreeSet<>();
+        for (int hour = -11; hour <= 11; hour++) {
+            Map<String, String> place = Map.of("prayer.location", "custom", "prayer.latitude", "30", "prayer.longitude", "" + hour * 15,
+                    "prayer.zone", "Etc/GMT" + (hour > 0 ? "-" : "+") + Math.abs(hour));
+            PhoneUiCheck.on(test, () -> PhoneUiCheck.check(a.phoneUi.save(place, false), "Place not saved"));
+            int prayer = PhoneAppearance.signaturePrayer(a.phoneUi.settings);
+            if (seen.add(prayer)) page(test, a, "phone-settings", "clock", name + "-sky" + prayer, captures, failures);
+        }
+        PhoneUiCheck.check(seen.equals(Set.of(0, 2, 3, 4, 5)), "Skies not covered: " + seen);
     }
 
     private static Map<String, String> theme(String theme, String scene) {
