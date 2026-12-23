@@ -578,10 +578,10 @@ final class WidgetHostCheck {
     private static void stripNextPrayer(MainActivity a) throws Exception {
         PhoneStore settings = PhoneStore.read(a);
         PhoneSchedule.Day today = settings.day(System.currentTimeMillis(), 0);
-        long[] stamps = {(long) today.times[0] - 1000, (long) today.times[0],
+        long[] stamps = {(long) today.times[0] - 1000, (long) today.times[0], (long) today.times[1] + 1000,
                 (long) today.times[2] + 1000, (long) today.times[5] + 1000,
                 settings.day(System.currentTimeMillis(), 1).start + 60000};
-        int[] expected = {0, 2, 3, 0, 0};
+        int[] expected = {0, 1, 2, 3, 0, 0};
         customWidgetContrast(a, settings, stamps[0]);
         WidgetOptions options = new WidgetOptions();
         options.layout = "strip";
@@ -598,7 +598,7 @@ final class WidgetHostCheck {
                     View column = strip.getChildAt(i);
                     ImageView border = column.findViewById(R.id.widget_prayer_highlight);
                     PhoneUiCheck.check((border.getVisibility() == View.VISIBLE) == (i == expected[n]),
-                            "Strip must outline exactly its next prayer, including overnight Fajr");
+                            "Strip must outline exactly what its countdown runs to, including sunrise and overnight Fajr");
                     if (i != expected[n]) continue;
                     PhoneSchedule.Day day = settings.day(stamps[n], 0);
                     double at = i == 0 && stamps[n] >= day.times[5]
