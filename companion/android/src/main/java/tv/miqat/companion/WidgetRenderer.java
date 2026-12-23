@@ -513,7 +513,7 @@ final class WidgetRenderer {
         }
         String fullTime=next == null ? "—" : text(time.format(new Date((long) next.getNextTime())));
         if (minimal) view.setContentDescription(layout.equals("next") ? R.id.widget_next_host : R.id.widget_root,
-                data.text("phone_next", ar) + ", " + (next == null ? data.text("phone_unavailable", ar)
+                data.text(next != null && next.getNext() == 1 ? "phone_fajr_ends" : "phone_next", ar) + ", " + (next == null ? data.text("phone_unavailable", ar)
                         : settings.prayerName(next.getNext(), next.getNextTime(), ar) + ", " + fullTime));
         if (minimal && width < 72 * Math.max(1f, context.getResources().getConfiguration().fontScale))
             time.applyPattern(time.toPattern().replace(" a", ""));
@@ -591,7 +591,7 @@ final class WidgetRenderer {
         else if (strip) prayer.setImageViewResource(R.id.widget_prayer_highlight, R.drawable.widget_strip_highlight);
         prayer.setViewVisibility(R.id.widget_prayer_highlight, next ? View.VISIBLE : View.GONE);
         if (strip && next) prayer.setContentDescription(R.id.widget_prayer_name,
-                name + ", " + data.text("phone_next", ar)
+                name + ", " + data.text(index == 1 ? "phone_fajr_ends" : "phone_next", ar)
                         + (day.start > now ? ", " + data.text("phone_tomorrow", ar) : ""));
         prayer.setInt(R.id.widget_prayer_highlight, "setColorFilter", accent);
         prayer.setTextColor(R.id.widget_prayer_name, next ? accent : ink);

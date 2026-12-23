@@ -13,7 +13,9 @@ All sources are in `src/commonMain/kotlin/tv/miqat/core/`.
 - `PrayerRules`: validates six prayer offsets in [-30, 30] and the Hijri offset
   limit; selects the current/next prayer from six epoch-millisecond times plus
   tomorrow's Fajr without changing them. `isPrayer` accepts the five prayer
-  indexes; sunrise is a marker with no alert or adhan. `floorToMinute` rounds
+  indexes; sunrise is a marker with no alert or adhan. `upcoming` is what a
+  countdown shows: the next prayer, or during Fajr the sunrise that ends it.
+  Alerts must use `select`. `floorToMinute` rounds
   any finite time down to its minute, including before the epoch; shells apply it
   to every method's unrounded times (see [prayer methods](PRAYER-METHODS.md)).
 - `PrayerComparison`: six signed whole-minute differences (online minus

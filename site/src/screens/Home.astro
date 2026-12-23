@@ -261,6 +261,7 @@ const W = { site: ar ? 'على التلفاز يفتح هذا' : 'On the TV this
   .cells :global(.cell:is([data-state='now'], [data-state='next']) :is(.name, .time)) { font-weight: 600; }
 
   .signature-brand, .dock-caption { display:none; }
+  :global(.tv[data-centered][data-sunrise]) .home-countdown :global(.info .label) { display:block; }
   :global(.tv[data-centered]) {
     .signature-brand { display:block; position:absolute; inset-inline-start:96px; top:51px; font-size:37px; font-weight:600; }
     .when { text-align:end; }

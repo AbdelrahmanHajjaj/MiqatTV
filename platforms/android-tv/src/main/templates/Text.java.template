@@ -35,6 +35,7 @@ final class Text {
     /** The arch verse's reference (An-Nisa 4:103), in the screen's digits like every other number. */
     String ref() { {{STRINGS:ref}} }
     String nextPrayer() { {{STRINGS:nextPrayer}} }
+    String fajrEnds() { {{STRINGS:fajrEnds}} }
     String today() { {{STRINGS:today}} }
     String settings() { {{STRINGS:settings}} }
     String settingsFiles() { {{STRINGS:settingsFiles}} }
@@ -86,6 +87,7 @@ final class Text {
     String adhanHideInput() { {{STRINGS:adhanHideInput}} }
     String nowTag() { {{STRINGS:nowTag}} }
     String nextTag() { {{STRINGS:nextTag}} }
+    String nextTagSunrise() { {{STRINGS:nextTagSunrise}} }
     String jumuahLabel() { {{STRINGS:jumuahLabel}} }
     String jumuah() { {{STRINGS:jumuah}} }
     String kahf() { {{STRINGS:kahf}} }

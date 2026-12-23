@@ -36,7 +36,7 @@ final class HomeSky {
 
     /** Adds the layers above the landscape at index zero and below the prayer content. */
     void add(FrameLayout frame, int accent, int prayer, boolean motion) {
-        boolean night = prayer == 0 || prayer == 5, dusk = prayer == 4;
+        boolean night = prayer <= 1 || prayer == 5, dusk = prayer == 4;
         float density = frame.getResources().getDisplayMetrics().density;
 
         View glow = layer(frame, new Glow(accent, .5f, .47f, .62f, .30f));

@@ -27,6 +27,6 @@ public final class ClockActivity extends Screen {
 
     @Override void onTick() {
         face.update(new Date());
-        if (sky != null) sky.setPrayer(face.prayerDay().nextIndex);
+        if (sky != null) sky.setPrayer(face.prayerDay().upcomingIndex);
     }
 }

@@ -44,13 +44,8 @@ class PhonePrayerRulesTest {
         assertEquals(emptyList(), rows("none", null, null))
         val beforeSunrise = PhonePrayerRules.selection(times, tomorrow, times[1] - 1)
         val afterSunrise = PhonePrayerRules.selection(times, tomorrow, times[1])
-        for (mode in listOf("current", "both")) {
-            val layout = PhoneHomeLayout("hidden", mode)
-            assertEquals(times[1].toLong(), layout.nextRowRefreshAt(beforeSunrise))
-            assertEquals(0L, layout.nextRowRefreshAt(afterSunrise))
-        }
-        for (mode in listOf("all", "next", "none"))
-            assertEquals(0L, PhoneHomeLayout("hidden", mode).nextRowRefreshAt(beforeSunrise))
+        assertEquals(listOf(PhoneHomePrayer(0, times[0], false), PhoneHomePrayer(1, times[1], true)),
+            PhoneHomeLayout("hidden", "both").prayerRows(beforeSunrise))
         assertEquals(emptyList(), PhoneHomeLayout("hidden", "current").prayerRows(afterSunrise))
         val all = PhoneHomeLayout("hidden", "all").prayerRows(afterSunrise)
         assertEquals(times.mapIndexed { index, time -> PhoneHomePrayer(index, time, index == 2) }, all)
@@ -109,9 +104,10 @@ class PhonePrayerRulesTest {
         assertFailsWith<IllegalArgumentException> { PhonePrayerRules.volumeIndex(70,0) }
     }
 
-    @Test fun nextPrayerSkipsSunriseAndUsesTomorrowWithoutInventingPolarTimes() {
+    @Test fun nextPrayerStopsAtSunriseAndUsesTomorrowWithoutInventingPolarTimes() {
         val tomorrow=times.map { it+86400000 }.toDoubleArray()
-        assertEquals(2,PhonePrayerRules.nextPrayer(times,tomorrow,600000.0)!!.next)
+        assertEquals(1,PhonePrayerRules.nextPrayer(times,tomorrow,600000.0)!!.next)
+        assertEquals(2,PhonePrayerRules.nextPrayer(times,tomorrow,900000.0)!!.next)
         assertEquals(tomorrow[0],PhonePrayerRules.nextPrayer(times,tomorrow,3000000.0)!!.nextTime)
         assertNull(PhonePrayerRules.nextPrayer(times,null,3000000.0))
         assertNull(PhonePrayerRules.nextPrayer(null,null,0.0))

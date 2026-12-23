@@ -29,7 +29,8 @@ onScreen('home', (stage, signal) => {
     $('.water-ring [data-marker]').setAttribute('transform', `rotate(${260 * c.day.progress} 300 300)`);
     $('.water-ring [data-progress]').setAttribute('stroke-dasharray', Math.round(1298 * (1 - c.day.progress)) + ' 1800');
     stage.toggleAttribute('data-glow', c.prefs.prayerGlow !== false);
-    stage.toggleAttribute('data-night-sky', c.prefs.skyMotion !== false && c.prefs.mode !== 'light' && water && [0, 5].includes(c.day.nextIndex));
+    stage.toggleAttribute('data-night-sky', c.prefs.skyMotion !== false && c.prefs.mode !== 'light' && water && [0, 1, 5].includes(c.day.upcomingIndex));
+    stage.toggleAttribute('data-sunrise', c.day.upcomingIndex === 1);
     $('.pills').classList.toggle('icons-only', !c.prefs.quickLabels);
     stage.dataset.homeLayout = c.prefs.homeLayout === 'classic' ? 'classic' : 'two_rows';
     const h = homeLayout(c.prefs, stage.querySelectorAll('.fav').length, c.t.ar);

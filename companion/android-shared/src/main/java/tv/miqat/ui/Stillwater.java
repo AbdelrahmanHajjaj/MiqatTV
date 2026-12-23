@@ -59,7 +59,9 @@ public final class Stillwater extends Drawable {
     }
 
     public void setPrayer(int next) {
-        if (next < 0 || next >= SKY.length || next == 1 || next == prayer) return;
+        // The dawn sky stays until sunrise.
+        if (next == 1) next = 0;
+        if (next < 0 || next >= SKY.length || next == prayer) return;
         prayer = next;
         painted = null;
         boolean noon = next == 2;
@@ -177,7 +179,7 @@ public final class Stillwater extends Drawable {
         }
 
         public void tick(long now, boolean motion, int prayer) {
-            boolean night = motion && (prayer == 0 || prayer == 5);
+            boolean night = motion && (prayer <= 1 || prayer == 5);
             for (int i = 0; i < dots.length; i++) {
                 long period = i == 0 ? 14000L : 19000L;
                 dots[i].setAlpha(night ? .43f + .21f * (float) Math.cos((now % period) * 2 * Math.PI / period) : 0);

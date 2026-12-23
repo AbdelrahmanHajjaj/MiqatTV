@@ -60,8 +60,8 @@ export function prayerDayModel(c: Ctx): Model {
 
   // The arch: Home's countdown, with the method and Asr school below (no Ramadan wording here).
   const arch = archModel(c);
-  arch.html.archLabel = day.friday && day.nextIndex === DHUHR ? t.s('jumuahLabel') : t.s('nextPrayer');
-  arch.html.archName = prayerLabel(day.nextIndex, names[day.nextIndex]);
+  arch.html.archLabel = day.friday && day.upcomingIndex === DHUHR ? t.s('jumuahLabel') : t.s(day.upcomingIndex === SUNRISE ? 'fajrEnds' : 'nextPrayer');
+  arch.html.archName = prayerLabel(day.upcomingIndex, names[day.upcomingIndex]);
   arch.html.archSub = t.methodName(methodOf(prefs));
   arch.html.archSub2 = t.school(prefs.hanafi);
 
@@ -74,7 +74,7 @@ export function prayerDayModel(c: Ctx): Model {
   const attr: Record<string, Record<string, string>> = { ...arch.attr };
 
   day.times.forEach((time, i) => {
-    const state = i === day.nowIndex ? 'now' : i !== day.nextIndex && time <= now ? 'past' : 'up';
+    const state = i === day.nowIndex ? 'now' : i !== day.upcomingIndex && time <= now ? 'past' : 'up';
     html['n' + i] = prayerLabel(i, names[i]);
     html['s' + i] = state === 'now' ? t.s('rowNow') : state === 'past' ? t.passed(i === SUNRISE) : t.in(duration(secondsUntil(time, now), false));
     html['t' + i] = clock(t, time, h24, 0.55);

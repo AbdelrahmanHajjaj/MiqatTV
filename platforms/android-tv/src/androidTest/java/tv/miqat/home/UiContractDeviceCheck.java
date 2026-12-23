@@ -1033,8 +1033,8 @@ final class UiContractDeviceCheck {
                 PrayerDay day = face.prayerDay();
                 boolean thursday = "-720".equals(offset);
                 String weekday = thursday ? (clock.t.ar ? "الخميس" : "Thursday") : (clock.t.ar ? "الجمعة" : "Friday");
-                String nextPrayer = clock.t.prayerNamesFor(day.friday)[day.nextIndex] + " "
-                    + Screen.clock(clock.t, day.nextTime, true, 1f, Prefs.zone(clock));
+                String nextPrayer = clock.t.prayerNamesFor(day.friday)[day.upcomingIndex] + " "
+                    + Screen.clock(clock.t, day.upcomingTime, true, 1f, Prefs.zone(clock));
                 check(clock.t.d(thursday ? "18:00" : "20:00").contentEquals(time.getText())
                     && date.getText().toString().startsWith(weekday) && nextPrayer.contentEquals(next.getContentDescription()),
                     "Clock time, weekday and next prayer follow the selected zone " + offset);

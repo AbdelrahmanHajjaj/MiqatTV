@@ -66,8 +66,8 @@ const nav = [
         <p class="sacred phone-demo-verse" lang="ar" dir="rtl">{sacred.prayerVerse.join(' ')}</p>
         <div class="phone-next">
           <time data-phone-hijri></time>
-          <p>{t.s('nextPrayer')}</p>
-          <div><h4 data-phone-next-name>{names[today.nextIndex]}</h4><span data-phone-next-time></span></div>
+          <p data-phone-next-title>{t.s('nextPrayer')}</p>
+          <div><h4 data-phone-next-name>{names[today.upcomingIndex]}</h4><span data-phone-next-time></span></div>
           <p>{L.countdown} <b data-phone-countdown dir="ltr"></b></p>
         </div>
         <p class="phone-status" data-phone-alert-status>{L.alertOff}</p>

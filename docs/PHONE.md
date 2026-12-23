@@ -32,7 +32,7 @@ it off. After a force stop, reopen Miqat to resume updates.
 ## Home and Hijri calendar
 
 Home shows today's timetable and a countdown to the next prayer; the ring empties
-as the prayer approaches. Tap the city for location settings or its icon to update
+as the prayer approaches. After Fajr it counts to sunrise, when Fajr ends. Tap the city for location settings or its icon to update
 your location. Open the Hijri calendar from the bottom bar or the date; swipe to
 change months or days. Browsing does not change scheduled alerts.
 
@@ -45,7 +45,7 @@ Start of week** (default Saturday) sets the first day for the calendar and weekd
 
 Tap a prayer and choose **Adhan**, **Short tone** or **Silent**, with vibration
 and weekdays set separately. Turning a prayer off keeps its choices. Sunrise is
-display-only. Weekday overrides change sound and vibration for one prayer.
+display-only and has no alert. Weekday overrides change sound and vibration for one prayer.
 
 **Settings → Prayer alerts → Prayer time offsets** lists the adjustment for all six
 times; each prayer's page also has its adjustment and before/after reminders. Changes save

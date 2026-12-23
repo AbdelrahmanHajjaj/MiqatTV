@@ -115,7 +115,8 @@ func prayerDay(_ start: Date, nextFajr: Date? = nil) -> WidgetSnapshot.Day {
     let times = hours.map { start.addingTimeInterval($0 * 3600) }
     var transitions = [
         WidgetSnapshot.Transition(start: start, nextIndex: 0, nextTime: times[0]),
-        .init(start: times[0], nextIndex: 2, nextTime: times[2]),
+        .init(start: times[0], nextIndex: 1, nextTime: times[1]),
+        .init(start: times[1], nextIndex: 2, nextTime: times[2]),
     ]
     if let nextFajr { transitions.append(.init(start: times[5], nextIndex: 0, nextTime: nextFajr)) }
     return .init(start: start, times: times, hijri: "", gregorian: "", transitions: transitions)
@@ -129,9 +130,12 @@ precondition(widget.nextPrayer(at: first) == nil)
 precondition(!widget.needsRefresh(at: first.addingTimeInterval(5 * 86400)))
 widget.locationConfirmed = true
 let afterFajr = firstTimes[0]
-let dhuhr = widget.nextPrayer(at: afterFajr)!
+let sunrise = widget.nextPrayer(at: afterFajr)!
+precondition(sunrise.index == 1 && sunrise.time == firstTimes[1])
+precondition(widget.previousPrayer(at: afterFajr, next: sunrise) == firstTimes[0])
+let dhuhr = widget.nextPrayer(at: firstTimes[1])!
 precondition(dhuhr.index == 2 && dhuhr.time == firstTimes[2])
-precondition(widget.previousPrayer(at: afterFajr, next: dhuhr) == firstTimes[0])
+precondition(widget.previousPrayer(at: firstTimes[1], next: dhuhr) == firstTimes[1])
 let isha = firstTimes[5]
 let fajr = widget.nextPrayer(at: isha)!
 precondition(fajr.index == 0 && fajr.time == tomorrowTimes[0])

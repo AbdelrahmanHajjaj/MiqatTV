@@ -462,7 +462,7 @@
       var label = view === 'home' && period > 0 ? escape(text.slice(0, period)) + ' <small>' + escape(text.slice(period + 1)) + '</small>' : escape(text);
       return '<div class="prayer' + (upcoming ? ' next' : i === current ? ' current' : time < +now ? ' past' : '') + '">' +
         (view === 'home' ? '<span class="prayer-head">' + prayerLabel(i, '') : '') +
-        '<span class="prayer-tag">' + (upcoming ? t('التالية', 'Next') : i === current ? t('الآن', 'Now') : '&nbsp;') + '</span>' +
+        '<span class="prayer-tag">' + (upcoming ? t(i === 1 ? 'التالي' : 'التالية', 'Next') : i === current ? t('الآن', 'Now') : '&nbsp;') + '</span>' +
         (view === 'home' ? '</span><span class="prayer-label">' + escape(labels[i]) + '</span>' : prayerLabel(i, labels[i])) +
         '<span class="time">' + label + '</span></div>';
     }).join('') + '</div>';
@@ -1105,8 +1105,8 @@
           (shade ? '' : window.MiqatBackgroundArt.callMosque()) +
       '<path class="inner" d="' + D.mihrab.inner + '"/></svg>' +
           '<div class="verse" lang="ar" dir="rtl">' + D.sacred.prayerVerse.map(escape).join(' <br>') + '</div>' +
-          '<div class="arch-info"><div class="card-metadata"><div class="card-hijri" data-hijri></div><div class="card-city">' + button('home-city', escape(city[language()]), '', 'city-name', controlLabel(uiContract.bind('prayer.location', 'choice')) + ': ' + city[language()]) + '</div></div><p class="eyebrow">' + s('nextPrayer') +
-          '</p><div class="prayer-name" dir="' + (language() === 'ar' ? 'rtl' : 'ltr') + '" data-next-label></div>' +
+          '<div class="arch-info"><div class="card-metadata"><div class="card-hijri" data-hijri></div><div class="card-city">' + button('home-city', escape(city[language()]), '', 'city-name', controlLabel(uiContract.bind('prayer.location', 'choice')) + ': ' + city[language()]) + '</div></div><p class="eyebrow" data-next-title></p>' +
+          '<div class="prayer-name" dir="' + (language() === 'ar' ? 'rtl' : 'ltr') + '" data-next-label></div>' +
           '<p class="prayer-time" data-next-time></p><div class="countdown" data-countdown></div></div></div>' +
           '<div class="home-clock courtyard"><div class="clock" data-clock></div><div class="muted header-hijri" data-hijri></div><div class="muted" data-gregorian></div></div>' + homeControls() +
           '<div class="home-prayers courtyard" data-prayers>' + prayers(now) + '</div><div class="home-actions courtyard"><p class="eyebrow">' +
@@ -1415,6 +1415,11 @@
         var fraction = A.progress(cachedDay, next, now);
         arc.setAttribute('stroke-dasharray', Math.round(1298 * (1 - fraction)) + ' 1800');
         screen.querySelector('.water-ring [data-marker]').setAttribute('transform', 'rotate(' + (260 * fraction) + ' 300 300)');
+      }
+      var title = screen.querySelector('[data-next-title]');
+      if (title) {
+        title.textContent = s(next.index === 1 ? 'fajrEnds' : 'nextPrayer');
+        if (next.index === 1) { title.setAttribute('data-sunrise', ''); } else { title.removeAttribute('data-sunrise'); }
       }
       putPrayer('[data-next-label]', next.index, (view === 'bar' ? ' · ' : '') + s('prayerNames')[next.index]);
       put('[data-countdown]', digits(A.duration(next.time - +now)));

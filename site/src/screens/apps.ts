@@ -36,8 +36,8 @@ export function appsModel(c: Ctx): Model {
   const { t, day, now } = c;
   return {
     html: {
-      chipLabel: prayerLabel(day.nextIndex, t.chip(prayerNames(c)[day.nextIndex])),
-      chipTime: t.d(duration(secondsUntil(day.nextTime, now), false)),
+      chipLabel: prayerLabel(day.upcomingIndex, t.chip(prayerNames(c)[day.upcomingIndex])),
+      chipTime: t.d(duration(secondsUntil(day.upcomingTime, now), false)),
     },
   };
 }

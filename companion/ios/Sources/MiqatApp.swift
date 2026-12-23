@@ -466,7 +466,7 @@ struct PrayerHome: View {
         let ringed = !textSize.isAccessibilitySize
         let accent = PhoneAppearance.color("gold-400", preferences: tone)
         return VStack(spacing: 6) {
-            PhoneNextPrayerHeading(preferences: preferences, tomorrow: tomorrow)
+            PhoneNextPrayerHeading(preferences: preferences, prayer: index, tomorrow: tomorrow)
             Label(preferences.prayerNames()[index], systemImage: PrayerTimesList.icons[index])
                 .font(.title2.weight(.semibold)).foregroundStyle(accent)
             Text(preferences.displayDigits(String(format: "%d:%02d:%02d",

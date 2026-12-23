@@ -12,13 +12,13 @@ export const DRIFT_MS = ms(tokens.motion['screensaver-drift-interval'].$value);
 
 export function screensaverModel(c: Ctx): Model {
   const { t, day, now, h24 } = c;
-  const secs = secondsUntil(day.nextTime, now);
+  const secs = secondsUntil(day.upcomingTime, now);
   const weekday = new Intl.DateTimeFormat(t.ar ? 'ar-EG' : 'en-GB', { weekday: 'long' }).format(now);
   return {
     html: {
       clock: clock(t, now, h24, 0.35),
       date: t.d(`${weekday}${t.sep()}${day.hijri.day} ${t.list('hijriMonths')[day.hijri.month]}`),
-      next: prayerLabel(day.nextIndex, prayerNames(c)[day.nextIndex]) + ' ' + clock(t, day.nextTime, h24),
+      next: prayerLabel(day.upcomingIndex, prayerNames(c)[day.upcomingIndex]) + ' ' + clock(t, day.upcomingTime, h24),
       left: t.inMinutes(Math.ceil(secs / 60), t.d(duration(secs, false))),
     },
   };

@@ -83,14 +83,17 @@ export function prayerDay(now: Date, prefs: Prefs, civilDate = now) {
   const times = timesOf(at(civilDate));
 
   const tomorrowFajr = minute(at(addDays(civilDate, 1)).fajr);
-  const selected = rules.select(new Float64Array(times.map(Number)), +tomorrowFajr, +now);
+  const epochs = new Float64Array(times.map(Number));
+  const selected = rules.select(epochs, +tomorrowFajr, +now), upcoming = rules.upcoming(epochs, +tomorrowFajr, +now);
   const nowIndex = selected.current, next = selected.next;
-  const start = next === FAJR && now < times[FAJR] ? minute(at(addDays(civilDate, -1)).isha) : times[rules.previousPrayer(next)];
-  const progress = rules.intervalProgress(+start, selected.nextTime, +now);
+  const start = upcoming.next === FAJR && now < times[FAJR] ? minute(at(addDays(civilDate, -1)).isha) : times[rules.previousPrayer(upcoming.next)];
+  const progress = rules.intervalProgress(+start, upcoming.nextTime, +now);
   if (next === FAJR && times[FAJR] <= now) times[FAJR] = tomorrowFajr;
   const h = hijriOf(civilDate, prefs.hijriOffset);
   return {
     city, times, progress, nowIndex, nextIndex: next, nextTime: times[next],
+    // What the countdown shows: the next prayer, or the sunrise that ends Fajr. Alerts use nextIndex.
+    upcomingIndex: upcoming.next, upcomingTime: times[upcoming.next],
     suhoorEnd: times[FAJR] > now ? times[FAJR] : tomorrowFajr,
     friday: civilDate.getDay() === 5,
     ramadan: h.month === RAMADAN,

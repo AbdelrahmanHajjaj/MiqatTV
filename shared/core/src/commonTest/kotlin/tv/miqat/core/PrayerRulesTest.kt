@@ -76,6 +76,11 @@ class PrayerRulesTest {
             assertEquals(current[i], result.current, "current at ${moments[i]}")
             assertEquals(next[i], result.next, "next at ${moments[i]}")
             assertEquals(if (moments[i] >= 10000.0) 12000.0 else times[next[i]], result.nextTime)
+            // The countdown stops at sunrise, where Fajr ends. Everything else matches the next prayer.
+            val shown = PrayerRules.upcoming(times, 12000.0, moments[i])
+            assertEquals(current[i], shown.current)
+            assertEquals(if (current[i] == 0) 1 else next[i], shown.next, "upcoming at ${moments[i]}")
+            assertEquals(if (current[i] == 0) times[1] else result.nextTime, shown.nextTime)
         }
         assertContentEquals(doubleArrayOf(1000.0, 2000.0, 4000.0, 6000.0, 8000.0, 10000.0), times)
     }

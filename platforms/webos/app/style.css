@@ -329,6 +329,8 @@ button.editing .segments { outline: 3px solid {{color.lapis-900}}; outline-offse
 [data-layout=compact] .home .arch { left: 96px; right: 96px; top: 242px; width: auto; height: 100px; background: {{color.lapis-800}}; border: 2px solid {{color.gold-400}}; border-radius: 18px; }
 [data-layout=compact] .arch-shape, [data-layout=compact] .verse, [data-layout=compact] .verse-ref, [data-layout=compact] .arch .eyebrow { display: none; }
 [data-layout=compact] .arch-info { left: 24px; right: 24px; width: auto; top: 6px; }
+[data-layout=compact] .arch-info .eyebrow[data-sunrise] { display: block; position: absolute; top: 56px; left: 5%; width: 30%; margin: 0; text-align: center; }
+[dir=rtl] [data-layout=compact] .arch-info .eyebrow[data-sunrise], [dir=rtl][data-layout=compact] .arch-info .eyebrow[data-sunrise] { left: auto; right: 5%; }
 [data-layout=compact] .prayer-name { font-size: 36px; display: inline-block; width: 30%; }
 [data-layout=compact] .prayer-time { display: inline-block; width: 30%; }
 [data-layout=compact] .countdown { display: inline-block; font-size: 48px; width: 30%; margin: 0; }
@@ -489,6 +491,7 @@ button.editing .segments { outline: 3px solid {{color.lapis-900}}; outline-offse
 #stage[data-centered=true] .home .verse br { display:none; }
 #stage[data-centered=true] .home .arch-info { width:500px !important; left:24px; top:103px; }
 #stage[data-centered=true] .home .arch-info .eyebrow, #stage[data-centered=true] .home-actions > .eyebrow { display:none; }
+#stage[data-centered=true] .home .arch-info .eyebrow[data-sunrise] { display:block; position:absolute; top:-26px; width:100%; margin:0; text-align:center; }
 #stage[data-centered=true] .home .prayer-name { font-size:44px; line-height:1.5; }
 #stage[data-centered=true] .home .countdown { margin:0; font-size:94px; line-height:1.5; }
 #stage[data-centered=true] .home .prayer-time { position:absolute; top:230px; width:100%; text-align:center; font-size:32px; }

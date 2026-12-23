@@ -109,6 +109,8 @@ export function callMosque() {
 
 // Static wallpaper. Hosts cache by palette and upcoming prayer, independently of the clock.
 export function stillwaterSvg(palette, prayer) {
+  // The dawn sky stays until sunrise.
+  if (prayer === 1) prayer = 0;
   const dark = palette['lapis-950'], hill = palette['lapis-900'], gold = palette['gold-400'];
   const sky = ['#4a577d', dark, '#f9ce61', '#33737b', '#874862', '#182953'][prayer] || dark;
   const light = ['#ffb897', dark, '#fff2a0', '#edc28c', '#ff995a', '#645687'][prayer] || hill;

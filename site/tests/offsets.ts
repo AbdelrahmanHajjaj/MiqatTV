@@ -24,6 +24,8 @@ for (let i = 0; i < 6; i++) {
   const boundary = prayerDay(today.times[i], cairo);
   assert.equal(boundary.nowIndex, i === 1 ? -1 : i, `current at boundary ${i}`);
   assert.equal(boundary.nextIndex, [2, 2, 3, 4, 5, 0][i], `next at boundary ${i}`);
+  assert.equal(boundary.upcomingIndex, [1, 2, 3, 4, 5, 0][i], `countdown at boundary ${i}`);
+  assert.equal(+boundary.upcomingTime, +boundary.times[boundary.upcomingIndex]);
   if (i === 5) assert.ok(+boundary.times[0] > +today.times[5], 'after Isha the displayed Fajr is tomorrow');
   else assert.equal(+boundary.times[0], +today.times[0]);
   assert.equal(+boundary.nextTime, +boundary.times[boundary.nextIndex]);

@@ -46,7 +46,8 @@ struct Stillwater: View {
     var body: some View {
         let skyline = Self.skyline
         let place = Self.mosquePlace
-        let next = prayer.flatMap { [0, 2, 3, 4, 5].contains($0) ? $0 : nil } ?? 3
+        // The dawn sky stays until sunrise.
+        let next = prayer.flatMap { $0 == 1 ? 0 : [0, 2, 3, 4, 5].contains($0) ? $0 : nil } ?? 3
         let ground = PhoneAppearance.rgb(colors["lapis-900"]) ?? 0
         let hill = PhoneAppearance.rgb(colors["lapis-800"]) ?? ground
         let gold = PhoneAppearance.rgb(colors["gold-400"]) ?? 0xFFFFFF
@@ -132,7 +133,7 @@ struct HomeSky: View {
     let moving: Bool
 
     var body: some View {
-        let night = prayer == 0 || prayer == 5
+        let night = prayer <= 1 || prayer == 5
         let dusk = prayer == 4
         GeometryReader { area in
             EllipticalGradient(colors: [accent, accent.opacity(0.5), accent.opacity(0)])

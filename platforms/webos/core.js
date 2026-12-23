@@ -155,7 +155,7 @@
     if (times.some(function (time) { return !isFinite(time); }) || !isFinite(+tomorrow.fajr)) { throw new Error('Prayer times unavailable for this location and date'); }
     return {previousIsha: rules.floorToMinute(+calculate(-1).isha), times: times.map(function (time) { return rules.floorToMinute(time); }), tomorrowFajr: rules.floorToMinute(+tomorrow.fajr)};
   }
-  function select(day, now) { return rules.select(new Float64Array(day.times), day.tomorrowFajr, +now); }
+  function select(day, now) { return rules.upcoming(new Float64Array(day.times), day.tomorrowFajr, +now); }
   function next(day, now) {
     var selected = select(day, now);
     return {index: selected.next, time: selected.nextTime};

@@ -50,7 +50,8 @@ const expected = new original.PrayerTimes(new original.Coordinates(30.0444, 31.2
 assert.equal(day.times[0], Math.floor(+expected.fajr / 60000) * 60000);
 assert.equal(A.clock(new Date('2026-11-10T10:30:00Z'), prefs), '12:30');
 assert.equal(A.wall(new Date('2026-11-10T23:30:00Z'), prefs).getUTCDate(), 11);
-assert.equal(A.next(day, day.times[0]).index, 2, 'sunrise is not a prayer notification');
+assert.equal(A.next(day, day.times[0]).index, 1, 'the countdown stops at sunrise');
+assert.equal(A.next(day, day.times[1]).index, 2);
 assert.equal(A.next(day, day.times[5]).time, day.tomorrowFajr);
 assert.equal(day.times[0], Math.floor(+expected.fajr / 60000) * 60000, 'after Isha, keep today’s Fajr in today’s row');
 const floorCairo = A.day(new Date('2026-11-12T10:00:00Z'), prefs);
@@ -153,7 +154,7 @@ for (const core of [A, serviceCore]) {
   }
   assert.deepEqual(Array.from(core.prefs({offsets: [-30, 30, 0, -1, 1, 0]}).offsets), [-30, 30, 0, -1, 1, 0]);
   const raw = {times: [10, 20, 30, 40, 50, 60], tomorrowFajr: 100};
-  for (const [time, current, next, nextTime] of [[9, -1, 0, 10], [10, 0, 2, 30], [20, -1, 2, 30],
+  for (const [time, current, next, nextTime] of [[9, -1, 0, 10], [10, 0, 1, 20], [20, -1, 2, 30],
     [30, 2, 3, 40], [40, 3, 4, 50], [50, 4, 5, 60], [60, 5, 0, 100], [99, 5, 0, 100]]) {
     const selected = core.select(raw, time);
     assert.deepEqual([selected.current, selected.next, selected.nextTime], [current, next, nextTime]);
