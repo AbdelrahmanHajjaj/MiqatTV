@@ -1,6 +1,8 @@
 {
   "title": {"ar": "ميقات {version}", "en": "Miqat {version}"},
-  "unreleased": [],
+  "unreleased": [
+    {"en": "On low-memory phones and older LG TVs, Twinkling stars and Prayer indicator glow start off and work when you turn them on.", "ar": "على الهواتف محدودة الذاكرة وتلفازات LG القديمة، يبدأ تلألؤ النجوم وتوهج مؤشر الصلاة متوقفين، ويعملان عند تشغيلهما."}
+  ],
   "releases": [
     {"version": "0.9.0", "changes": [
       {"en": "Miqat has a new look on phones and TVs, with redesigned widgets and a choice of mihrab or circle on the Adhan screen.", "ar": "تصميم جديد لميقات على الهاتف والتلفاز، مع أدوات محدّثة وإمكانية اختيار المحراب أو الدائرة لشاشة الأذان."},

@@ -284,12 +284,29 @@ const server = http.createServer((req, res) => {
     });
     for (const [engine, moves] of [['Mozilla/5.0 (Web0S) AppleWebKit/538.2 Safari/538.2', 'false'],
       ['Mozilla/5.0 (Web0S) AppleWebKit/537.36 Chrome/38.0.2125.122', 'false'], ['Mozilla/5.0 (Web0S) AppleWebKit/537.36 Chrome/53.0.2785.34', 'true']]) {
-      await page.evaluate(value => sessionStorage.setItem('fixture-engine', value), engine);
-      await page.reload(); await inputRestored();
-      for (const name of ['data-sky-motion', 'data-prayer-glow'])
-        assert.equal(await page.locator('#stage').getAttribute(name), moves, name + ' on ' + engine);
+      await page.evaluate(value => {
+        sessionStorage.setItem('fixture-engine', value);
+        localStorage.removeItem('miqat-older-tv-still');
+        const state = JSON.parse(localStorage.getItem('fixture') || '{}');
+        state.prefs = window.Miqat.prefs({...state.prefs, skyMotion: true, prayerGlow: true});
+        localStorage.setItem('fixture', JSON.stringify(state));
+      }, engine);
+      const motion = async expected => {
+        await page.waitForFunction(value => {
+          const stage = document.getElementById('stage'), saved = JSON.parse(localStorage.getItem('fixture')).prefs;
+          return stage.getAttribute('data-sky-motion') === value[0] && stage.getAttribute('data-prayer-glow') === value[1]
+            && String(saved.skyMotion) === value[0] && String(saved.prayerGlow) === value[1];
+        }, expected, {timeout: 5000});
+      };
+      await page.reload(); await inputRestored(); await motion([moves, moves]);
+      // The viewer's own choice then wins, also after a restart.
+      await page.evaluate(() => {
+        const state = JSON.parse(localStorage.getItem('fixture'));
+        state.prefs.skyMotion = true; localStorage.setItem('fixture', JSON.stringify(state));
+      });
+      await page.reload(); await inputRestored(); await motion(['true', moves]);
     }
-    await page.evaluate(() => sessionStorage.removeItem('fixture-engine'));
+    await page.evaluate(() => { sessionStorage.removeItem('fixture-engine'); localStorage.removeItem('fixture'); });
     await page.reload();
     await inputRestored();
     const beforeSpacing = await page.evaluate(() => localStorage.getItem('fixture'));

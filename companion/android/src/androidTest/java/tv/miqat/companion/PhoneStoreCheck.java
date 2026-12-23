@@ -7,6 +7,7 @@ import java.util.*;
 /** Real Android storage/metadata boundary; never schedules or plays a prayer. */
 final class PhoneStoreCheck {
     static void run(Instrumentation test)throws Exception {
+        lightMotion(test.getTargetContext());
         android.content.Context context=test.getTargetContext();SharedPreferences prefs=PhoneStore.preferences(context);
         String original=prefs.getString("settings",null);
         Map<String,?> tvSettings=new HashMap<>(context.getSharedPreferences("companion",0).getAll());
@@ -29,6 +30,37 @@ final class PhoneStoreCheck {
         }finally{
             SharedPreferences.Editor restore=prefs.edit();if(original==null)restore.remove("settings");else restore.putString("settings",original);
             CompanionCheck.check(restore.commit(),"Cannot restore phone settings fixture");
+        }
+    }
+
+    /** A low-memory phone starts still, says so in its switches, and then keeps what the user picks. */
+    static void lightMotion(android.content.Context context) throws Exception {
+        SharedPreferences prefs = PhoneStore.preferences(context);
+        String original = prefs.getString("settings", null);
+        boolean chosen = prefs.contains(PhoneStore.MOTION_CHOSEN);
+        java.lang.reflect.Field light = tv.miqat.ui.LightGraphics.class.getDeclaredField("light");
+        light.setAccessible(true);
+        Object device = tv.miqat.ui.LightGraphics.on(context);
+        String sky = "appearance.sky-motion", glow = "appearance.prayer-glow";
+        try {
+            light.set(null, false);
+            PhoneStore.read(context).changed(Map.of(sky, "true", glow, "true")).save(context);
+            CompanionCheck.check(prefs.edit().remove(PhoneStore.MOTION_CHOSEN).commit(), "Cannot prepare motion fixture");
+            light.set(null, true);
+            PhoneStore still = PhoneStore.read(context);
+            CompanionCheck.check(still.value(sky).equals("false") && still.value(glow).equals("false"),
+                    "A low-memory phone showed motion switches as on");
+            still.changed(Map.of(sky, "true")).save(context);
+            PhoneStore picked = PhoneStore.read(context);
+            CompanionCheck.check(picked.value(sky).equals("true") && picked.value(glow).equals("false"),
+                    "A low-memory phone ignored the chosen motion");
+        } finally {
+            light.set(null, device);
+            SharedPreferences.Editor restore = prefs.edit();
+            if (original == null) restore.remove("settings");
+            else restore.putString("settings", original);
+            if (!chosen) restore.remove(PhoneStore.MOTION_CHOSEN);
+            CompanionCheck.check(restore.commit(), "Could not restore settings after motion fixture");
         }
     }
 

@@ -262,7 +262,9 @@ final class PhoneHome {
             View landscape = new View(a);
             landscape.setBackground(new tv.miqat.ui.Stillwater(a.ground, a.surface, a.accent, next));
             frame.addView(landscape, 0, new FrameLayout.LayoutParams(-1, -1));
-            if (!tv.miqat.ui.LightGraphics.on(a)) sky.add(frame, a.accent, next, moves("appearance.sky-motion"));
+            boolean moving = moves("appearance.sky-motion");
+            // On a low-memory device the extra layers appear only when the user turns them on.
+            if (moving || !tv.miqat.ui.LightGraphics.on(a)) sky.add(frame, a.accent, next, moving);
             hero.setBackgroundColor(ui.displayedAppearance.customTheme()
                     ? PhoneTheme.artworkShade(ui.appearance.heroTone(ui.displayedAppearance).colors(), a.ground, 0x28)
                     : (a.ground & 0xffffff) | 0x28000000);
@@ -314,7 +316,7 @@ final class PhoneHome {
     }
 
     private boolean moves(String setting) {
-        return a.views.motionEnabled() && !tv.miqat.ui.LightGraphics.on(a) && "true".equals(ui.settings.value(setting));
+        return a.views.motionEnabled() && "true".equals(ui.settings.value(setting));
     }
 
     private TextView dialLine(LinearLayout group, String value, int sp, int color, String tag) {

@@ -3,7 +3,7 @@
 
 ## Unreleased
 
-Nothing yet.
+- On low-memory phones and older LG TVs, Twinkling stars and Prayer indicator glow start off and work when you turn them on.
 
 ## v0.9.0
 
