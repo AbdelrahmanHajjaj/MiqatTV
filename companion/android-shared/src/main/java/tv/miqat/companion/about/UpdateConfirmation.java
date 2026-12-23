@@ -51,8 +51,11 @@ public final class UpdateConfirmation extends BroadcastReceiver {
 
     static synchronized void onReturn(Activity activity) {
         SharedPreferences state = store(activity);
-        if (state.getBoolean("presented", false) && !state.contains("returned"))
-            returned(activity, state);
+        if (!state.getBoolean("presented", false) || state.contains("returned")) return;
+        // Android 8 closes its installer when the person goes to allow installs from Miqat.
+        if (state.getBoolean("blocked", false) && activity.getPackageManager().canRequestPackageInstalls()
+                && askAgain(activity)) return;
+        returned(activity, state);
     }
 
     private static void returned(Context context, SharedPreferences state) {
@@ -175,7 +178,7 @@ public final class UpdateConfirmation extends BroadcastReceiver {
 
     private static SharedPreferences.Editor clearSession(SharedPreferences.Editor edit) {
         return edit.remove("session").remove("intent").remove("code").remove("version").remove("url").remove("quiet").remove("quiet-result-since")
-                .remove("waiting").remove("presented").remove("returned").remove("failed").remove("observed").remove("progress");
+                .remove("waiting").remove("presented").remove("blocked").remove("returned").remove("failed").remove("observed").remove("progress");
     }
 
     private static void watch(Context context, int id, long delay) {
@@ -461,7 +464,9 @@ public final class UpdateConfirmation extends BroadcastReceiver {
             activity.startActivity(confirm);
             if (pending.getBoolean("quiet", false))
                 UpdateNotifications.automatic(activity, pending.getString("version", ""), false);
-            if (!pending.edit().putBoolean("presented", true).remove("returned").putLong("observed", SystemClock.elapsedRealtime()).commit())
+            if (!pending.edit().putBoolean("presented", true).remove("returned")
+                    .putBoolean("blocked", !activity.getPackageManager().canRequestPackageInstalls())
+                    .putLong("observed", SystemClock.elapsedRealtime()).commit())
                 Log.w("MiqatUpdate", "Could not save the presented installer approval for session " + id);
             watch(activity, id, CALLBACK_GRACE);
             presentedSession = id;
