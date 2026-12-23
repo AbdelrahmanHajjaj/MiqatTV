@@ -36,6 +36,8 @@ esac
 "${adb[@]}" shell am start -W -n "$package/.MainActivity" | tee "$logs/signed-launch.log"
 grep -q '^Status: ok' "$logs/signed-launch.log" || block 'Signed app launch failed'
 "${adb[@]}" shell pidof "$package"
+# Android starts a removed app for a queued broadcast, and the crash dialog then covers the first check.
+timeout 180 "${adb[@]}" shell am wait-for-broadcast-idle | tail -1
 "${adb[@]}" uninstall "$package"
 
 instrument() {
