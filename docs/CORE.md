@@ -38,7 +38,7 @@ All sources are in `src/commonMain/kotlin/tv/miqat/core/`.
 - `DisplayText.digits`: converts Western, Arabic-Indic and Persian digits to
   Western or Arabic-Indic output.
 - `HomeNavigation` and `AllAppsNavigation`: semantic focus nodes and logical
-  cardinal moves for Home (up to nine apps and five recent apps) and the
+  cardinal moves for Home (up to nine favourites) and the
   five-column All apps grid. Shells translate RTL once; no pixels or key codes
   enter the core. Behaviour is specified in the [UI contract](UI-CONTRACT.md).
 - `UiContract` reads IDs, kinds, label references, bounds and choices from the

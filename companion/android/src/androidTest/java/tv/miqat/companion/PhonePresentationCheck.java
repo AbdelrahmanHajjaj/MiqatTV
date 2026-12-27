@@ -146,12 +146,8 @@ final class PhonePresentationCheck {
                         PhoneAdhanScreen player = (PhoneAdhanScreen) shown;
                         await(test,player::hasWindowFocus,5000,"Player did not gain focus");
                         PhoneUiCheck.capture(test,c,"adhan-foreground-screen",capture);
-                        View switcher = player.getWindow().getDecorView().findViewWithTag("adhan.shape");
-                        on(test,switcher::performClick);
-                        test.waitForIdleSync();
-                        PhoneUiCheck.capture(test,c,"adhan-foreground-alternate",capture);
-                        check(PhonePlayback.outputStarted() && id.equals(PhonePlayback.currentId()),"Changing the frame interrupted playback");
-                        on(test,switcher::performClick);
+                        check(player.getWindow().getDecorView().findViewWithTag("adhan.shape") == null,
+                                "Unexpected frame switch during playback");
                         View stop = player.getWindow().getDecorView().findViewWithTag("adhan.stop-close");
                         check(stop instanceof android.widget.Button, "Expected a Stop button");
                         on(test,stop::performClick);

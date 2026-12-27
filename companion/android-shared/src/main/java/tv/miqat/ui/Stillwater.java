@@ -201,7 +201,10 @@ public final class Stillwater extends Drawable {
             glow = next;
             invalidateSelf();
         }
-        public Dial(int ground, int accent) {
+        private final boolean counterclockwise;
+
+        public Dial(int ground, int accent, boolean counterclockwise) {
+            this.counterclockwise = counterclockwise;
             this.accent = accent;
             tint = (ground & 0xffffff) | 0x70000000;
             pen.setStrokeCap(Paint.Cap.ROUND);
@@ -212,7 +215,6 @@ public final class Stillwater extends Drawable {
             glow = alpha;
             invalidateSelf();
         }
-        /** The bright arc is the time left: it shrinks behind the dot as a countdown falls. */
         public void remaining(double fraction) {
             int next = (int) Math.round((1 - fraction) * 260);
             if (next == degrees) return;
@@ -234,8 +236,8 @@ public final class Stillwater extends Drawable {
             canvas.drawArc(circle, 140, 260, false, pen);
             if (degrees < 0) return;
             pen.setColor(accent);
-            canvas.drawArc(circle, 140 + degrees, 260 - degrees, false, pen);
-            double angle = Math.toRadians(140 + degrees);
+            canvas.drawArc(circle, counterclockwise ? 140 : 140 + degrees, 260 - degrees, false, pen);
+            double angle = Math.toRadians(counterclockwise ? 400 - degrees : 140 + degrees);
             float r = circle.width() / 2;
             pen.setStyle(Paint.Style.FILL);
             float x = circle.centerX() + r * (float) Math.cos(angle);

@@ -18,7 +18,7 @@ final class HomePreview extends View {
     private final Map<String,String> values;
     private final JSONObject base, colors;
     private final boolean ar;
-    private final boolean twelveHour, sideDial;
+    private final boolean twelveHour, sideDial, signatureScene;
     private final tv.miqat.ui.SignaturePreview signature;
 
     HomePreview(Context context,Catalog catalog,Map<String,String> values,boolean ar,LanTv tv,boolean lg) {
@@ -40,12 +40,13 @@ final class HomePreview extends View {
             colors=theme==null?base:theme.optJSONObject("colors");
         }
         String scene = values.getOrDefault("appearance.background", "miqat_signature");
-        boolean signatureScene = ("miqat_signature".equals(scene) || "theme".equals(scene) && "mihrab".equals(id))
-                && !"custom".equals(id) && "mihrab".equals(values.get("appearance.countdown"));
+        signatureScene = ("miqat_signature".equals(scene) || "theme".equals(scene) && "mihrab".equals(id))
+                && !"custom".equals(id);
+        boolean full = "mihrab".equals(values.get("appearance.countdown"));
         boolean standardSize = Integer.parseInt(values.getOrDefault("display.size", "100")) <= 110;
-        boolean centered = signatureScene && standardSize && "auto".equals(values.get("appearance.position"))
+        boolean centered = standardSize && (!full || signatureScene && "auto".equals(values.get("appearance.position")))
                 && !"classic".equals(values.get("appearance.favourites"));
-        sideDial = signatureScene && !centered && (standardSize || lg);
+        sideDial = full && signatureScene && !centered && (standardSize || lg);
         signature = centered ? new tv.miqat.ui.SignaturePreview(color("lapis-950"), color("lapis-700"),
                 color("gold-400"), color("plaster-100"), color("lapis-800")) : null;
         setContentDescription(catalog.label(catalog.data.optJSONObject("text").optJSONObject("preview"),ar));
@@ -68,7 +69,10 @@ final class HomePreview extends View {
             int slots = "all".equals(prayers) ? 6 : "both".equals(prayers) ? 2 : "none".equals(prayers) ? 0 : 1;
             boolean eastern = "eastern".equals(values.get("display.digits")) || "auto".equals(values.get("display.digits")) && ar;
             String clock = twelveHour ? (ar ? "2:30 م" : "2:30 PM") : "14:30";
-            signature.draw(actual, getWidth(), getHeight(), ar, slots, ar ? "العصر" : "Asr",
+            String mode = values.get("appearance.countdown");
+            signature.draw(actual, getWidth(), getHeight(), ar, slots,
+                    "compact".equals(mode) ? 1 : "hidden".equals(mode) ? 2 : 0,
+                    "bottom".equals(values.get("appearance.compact-position")), signatureScene, ar ? "العصر" : "Asr",
                     DisplayText.INSTANCE.digits("45:00", eastern), DisplayText.INSTANCE.digits(clock, eastern));
             return;
         }

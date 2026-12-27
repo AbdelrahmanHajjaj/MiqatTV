@@ -399,6 +399,7 @@ struct PhoneAppearanceEditor: View {
             } else {
                 Section(preferences.text("phone_light_motion")) {
                     PhoneUi.bindAppearanceSkyMotion().toggle($preferences)
+                    PhoneUi.bindAppearanceCounterclockwise().toggle($preferences)
                     PhoneUi.bindAppearancePrayerGlow().toggle($preferences)
                     let light = PhoneUi.bindAppearanceLighting()
                     light.stepper(value: $preferences.lighting) {

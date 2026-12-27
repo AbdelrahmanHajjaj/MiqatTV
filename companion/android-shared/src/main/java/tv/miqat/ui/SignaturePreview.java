@@ -16,24 +16,36 @@ public final class SignaturePreview {
         this.surface = surface;
         sky = new Stillwater(ground, hill, gold, 3);
         sky.setBounds(0, 0, 640, 360);
-        dial = new Stillwater.Dial(ground, gold);
+        dial = new Stillwater.Dial(ground, gold, false);
         dial.setBounds(219, 7, 421, 209);
         dial.remaining(.6);
         paint.setTextAlign(Paint.Align.CENTER);
     }
 
     public void draw(Canvas canvas, int width, int height, boolean rtl, int slots,
-                     String name, String countdown, String clock) {
+                     int mode, boolean bottom, boolean skyline, String name, String countdown, String clock) {
         int save = canvas.save();
         canvas.scale(width / 640f, height / 360f);
-        sky.draw(canvas);
-        dial.draw(canvas);
-        paint.setColor(gold);
-        paint.setTextSize(19);
-        canvas.drawText(name, 320, 87, paint);
+        if (skyline) sky.draw(canvas);
+        if (mode == 0) {
+            dial.draw(canvas);
+            paint.setColor(gold);
+            paint.setTextSize(19);
+            canvas.drawText(name, 320, 87, paint);
+            paint.setColor(text);
+            paint.setTextSize(42);
+            canvas.drawText(countdown, 320, 136, paint);
+        } else if (mode == 1) {
+            float y = bottom ? 173 : 70;
+            paint.setColor(surface);
+            canvas.drawRoundRect(107, y, 533, y + 34, 8, 8, paint);
+            paint.setColor(gold);
+            paint.setTextSize(17);
+            canvas.drawText(name, rtl ? 465 : 175, y + 23, paint);
+            paint.setColor(text);
+            canvas.drawText(countdown, 320, y + 23, paint);
+        }
         paint.setColor(text);
-        paint.setTextSize(42);
-        canvas.drawText(countdown, 320, 136, paint);
         paint.setTextSize(17);
         canvas.drawText(clock, rtl ? 66 : 574, 34, paint);
         if (rtl) canvas.scale(-1, 1, 320, 180);

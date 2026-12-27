@@ -33,7 +33,6 @@ final class Redirects {
         try {
             s.startActivities(new Intent[] {home, open.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK
                     | Intent.FLAG_ACTIVITY_RESET_TASK_IF_NEEDED)});
-            Apps.remember(s, to);
         } catch (RuntimeException failure) {
             Log.w("MiqatRedirects", "Redirect target could not be opened", failure);
         }

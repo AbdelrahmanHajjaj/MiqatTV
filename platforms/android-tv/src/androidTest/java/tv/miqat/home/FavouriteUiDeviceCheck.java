@@ -61,8 +61,10 @@ final class FavouriteUiDeviceCheck {
         try {
             check(prefs.edit().putBoolean("hide_system_apps", false).putBoolean("repair_service", false).putInt("appearance_cycle", 0).commit(), "Set bounded UI prerequisites");
             check(prefs.edit().remove("favourites").commit(), "Clear favourite choices in the owned fixture");
-            check(Apps.slots(test.getTargetContext(), new Text(false, false)).size() == Math.min(6, installed.size()),
-                    "Fresh Home must default to six favourites when available");
+            List<String> available = Apps.favourites(test.getTargetContext());
+            available.retainAll(installed);
+            check(Apps.slots(test.getTargetContext()).equals(available),
+                    "Missing favourites must not bring unrelated apps onto Home");
             Apps.saveFavourites(test.getTargetContext(), original);
             apps[0] = start(test);
 

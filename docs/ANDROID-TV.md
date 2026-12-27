@@ -8,9 +8,11 @@ dates, storage, scheduling, playback and UI stay in this shell.
 
 ## Home
 
-- Home holds up to nine favourites in two rows, or **Classic — one row** with
-  four larger tiles (**Home & appearance → Favourite rows**). Up to five recent
-  apps launched through Miqat appear beside **All apps**.
+- Home shows installed favourites. The automatic dock keeps up to nine favourites
+  in place and marks them with stars. Use **All apps** for other apps.
+  **Home & appearance → App layout → Classic** shows up to four larger tiles.
+- **Counterclockwise countdown ring** reverses the direction of the countdown.
+  The highlighted arc always shows the time left.
 - **All apps → hold OK** adds, reorders or removes a favourite. **Replace a
   favourite** returns to Home to pick the tile. **Uninstall** opens Android's
   confirmation for removable apps.
@@ -122,7 +124,7 @@ preferences it changes.
 | `dock-timeout` | Prayer bar inactivity, key presses, input picker and passive tab | Owned emulator, API 26+. Temporarily enables the prayer service. |
 | `online` | Check online parsing, transport limits and UI | Uses fake connections. |
 | `online-network` | One real HTTPS request to AlAdhan | Sends fixed public Cairo test values. |
-| `opacity` | Home mihrab opacity 50–100% | |
+| `opacity` | Countdown panel opacity 50–100% | |
 | `call` | Adhan screen layout in both languages, 80–150% | Owned emulator; no sound. |
 | `companion` | Companion loopback TLS and real shell preferences | Owned emulator, never a physical TV. |
 | `companion-host` | Second-emulator host for `companion/check-live.ps1` | Owned emulator. |

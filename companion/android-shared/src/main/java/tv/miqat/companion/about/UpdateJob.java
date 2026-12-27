@@ -40,7 +40,7 @@ public final class UpdateJob extends JobService {
         String updateStatus(String version, boolean installed);
     }
 
-    private static boolean optedIn(Context context) {
+    static boolean optedIn(Context context) {
         return ((Preferences) context.getApplicationContext()).automaticUpdatesEnabled();
     }
 
@@ -109,16 +109,6 @@ public final class UpdateJob extends JobService {
 
     private static SharedPreferences offerStore(Context context) {
         return context.getSharedPreferences("update-offer", MODE_PRIVATE);
-    }
-
-    static boolean visitCheckDue(Context context) {
-        if (!optedIn(context)) return false;
-        long now = System.currentTimeMillis(), last = offerStore(context).getLong("visit-check", 0);
-        return last > now || now - last >= UpdateCadence.INTERVAL;
-    }
-
-    static void visitChecked(Context context) {
-        offerStore(context).edit().putLong("visit-check", System.currentTimeMillis()).apply();
     }
 
     static AboutUpdates.Result lastOffer(Context context) {

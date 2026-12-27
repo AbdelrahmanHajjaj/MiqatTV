@@ -252,6 +252,10 @@ enum PhoneUi: SharedPhoneUiContract {
         PhoneToggleBinding(definition: SharedPhoneUiDefinition.appearanceSkyMotion, value: \.skyMotion)
     }
 
+    static func bindAppearanceCounterclockwise() -> PhoneToggleBinding {
+        PhoneToggleBinding(definition: SharedPhoneUiDefinition.appearanceCounterclockwise, value: \.counterclockwise)
+    }
+
     static func bindAppearancePrayerGlow() -> PhoneToggleBinding {
         PhoneToggleBinding(definition: SharedPhoneUiDefinition.appearancePrayerGlow, value: \.prayerGlow)
     }

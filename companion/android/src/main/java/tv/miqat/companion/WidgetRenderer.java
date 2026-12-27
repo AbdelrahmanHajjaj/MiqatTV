@@ -468,9 +468,9 @@ final class WidgetRenderer {
         android.graphics.RectF track = new android.graphics.RectF(inset, inset, pixels - inset, pixels - inset);
         canvas.drawArc(track, twin ? 140 : -90, twin ? 260 : 360, false, paint);
         paint.setColor(accent);
-        // What is left ends at the ring's end, so every countdown empties clockwise as on Home.
         float sweep = (float) ((twin ? 260 : 360) * fraction);
-        canvas.drawArc(track, (twin ? 400 : 270) - sweep, sweep, false, paint);
+        float start = options.counterclockwise ? (twin ? 140 : -90) : (twin ? 400 : 270) - sweep;
+        canvas.drawArc(track, start, sweep, false, paint);
         return image;
     }
 

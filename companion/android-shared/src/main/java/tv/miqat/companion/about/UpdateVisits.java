@@ -10,7 +10,9 @@ public final class UpdateVisits implements Application.ActivityLifecycleCallback
         boolean showUpdateResult();
     }
 
-    private static WeakReference<Activity> returning = new WeakReference<>(null);
+    private static WeakReference<Activity> resumed = new WeakReference<>(null);
+    private static boolean returning;
+    private static AboutUpdates.Result pendingOffer;
     private static int started;
 
     static boolean visible() {
@@ -18,14 +20,31 @@ public final class UpdateVisits implements Application.ActivityLifecycleCallback
     }
 
     public static boolean takeFocus(Activity activity) {
-        if (returning.get() != activity || !activity.hasWindowFocus()) return false;
-        returning.clear();
+        if (resumed.get() != activity || !activity.hasWindowFocus()) return false;
+        if (!returning) return pendingOffer != null;
+        returning = false;
         UpdateConfirmation.onReturn(activity);
         return true;
     }
 
+    // A dialog can briefly own focus without pausing its host. Keep the result for the next focus event.
+    static void offer(AboutUpdates.Result update) {
+        pendingOffer = update;
+        if (resumed.get() instanceof Host host) host.showUpdateResult();
+    }
+
+    static AboutUpdates.Result takeOffer() {
+        AboutUpdates.Result result = pendingOffer;
+        pendingOffer = null;
+        return result;
+    }
+
     @Override public void onActivityStarted(Activity activity) {
-        if (started++ == 0) UpdateConfirmation.startVisit();
+        if (started++ == 0) {
+            UpdateConfirmation.startVisit();
+            AboutUpdates.startVisit();
+            pendingOffer = null;
+        }
     }
 
     @Override public void onActivityStopped(Activity activity) {
@@ -35,7 +54,8 @@ public final class UpdateVisits implements Application.ActivityLifecycleCallback
     @Override public void onActivityResumed(Activity activity) {
         if (activity instanceof Host host) {
             UpdateConfirmation.onResume(activity);
-            returning = new WeakReference<>(activity);
+            resumed = new WeakReference<>(activity);
+            returning = true;
             host.showUpdateResult();
         }
     }
@@ -43,7 +63,7 @@ public final class UpdateVisits implements Application.ActivityLifecycleCallback
     @Override public void onActivityPaused(Activity activity) {
         if (activity instanceof Host) {
             UpdateConfirmation.onPause(activity);
-            if (returning.get() == activity) returning.clear();
+            if (resumed.get() == activity) resumed.clear();
         }
     }
 

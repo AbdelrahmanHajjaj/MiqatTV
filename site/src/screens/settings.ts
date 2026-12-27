@@ -177,13 +177,18 @@ export function rowsFor(c: Ctx, section: number, radioOn = false, offsetsPage = 
         id === 'appearance.palette' && p.theme === 'custom' ? [...paletteRow('accent', 'accent'), ...paletteRow('page', 'page')]
           : [{ ...appearance[id], label: t.s(uiContract.control(id).labelKey) }]),
       { id: 'homeCountdown', kind: 'seg', label: t.s('homeCountdown'), help: '', segs: t.list('homeCountdowns'), selected: mode },
-      { id: 'homePosition', kind: 'seg', label: t.s('homePosition'), help: '', segs: mode === 2 ? ['—'] : t.list(mode === 1 ? 'homeBars' : 'homeSides'), selected: mode === 2 ? 0 : homeChoice(mode === 1 ? p.homeBar : p.homeSide, mode === 1 ? 1 : 2) },
+      ...(mode === 2 ? [] : [
+        { id: 'homePosition', kind: 'seg' as const, label: t.s('homePosition'), help: '', segs: t.list(mode === 1 ? 'homeBars' : 'homeSides'), selected: homeChoice(mode === 1 ? p.homeBar : p.homeSide, mode === 1 ? 1 : 2) }
+      ]),
       { id: 'homePrayers', kind: 'seg', label: t.s('homePrayers'), help: '', segs: t.list('homePrayerModes'), selected: homeChoice(p.homePrayers, 4) },
       { id: 'homeFavourites', kind: 'seg', label: t.s('homeFavourites'), help: '', segs: t.list('homeLayouts'), selected: p.homeLayout === 'classic' ? 1 : 0 },
-      { id: 'mihrabOpacity', kind:'step', label:t.s('mihrabOpacity'), help:t.d(t.s('mihrabOpacityHelp')), value:t.d(mihrabOpacity(p.mihrabOpacity)+'%') },
+      ...(mode === 0 && backgroundOf(p) !== 'miqat_signature' ? [
+        { id: 'mihrabOpacity', kind:'step' as const, label:t.s('mihrabOpacity'), help:t.d(t.s('mihrabOpacityHelp')), value:t.d(mihrabOpacity(p.mihrabOpacity)+'%') }
+      ] : []),
       { id: 'lighting', kind: 'step', label: t.s('lightingRow'), help: '', value: t.d(`${p.lighting ?? portable.tv.miqat.core.AppearanceLighting.DEFAULT}%`) },
       { id: 'appearanceCycle', kind: 'seg', label: t.s('appearanceCycle'), help: t.s('appearanceCycleHelp'), segs: t.list('appearanceCycleChoices'), selected: CYCLE_MINUTES.indexOf(cycleMinutes(p.appearanceCycle)) },
       { id: 'skyMotion', kind: 'toggle', label: t.s('skyMotion'), help: '', on: p.skyMotion ?? true },
+      { id: 'counterclockwise', kind: 'toggle', label: t.s('counterclockwise'), help: '', on: p.counterclockwise ?? false },
       { id: 'prayerGlow', kind: 'toggle', label: t.s('prayerGlow'), help: '', on: p.prayerGlow ?? true },
       { id: 'reduceMotion', kind: 'toggle', label: t.s('reduceMotion'), help: '', on: p.reduceMotion ?? false },
       { id: 'homeReset', kind: 'value', label: t.s('homeReset'), help: '' },

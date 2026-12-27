@@ -206,7 +206,7 @@ public class RemoteKeys extends AccessibilityService {
                 if (showInputs()) return true;
             }
             if (app != null) {
-                try { startActivity(target(this, app).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)); Apps.remember(this, app); }
+                try { startActivity(target(this, app).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)); }
                 catch (RuntimeException failure) { Log.w("MiqatRemoteKeys", "App could not be opened from its key", failure); }
             } else {
                 try {

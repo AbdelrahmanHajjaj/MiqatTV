@@ -348,6 +348,10 @@
           "default": "true"
         },
         {
+          "id": "appearance.counterclockwise",
+          "default": "false"
+        },
+        {
           "id": "appearance.prayer-glow",
           "default": "true"
         },

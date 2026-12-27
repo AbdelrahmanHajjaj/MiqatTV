@@ -465,6 +465,12 @@
     "save": "immediate"
   },
   {
+    "id": "appearance.counterclockwise",
+    "kind": "toggle",
+    "label": "counterclockwise",
+    "save": "immediate"
+  },
+  {
     "id": "appearance.prayer-glow",
     "kind": "toggle",
     "label": "prayerGlow",

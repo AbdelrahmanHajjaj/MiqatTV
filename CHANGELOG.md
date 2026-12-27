@@ -3,7 +3,10 @@
 
 ## Unreleased
 
-Nothing yet.
+- Choose a clockwise or counterclockwise countdown ring in Appearance. Set the direction separately for each Android widget in Customize.
+- With automatic updates on, Miqat checks for updates each time you open it on Android phones and TVs. If a dialog is open, the update prompt waits until you close it.
+- On Android phones, choose the Adhan frame in Prayer alerts. The button to switch frames during playback is gone.
+- TV Home keeps the new layout with a compact or hidden countdown. On Android TV, only favourites appear on Home. Find other apps in All apps.
 
 ## v0.9.2
 

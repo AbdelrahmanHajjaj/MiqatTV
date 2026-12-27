@@ -475,7 +475,7 @@ export function generate(platforms = ['android','lg'], {wireOnly = false} = {}) 
     const unsupported = new Map([...gaps, ...tvProfile.layout.platforms[target].excluded].map(x=>[x.id, x.reason]));
     const localAppearance = id => ['appearance.advanced', 'appearance.apply', 'appearance.presets'].includes(id);
     // Older version-1 clients reject unknown IDs even when a control is unavailable.
-    const tvOnlySettings = ['reminders.pause-media', 'reminders.screen', 'reminders.adhan-circle', 'reminders.adhan-background', 'about.auto-updates'];
+    const tvOnlySettings = ['appearance.counterclockwise', 'reminders.pause-media', 'reminders.screen', 'reminders.adhan-circle', 'reminders.adhan-background', 'about.auto-updates'];
     const entries = all.filter(c => !wireOnly || !tvOnlySettings.includes(c.id)).map(c=>{
       const onDevice = tvOnlySettings.includes(c.id) || platform === 'lg' && c.section === 'favourites' && c.kind === 'action';
       const localPlayback = platform === 'lg' && c.id === 'radio.playback';

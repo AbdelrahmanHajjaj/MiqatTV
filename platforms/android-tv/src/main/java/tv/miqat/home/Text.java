@@ -330,7 +330,7 @@ final class Text {
     String[] hijriMonths() { return ar ? new String[] {"محرم", "صفر", "ربيع الأول", "ربيع الآخر", "جمادى الأولى", "جمادى الآخرة", "رجب", "شعبان", "رمضان", "شوال", "ذو القعدة", "ذو الحجة"} : new String[] {"Muharram", "Safar", "Rabi' al-Awwal", "Rabi' al-Thani", "Jumada al-Ula", "Jumada al-Akhirah", "Rajab", "Sha'ban", "Ramadan", "Shawwal", "Dhu al-Qadah", "Dhu al-Hijjah"}; }
 
     String hijriSuffix() { return ar ? " هـ" : " AH"; }
-    String mihrabOpacity() { return ar ? "عتامة المحراب" : "Mihrab opacity"; }
+    String mihrabOpacity() { return ar ? "عتامة لوحة العد التنازلي" : "Countdown panel opacity"; }
     String mihrabOpacityHelp() { return ar ? "موصى به: 85%" : "Recommended: 85%"; }
     String themeRow() { return ar ? "الألوان" : "Colours"; }
     String lookRow() { return ar ? "فاتح أو داكن" : "Light or dark"; }
@@ -347,6 +347,7 @@ final class Text {
     String appearanceCycleHelp() { return ar ? "سمة وخلفية عشوائيتان أثناء عرض الرئيسية" : "Random theme and background while Home is visible"; }
     String[] appearanceCycleChoices() { return ar ? new String[] {"إيقاف", "كل ١٥ دقيقة", "كل ٣٠ دقيقة"} : new String[] {"Off", "Every 15 minutes", "Every 30 minutes"}; }
     String skyMotion() { return ar ? "تلألؤ النجوم" : "Twinkling stars"; }
+    String counterclockwise() { return ar ? "حلقة العد التنازلي عكس عقارب الساعة" : "Counterclockwise countdown ring"; }
     String prayerGlow() { return ar ? "توهج مؤشر الصلاة" : "Prayer indicator glow"; }
     String reduceMotion() { return ar ? "تقليل الحركة" : "Reduce motion"; }
     String screensaver() { return ar ? "شاشة التوقف" : "Screensaver"; }
@@ -406,9 +407,9 @@ final class Text {
     String[] homePrayerModes() { return ar ? new String[] {"جميع المواقيت", "الحالية فقط", "القادمة فقط", "الحالية والقادمة", "مخفية"} : new String[] {"All times", "Current only", "Next only", "Current and next", "Hidden"}; }
     String homeReset() { return ar ? "استعادة التخطيط الافتراضي" : "Reset layout to default"; }
     String homeHelp() { return ar ? "اختر التخطيط والمظهر. تُحفظ التغييرات فورًا." : "Choose your layout and style. Changes save immediately."; }
-    String homeFavourites() { return ar ? "صفوف المفضلة" : "Favourite rows"; }
+    String homeFavourites() { return ar ? "تخطيط التطبيقات" : "App layout"; }
     String noCurrentPrayer() { return ar ? "لا توجد صلاة حالية" : "No current prayer"; }
-    String[] homeLayouts() { return ar ? new String[] {"صفّان للمفضلة", "كلاسيكي — صف واحد"} : new String[] {"Two favourite rows", "Classic — one row"}; }
+    String[] homeLayouts() { return ar ? new String[] {"تلقائي", "كلاسيكي — صف واحد"} : new String[] {"Automatic", "Classic — one row"}; }
     String[] backgroundNames() { return ar ? new String[] {"حسب السمة", "شبكة هندسية", "سادة", "بانوراما", "ضوء النهار", "جبال", "كثبان", "هالة", "سماء الليل", "أقواس كاملة", "نجوم ثمانية", "نسيج هندسي", "زخرفة نباتية", "بلاط معيّن", "وريدات", "فسيفساء سداسية", "خطوط منسابة", "قمم الغسق", "الساحل الذهبي", "بحيرة القمر", "الشفق القطبي", "تلال الشاي", "أمطار موسمية", "بصمة ميقات", "هدوء ميقات"} : new String[] {"Theme", "Geometric lattice", "Solid", "Panorama", "Daylight", "Mountains", "Dunes", "Halo", "Night sky", "Whole arches", "Eight-point stars", "Woven lattice", "Botanical scroll", "Diamond tiles", "Floral rosettes", "Hexagon mosaic", "Flowing lines", "Dusk peaks", "Golden coast", "Moon lake", "Aurora sky", "Tea hills", "Monsoon", "Miqat signature", "Miqat quiet"}; }
     String[] buttonActions() { return ar ? new String[] {"الأصلي", "الرئيسية", "التطبيقات", "المداخل", "الإعدادات", "شريط الصلاة"} : new String[] {"Original", "Home", "All apps", "Inputs", "Settings", "Prayer bar"}; }
     String timeZone() { return ar ? "التوقيت" : "Time zone"; }

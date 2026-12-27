@@ -26,7 +26,7 @@ export function fitUi(stage: HTMLElement) {
   const nodes = [...content.querySelectorAll<HTMLElement>(
     ':scope > :not([data-settings]), [data-settings] > :not(.side):not(.rows), .side > .head, .side .nav, .rows.scrolling, .rows:not(.scrolling) > .srow')];
   if (stage.dataset.screen === 'home' && Number(stage.dataset.uiSize) <= 110) {
-    nodes.push(...content.querySelectorAll<HTMLElement>('.home-countdown,.when,.pills,.gear,.cells,.fav-label,.fav,.more-label,.more'));
+    nodes.push(...content.querySelectorAll<HTMLElement>('.home-countdown,.when,.pills,.gear,.cells,.fav-label,.fav,.more'));
   }
   for (const node of nodes) node.style.removeProperty('translate');
   const factor = Number(stage.dataset.uiSize) / 100;

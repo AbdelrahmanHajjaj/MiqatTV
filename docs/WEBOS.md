@@ -73,7 +73,7 @@ The app is `tv.miqat.webos` and its service is `tv.miqat.webos.service`.
 - Choose a preset, or open **Customize** to preview a theme and background.
   **Theme** in the Background carousel uses the preset's artwork. **Apply theme**
   saves the selection. [Themes](THEMES.md)
-- **Mihrab opacity** runs from 50 to 100% in 5% steps and changes only the
+- **Countdown panel opacity** appears for the full panel and runs from 50 to 100% in 5% steps and changes only the
   panel fill.
 
 ## Prayer, audio and startup

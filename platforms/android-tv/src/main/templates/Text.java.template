@@ -346,6 +346,7 @@ final class Text {
     String appearanceCycleHelp() { {{STRINGS:appearanceCycleHelp}} }
     String[] appearanceCycleChoices() { {{STRINGS:appearanceCycleChoices}} }
     String skyMotion() { {{STRINGS:skyMotion}} }
+    String counterclockwise() { {{STRINGS:counterclockwise}} }
     String prayerGlow() { {{STRINGS:prayerGlow}} }
     String reduceMotion() { {{STRINGS:reduceMotion}} }
     String screensaver() { {{STRINGS:screensaver}} }

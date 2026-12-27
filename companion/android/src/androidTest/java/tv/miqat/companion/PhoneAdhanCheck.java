@@ -169,10 +169,8 @@ final class PhoneAdhanCheck {
             check(PhonePlayback.outputStarted(), "Keep playing stopped the session");
             await(test, shown[0]::hasWindowFocus, 5000, "Adhan did not regain focus after Keep");
             captureScreen(test, shown[0], "en-adhan-screen");
-            PhoneUiCheck.on(test, () -> shown[0].getWindow().getDecorView().findViewWithTag("adhan.shape").performClick());
-            test.waitForIdleSync();
-            captureScreen(test, shown[0], "en-adhan-alternate");
-            PhoneUiCheck.on(test, () -> shown[0].getWindow().getDecorView().findViewWithTag("adhan.shape").performClick());
+            check(shown[0].getWindow().getDecorView().findViewWithTag("adhan.shape") == null,
+                    "Frame choice belongs in Settings");
             first.deleteIntent.send();
             await(
                     test,
@@ -187,10 +185,8 @@ final class PhoneAdhanCheck {
             language.edit().putString("language", "ar").commit();
             shown[0] = start(test, c, "screen-volume");
             captureScreen(test, shown[0], "ar-adhan-screen");
-            PhoneUiCheck.on(test, () -> shown[0].getWindow().getDecorView().findViewWithTag("adhan.shape").performClick());
-            test.waitForIdleSync();
-            captureScreen(test, shown[0], "ar-adhan-alternate");
-            PhoneUiCheck.on(test, () -> shown[0].getWindow().getDecorView().findViewWithTag("adhan.shape").performClick());
+            check(shown[0].getWindow().getDecorView().findViewWithTag("adhan.shape") == null,
+                    "Frame choice belongs in Settings");
             first.deleteIntent.send();
             SystemClock.sleep(500);
             check(

@@ -288,13 +288,12 @@ final class UiScaleDeviceCheck {
             int slot = view == null ? -1 : Arrays.asList(nodes).indexOf(view);
             String[] packages = (String[]) UiContractDeviceCheck.field(screen, "nodePackage");
             int favourites = (int) UiContractDeviceCheck.field(screen, "favouriteCount");
-            int recents = (int) UiContractDeviceCheck.field(screen, "recentCount");
             int lastFav = (int) UiContractDeviceCheck.field(screen, "lastFav");
             int columns = ((HomeLayout) UiContractDeviceCheck.field(screen, "home")).columns;
-            int downTarget = slot < 0 ? -1 : FavouriteChoice.homeMove(slot, favourites, recents, columns, lastFav, 0, 1);
+            int downTarget = slot < 0 ? -1 : FavouriteChoice.homeMove(slot, favourites, 0, columns, lastFav, 0, 1);
             String detail = "slot=" + slot + " view=" + System.identityHashCode(view)
                 + " root=" + System.identityHashCode(screen.root) + " windowFocus=" + screen.hasWindowFocus()
-                + " lastFavourite=" + lastFav + " favourites=" + favourites + " recents=" + recents
+                + " lastFavourite=" + lastFav + " favourites=" + favourites
                 + " columns=" + columns + " downTarget=" + downTarget + " path=" + parents(view);
             if (origin != null) detail += " originSlot=" + Arrays.asList(nodes).indexOf(origin)
                 + " originAttached=" + origin.isAttachedToWindow();
