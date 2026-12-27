@@ -289,7 +289,7 @@ final class PhoneHome {
         intervalStart = prior == null ? Double.NaN : prior[tv.miqat.core.PrayerRules.INSTANCE.previousPrayer(index)];
         LinearLayout group = a.views.column();
         group.setGravity(Gravity.CENTER);
-        dial = new tv.miqat.ui.Stillwater.Dial(a.ground, a.accent);
+        dial = new tv.miqat.ui.Stillwater.Dial(a.ground, a.accent, PhoneStore.counterclockwise(a));
         group.setTag("phone.dial");
         group.setBackground(dial);
         LinearLayout.LayoutParams size = new LinearLayout.LayoutParams(-1, a.views.dp(220));

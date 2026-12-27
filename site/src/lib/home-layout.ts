@@ -35,16 +35,17 @@ export function homeLayout(p: Prefs, count: number, rtl: boolean) {
 }
 
 /** Home puts the countdown in the middle of the Miqat skyline when nothing else claims the space. */
-export const centeredHome = (p: Prefs, skyline: boolean) => skyline && homeChoice(p.homeCountdown, 2) === 0
-  && (p.uiScale ?? 100) <= 110 && !p.homeSide && p.homeLayout !== 'classic';
+export const centeredHome = (p: Prefs, skyline: boolean) => (homeChoice(p.homeCountdown, 2) !== 0 || skyline && !p.homeSide)
+  && (p.uiScale ?? 100) <= 110 && p.homeLayout !== 'classic';
 
 export function homePreview(p: Prefs, rtl: boolean, skyline: boolean) {
   const h = homeLayout(p, 6, rtl);
   const box = (x: number, y: number, w: number, height: number, color = 'lapis-700') => `<rect x="${x}" y="${y}" width="${w}" height="${height}" style="rx:var(--radius-cell)" fill="${color.startsWith('lapis') ? 'var(--surface-fill)' : `var(--color-${color})`}" stroke="var(--surface-edge)" stroke-width="${color.startsWith('lapis') ? 'var(--surface-stroke)' : '0'}"/>`;
   const slots = homePrayers(h.table, -1, 0).length, cw = Math.min(HOME['tile-max-width'], (h.width - (slots - 1) * 12) / Math.max(1, slots));
   if (centeredHome(p, skyline)) return '<svg viewBox="0 0 1920 1080" aria-hidden="true">'
-    + '<circle cx="960" cy="320" r="250" fill="var(--color-lapis-950)" fill-opacity=".44" stroke="var(--color-gold-400)" stroke-width="8" stroke-dasharray="1134 1800" transform="rotate(140 960 320)"/>'
+    + (h.mode === 0 ? '<circle cx="960" cy="320" r="250" fill="var(--color-lapis-950)" fill-opacity=".44" stroke="var(--color-gold-400)" stroke-width="8" stroke-dasharray="1134 1800" transform="rotate(140 960 320)"/>'
     + box(840, 230, 240, 40, 'gold-400') + box(780, 310, 360, 90, 'plaster-100')
+      : h.mode === 1 ? box(320, p.homeBar === 1 ? 518 : 210, 1280, 100) : '')
     + Array.from({length: slots}, (_, i) => box(960 + (i - slots / 2) * 288 + 24, 690, 240, 90, 'gold-400')).join('')
     + Array.from({length: 10}, (_, i) => box(960 + (i - 5) * 170 + 38, 878, 94, 94, 'lapis-800')).join('') + '</svg>';
   return `<svg viewBox="0 0 1920 1080" aria-hidden="true"><g${rtl ? ' transform="translate(1920 0) scale(-1 1)"' : ''}>`
@@ -53,5 +54,5 @@ export function homePreview(p: Prefs, rtl: boolean, skyline: boolean) {
     + (h.mode === 0 ? `<path transform="translate(${h.panelX} ${h.panelY}) scale(${h.panelWidth/mihrab.width} ${HOME['mihrab-height']/mihrab.height})" d="${mihrab.outer}" fill="var(--mihrab-fill)" fill-opacity="var(--mihrab-opacity)" stroke="var(--surface-edge)" stroke-width="3"/>` : h.mode === 1 ? box(h.x, h.panelY, h.width, HOME['bar-height']) : '')
     + Array.from({length: slots}, (_, i) => box(h.x + i * (cw + 12), h.tableY, cw, HOME['table-height'], 'gold-400')).join('')
     + Array.from({length: h.count}, (_, i) => box(h.x + i % h.columns * (h.tileWidth + HOME.gap), h.favouritesY + Math.floor(i / h.columns) * (h.tileHeight + HOME.gap), h.tileWidth, h.tileHeight)).join('')
-    + Array.from({length: 6}, (_, i) => box(h.x + i * (h.width + 20) / 6, h.recentY, (h.width - 100) / 6, HOME['recent-height'], 'lapis-800')).join('') + '</g></svg>';
+    + box(h.x, h.recentY, 360, HOME['recent-height'], 'lapis-800') + '</g></svg>';
 }

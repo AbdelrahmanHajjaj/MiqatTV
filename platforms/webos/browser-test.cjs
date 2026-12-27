@@ -415,14 +415,16 @@ const server = http.createServer((req, res) => {
         await page.evaluate(() => document.fonts.ready);
         const actual = await page.evaluate(() => JSON.parse(localStorage.getItem('fixture')).prefs);
         for (const [id, value] of Object.entries(variant)) assert.equal(actual[id], value, label + ' ' + id);
-        const centered = variant.background === 'miqat_signature' && variant.homeLayout === 'mihrab'
-          && variant.archSide === 'auto' && variant.uiScale <= 110;
+        const centered = variant.uiScale <= 110 && variant.favouriteRows !== 'classic' &&
+          (variant.homeLayout !== 'mihrab' || variant.background === 'miqat_signature' && variant.archSide === 'auto');
         if (centered) {
           assert.equal(await page.locator('.signature-title').innerText(), lang === 'ar' ? 'ميقات' : 'Miqat', label);
           const apps = page.locator('.home-apps button');
           await apps.first().focus();
           await page.keyboard.press(lang === 'ar' ? 'ArrowLeft' : 'ArrowRight');
           assert.ok(await apps.nth(1).evaluate(el => el === document.activeElement), label + ' dock traversal');
+          await page.keyboard.press('ArrowDown');
+          assert.ok(await apps.nth(1).evaluate(el => el === document.activeElement), label + ' dock stays on favourites');
         }
         if (variant.background !== 'theme') assert.equal(await page.locator('#stage').getAttribute('data-centered'), String(centered), label);
         assert.equal(await page.evaluate(() => document.documentElement.scrollWidth), 1920, label);

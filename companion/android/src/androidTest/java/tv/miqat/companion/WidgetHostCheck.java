@@ -124,6 +124,12 @@ final class WidgetHostCheck {
                 hosted[0] = views[4].findViewById(R.id.widget_next_label);
                 hostedSize[0] = hosted[0].getTextSize();
                 circleEditor.body.findViewWithTag("widget.customize").performClick();
+                boolean homeDirection = PhoneStore.counterclockwise(a);
+                boolean widgetDirection = WidgetOptions.read(a, ids[4]).counterclockwise;
+                circleEditor.body.findViewWithTag("widget.counterclockwise").performClick();
+                PhoneUiCheck.check(WidgetOptions.read(a, ids[4]).counterclockwise != widgetDirection
+                                && PhoneStore.counterclockwise(a) == homeDirection,
+                        "Circle direction must save independently of Home");
                 circleEditor.body.findViewWithTag("widget.size.120").performClick();
                 View largeCircle = circleEditor.body.findViewWithTag("widget.preview").findViewById(R.id.widget_root);
                 largeCircle.measure(edge, edge);

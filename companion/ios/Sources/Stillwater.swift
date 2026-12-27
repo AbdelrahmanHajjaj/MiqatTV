@@ -183,6 +183,7 @@ struct CountdownDial: View {
     let progress: Double
     let ground: Color
     let accent: Color
+    let counterclockwise: Bool
     let glowing: Bool
 
     var body: some View {
@@ -198,6 +199,7 @@ struct CountdownDial: View {
             dot(at: start, width: 26).modifier(Breathing(low: 0.10, high: 0.43, seconds: 3.2, moving: glowing))
             dot(at: start, width: 10)
         }
+        .scaleEffect(x: counterclockwise ? -1 : 1, y: 1)
         .aspectRatio(1, contentMode: .fit)
         .accessibilityHidden(true)
     }

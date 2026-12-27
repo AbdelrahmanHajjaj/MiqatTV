@@ -315,6 +315,11 @@
           "defaultSource": "storage"
         },
         {
+          "id": "reminders.adhan-circle",
+          "component": "toggle",
+          "native": true
+        },
+        {
           "id": "reminders.close",
           "component": "segments",
           "choices": [
@@ -491,6 +496,11 @@
           "id": "appearance.sky-motion",
           "component": "toggle",
           "defaultSource": "storage"
+        },
+        {
+          "id": "appearance.counterclockwise",
+          "component": "toggle",
+          "native": true
         },
         {
           "id": "appearance.prayer-glow",
@@ -694,7 +704,6 @@
         "excluded": [
           {"id": "radio.playback", "reason": "Play and Stop already control the phone stream."},
           {"id": "reminders.screen", "reason": "TV playback screen settings are local to the TV."},
-          {"id": "reminders.adhan-circle", "reason": "Phone frame selection is on the playback screen."},
           {"id": "reminders.adhan-background", "reason": "Phone Adhan playback always has a full background."},
           {
             "id": "device.companion",

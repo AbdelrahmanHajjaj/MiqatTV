@@ -122,7 +122,9 @@ widget to any size and it adapts: text and icons grow, and the day becomes a lis
 two columns or a row. A stretched **Circle** (**Countdown circle** in the launcher)
 shows the day beside or below it. Below Android 12, icons keep their size. **Customize**
 sets each widget's theme, brightness (match app, light or dark), background, dates and
-text size (100% or 120%). Tap a widget to open Miqat. If a launcher keeps an old size
+text size (100% or 120%). **Circle** and **Two prayers** each have a **Counterclockwise
+countdown ring** switch under **Customize**, independent of Home and other widgets.
+Tap a widget to open Miqat. If a launcher keeps an old size
 limit, remove and re-add the widget.
 
 The countdown ticks every second. While the phone is awake the ring redraws every

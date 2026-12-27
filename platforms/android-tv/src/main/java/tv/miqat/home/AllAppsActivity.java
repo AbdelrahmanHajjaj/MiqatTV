@@ -208,7 +208,7 @@ public class AllAppsActivity extends Screen {
             if (generation != loadGeneration) return;
             android.content.Context app = getApplicationContext();
             List<String> loadedApps = Apps.allApps(app, language);
-            List<String> loadedFavs = Apps.slots(app, language);
+            List<String> loadedFavs = Apps.slots(app);
             Map<String, String> loadedLabels = new HashMap<>();
             for (String pkg : loadedApps) {
                 if (generation != loadGeneration) return;
@@ -391,7 +391,7 @@ public class AllAppsActivity extends Screen {
                 menuActions.add(new MenuAction("favourites.add", t.addFavourite(),
                     () -> { List<String> f = new ArrayList<>(favs); f.add(pkg); Apps.saveFavourites(this, f); focusPkg = pkg; build(); }));
             }
-            menuActions.add(new MenuAction("favourites.replace", t.replaceFavourite(), () -> {
+            if (!favs.isEmpty()) menuActions.add(new MenuAction("favourites.replace", t.replaceFavourite(), () -> {
                 startActivity(new Intent(this, MainActivity.class).putExtra("replace_favourite", pkg));
                 finish();
             }));

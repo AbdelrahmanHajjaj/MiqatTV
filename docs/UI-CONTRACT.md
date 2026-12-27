@@ -49,7 +49,7 @@ policy. Its control catalog describes changes the phone can send to the TV.
   catalogs use list pickers. Declared missing options stay missing.
 - Standard numbers edit inline with − / +. Each valid step saves immediately; Back
   keeps the value and returns focus to the originating row. Steps: display size
-  10%, Adhan volume and TV Home mihrab opacity 5%, Hijri, prayer offsets and lighting
+  10%, Adhan volume and TV countdown panel opacity 5%, Hijri, prayer offsets and lighting
   1. The room bearing
   (0–359°) uses its compass card with a 5° horizontal step; clockwise stays physical
   Right in either language and an unset bearing stays unset until confirmed.
@@ -61,7 +61,8 @@ policy. Its control catalog describes changes the phone can send to the TV.
 - Prayer time offsets belong to Reminders & adhan on TVs and the preview, and to
   Prayer alerts on the phone. They stay available when alerts are off.
 - **Adhan screen** groups automatic closing, circular frame and background
-  settings under Reminders on TV. LG always uses the full background.
+  settings under Reminders on TV. On Android phones, Prayer alerts holds the
+  circular frame switch. Playback uses the saved frame. LG always uses the full background.
   The version 1 remote editor keeps automatic closing under Reminders.
 - Segmented choices stay in one horizontal group. Use a dedicated page for
   related controls, with Back returning to the row that opened it.
@@ -88,13 +89,16 @@ Directions are logical start/end; shells translate physical Left/Right for RTL
 exactly once. Prayer information and artwork are not focus stops.
 `HomeNavigation` implements these rules.
 
-- Top controls, in logical order: Today & Qibla, Inputs, Radio, Network, Settings.
-- Home starts at the first app, else the first recent app, else All apps.
+- Home starts at the first installed favourite or, if there are none, All apps.
+- The automatic dock contains Today & Qibla, favourites, Radio, Watch input
+  where available, All apps and Settings. Down leaves the dock unchanged.
+  Up moves to the header with city, Inputs and Network.
+- In grid layouts the top controls are Today & Qibla, Inputs, Radio, Network and Settings.
 - Within an app row, start/end move one item and stop at the edge. Up/Down move
   between rows, clamping incomplete rows to a real item.
 - Up from the first app row: first column to Radio, last column to Settings, other
   columns to Network.
-- Down past the last app or recent row selects All apps. Up from All apps restores
+- In the grid, Down past the last app row selects All apps. Up from All apps restores
   the last app focus, or Today & Qibla when there are no apps.
 - LG's Watch input action sits beside All apps and does not replace it as the Down
   target.

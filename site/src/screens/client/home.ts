@@ -25,7 +25,7 @@ onScreen('home', (stage, signal) => {
   live(stage, signal, homeModel, (c) => {
     const water = stage.dataset.background === 'miqat_signature';
     stage.toggleAttribute('data-water', water);
-    // The bright arc is the time left: it shrinks behind the marker.
+    $('.water-ring').style.transform = c.prefs.counterclockwise ? 'scaleX(-1)' : '';
     $('.water-ring [data-marker]').setAttribute('transform', `rotate(${260 * c.day.progress} 300 300)`);
     $('.water-ring [data-progress]').setAttribute('stroke-dasharray', Math.round(1298 * (1 - c.day.progress)) + ' 1800');
     stage.toggleAttribute('data-glow', c.prefs.prayerGlow !== false);
@@ -66,12 +66,16 @@ onScreen('home', (stage, signal) => {
       tile.hidden = i >= h.count;
       rect(tile, h.x + i % h.columns * (h.tileWidth + HOME.gap), h.favouritesY + Math.floor(i / h.columns) * (h.tileHeight + HOME.gap), h.tileWidth, h.tileHeight);
     });
-    rect($('.more-label'), h.x, h.recentLabelY);
-    stage.querySelectorAll<HTMLElement>('.more').forEach((tile, i) => rect(tile, h.x + i * (h.width + 20) / 6, h.recentY, (h.width - 100) / 6));
+    rect($('.all'), h.x, h.recentY, Math.min(360, h.width));
     const centered = centeredHome(c.prefs, water);
     stage.toggleAttribute('data-centered', centered);
     if (centered) {
-      rect(panel, 686, 58, 548, 548);
+      if (h.mode === 0) rect(panel, 686, 58, 548, 548);
+      else {
+        const bottom = c.prefs.homeBar === 1;
+        rect($('.home-verse'), 560, h.mode === 2 ? 362 : bottom ? 246 : 470);
+        if (h.mode === 1) rect(panel, 320, bottom ? 518 : 210, 1280, HOME['bar-height']);
+      }
       rect($('.when'), 1280, 45, 332);
       rect($('[data-open-inputs]'), 1624, 46, 88, 76);
       rect($('[data-open-wifi]'), 1736, 46, 88, 76);

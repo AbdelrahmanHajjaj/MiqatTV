@@ -23,7 +23,8 @@ final class MihrabOpacityDeviceCheck {
             prefs.edit().putInt("mihrab_opacity", 49).commit();
             check(Prefs.mihrabOpacity(test.getTargetContext()) == 85, "Invalid stored value falls back safely");
             for (String language : new String[]{"en", "ar"}) {
-                prefs.edit().putString("locale", language).putString("theme", "mihrab").putInt("mihrab_opacity", 85).commit();
+                prefs.edit().putString("locale", language).putString("theme", "mihrab").putString("background", "solid")
+                        .putInt("home_countdown", HomeLayout.MIHRAB).putInt("mihrab_opacity", 85).commit();
                 active[0] = start(test);
                 int back = language.equals("ar") ? KeyEvent.KEYCODE_DPAD_RIGHT : KeyEvent.KEYCODE_DPAD_LEFT;
                 int next = language.equals("ar") ? KeyEvent.KEYCODE_DPAD_LEFT : KeyEvent.KEYCODE_DPAD_RIGHT;

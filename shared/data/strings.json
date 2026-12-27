@@ -674,6 +674,7 @@
     ]
   },
   "skyMotion": {"en": "Twinkling stars", "ar": "تلألؤ النجوم"},
+  "counterclockwise": {"ar": "حلقة العد التنازلي عكس عقارب الساعة", "en": "Counterclockwise countdown ring"},
   "prayerGlow": {"en": "Prayer indicator glow", "ar": "توهج مؤشر الصلاة"},
   "reduceMotion": {
     "ar": "تقليل الحركة",
@@ -986,8 +987,8 @@
     "en": "Choose your layout and style. Changes save immediately."
   },
   "homeFavourites": {
-    "ar": "صفوف المفضلة",
-    "en": "Favourite rows"
+    "ar": "تخطيط التطبيقات",
+    "en": "App layout"
   },
   "noCurrentPrayer": {
     "ar": "لا توجد صلاة حالية",
@@ -995,11 +996,11 @@
   },
   "homeLayouts": {
     "ar": [
-      "صفّان للمفضلة",
+      "تلقائي",
       "كلاسيكي — صف واحد"
     ],
     "en": [
-      "Two favourite rows",
+      "Automatic",
       "Classic — one row"
     ]
   },
@@ -1243,8 +1244,8 @@
     "en": "Customize"
   },
   "mihrabOpacity": {
-    "ar": "عتامة المحراب",
-    "en": "Mihrab opacity"
+    "ar": "عتامة لوحة العد التنازلي",
+    "en": "Countdown panel opacity"
   },
   "mihrabOpacityHelp": {
     "ar": "موصى به: 85%",

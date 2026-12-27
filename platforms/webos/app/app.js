@@ -101,7 +101,7 @@
     ].map(function (item) { return button(item[0], icon(item[1]) + '<span class="quick-caption">' + (prefs.quickLabels && item[0] === 'tv-settings' ? f('networkLabel') : item[2]) + '</span>', '', 'quick-button', item[2]); }).join('') + '</nav>';
   }
   function appTile(item) {
-    var favourite = view === 'apps' && prefs.favourites.indexOf(item.id) >= 0;
+    var favourite = prefs.favourites.indexOf(item.id) >= 0;
     var name = item[language()];
     return button('native-app', icon(item.icon) + '<span>' + escape(name) + '</span>', item.id,
       'app-tile' + (favourite ? ' favourite' : ''), favourite ? name + ' · ' + s('favourite') : '');
@@ -835,6 +835,7 @@
         row('appearance.cycle', 'appearanceCycle', '', 'choice') +
         row('appearance.focus-lighting', 'focusLighting', '', 'toggle') +
         row('appearance.sky-motion', 'skyMotion', onOff(prefs.skyMotion), 'toggle') +
+        row('appearance.counterclockwise', 'counterclockwise', onOff(prefs.counterclockwise), 'toggle') +
         row('appearance.prayer-glow', 'prayerGlow', onOff(prefs.prayerGlow), 'toggle') +
         row('appearance.reduce-motion', 'reduceMotion', '', 'toggle') +
         row('appearance.reset', 'reset-layout', '') +
@@ -942,14 +943,15 @@
     var svg = ambient ? '<rect width="1920" height="1080" fill="' + ambient.color + '" fill-opacity="' + ambient.opacity + '"/>' : '';
     // Old WebKit clips later controls when the preview SVG uses an image or pattern paint server.
     var background = backgroundAttributes(theme, mode, new Date(), true, c);
-    var centered = centeredLayout(p) && mode === 'miqat_signature';
+    var centered = centeredLayout(p, mode === 'miqat_signature');
     if (centered) {
       x = 96;
       width = 1728;
-      top = 640;
-      svg += '<circle cx="960" cy="320" r="284" fill="' + c['lapis-950'] + '" fill-opacity=".44" stroke="' + c['gold-400'] + '" stroke-width="6" stroke-dasharray="1289 496" transform="rotate(140 960 320)"/>' +
+      top = 680;
+      if (compact) { svg += rect(320, p.homeBar === 'bottom' ? 518 : 210, 1280, 100, c['lapis-800']); }
+      if (mihrab) { svg += '<circle cx="960" cy="320" r="284" fill="' + c['lapis-950'] + '" fill-opacity=".44" stroke="' + c['gold-400'] + '" stroke-width="6" stroke-dasharray="1289 496" transform="rotate(140 960 320)"/>' +
         '<text x="960" y="268" text-anchor="middle" font-size="64" fill="' + c['gold-400'] + '">' + escape(s('prayerNames')[3]) + '</text>' +
-        '<text x="960" y="423" direction="ltr" text-anchor="middle" font-size="132" fill="' + c['plaster-100'] + '">' + digits('45:00') + '</text>';
+        '<text x="960" y="423" direction="ltr" text-anchor="middle" font-size="132" fill="' + c['plaster-100'] + '">' + digits('45:00') + '</text>'; }
     } else if (mihrab && mode === 'miqat_signature') {
       var cx = archX + archWidth / 2;
       svg += '<circle cx="' + cx + '" cy="626" r="' + (archWidth / 2 - 10) + '" fill="' + c['lapis-950'] + '" fill-opacity=".44" stroke="' + c['gold-400'] + '" stroke-width="6"/>' +
@@ -964,7 +966,7 @@
     for (i = 0; i < cells; i++) { svg += rect(x + i * (width / cells), top, width / cells - 12, 110, c['lapis-800'], i === cells - 1 ? c['gold-400'] : c['lapis-700'], true); }
     var favourites = favouriteLayout(p), tileWidth = width / favourites.columns;
     if (centered) {
-      var count = 5 + Math.min(6, favourites.count);
+      var count = 5 + favourites.count;
       for (i = 0; i < count; i++) {
         svg += rect(x + (i + .5) * width / count - 62, 842, 124, 124, c['lapis-800'], c['lapis-700']);
       }
@@ -976,11 +978,11 @@
     if (!centered) { svg += rect(x, tiles + 276, 300, 76, c['lapis-800']) + rect(x + 320, tiles + 276, 260, 76, c['lapis-800']); }
     return '<svg width="1920" height="1080" viewBox="0 0 1920 1080" xmlns="http://www.w3.org/2000/svg"' + background + ' role="img" aria-label="' + escape(name) + '">' + svg + '</svg>';
   }
-  function centeredLayout(p) {
-    return p.homeLayout === 'mihrab' && p.archSide === 'auto' && p.favouriteRows !== 'classic' && p.uiScale <= 110;
+  function centeredLayout(p, skyline) {
+    return (p.homeLayout !== 'mihrab' || skyline && p.archSide === 'auto') && p.favouriteRows !== 'classic' && p.uiScale <= 110;
   }
   function centeredHome() {
-    return view === 'home' && centeredLayout(prefs) && !!screen.querySelector('.water-sky');
+    return view === 'home' && centeredLayout(prefs, !!screen.querySelector('.water-sky'));
   }
   function bindHomeFocus() {
     homeNodes = [];
@@ -989,7 +991,7 @@
     homeNodes[homeNavigation.RADIO] = screen.querySelector('.home-quick [data-action=radio]');
     homeNodes[homeNavigation.NETWORK] = screen.querySelector('.home-quick [data-action=tv-settings]');
     homeNodes[homeNavigation.SETTINGS] = screen.querySelector('.home-quick [data-action=settings]');
-    if (prefs.homeLayout === 'mihrab') { homeNodes[homeNavigation.LOCATION] = screen.querySelector('.city-name'); }
+    if (prefs.homeLayout === 'mihrab' || centeredHome()) { homeNodes[homeNavigation.LOCATION] = screen.querySelector('.city-name'); }
     homeNodes[homeNavigation.ALL_APPS] = screen.querySelector('.home-links [data-action=apps]');
     homeNodes[homeNavigation.WATCH_INPUT] = screen.querySelector('.home-links [data-action=input]');
     var apps = screen.querySelectorAll('.home-apps button');
@@ -997,13 +999,13 @@
     for (var i = 0; i < apps.length; i++) { homeNodes[homeNavigation.FIRST_APP + i] = apps[i]; }
     document.getElementById('stage').setAttribute('data-centered', String(centeredHome()));
     if (centeredHome()) {
-      var row = homeNavigation.dock(homeAppCount, 0, !!homeNodes[homeNavigation.WATCH_INPUT], false);
+      var row = homeNavigation.dock(homeAppCount, !!homeNodes[homeNavigation.WATCH_INPUT]);
       var step = Math.min(192, 1696 / row.length);
       for (var j = 0; j < row.length; j++) {
         var tile = homeNodes[row[j]];
-        tile.setAttribute('data-dock', 'true');
-        tile.style[language() === 'ar' ? 'right' : 'left'] = (960 + (j - row.length / 2) * step + 11) + 'px';
-        tile.style.width = (step - 22) + 'px';
+        tile.setAttribute('data-dock', row.length > 12 ? 'dense' : 'regular');
+        tile.style[language() === 'ar' ? 'right' : 'left'] = (960 + (j - row.length / 2) * step + 3) + 'px';
+        tile.style.width = (step - 6) + 'px';
       }
     }
     homeNodes.forEach(function (node, id) { if (node) { node.setAttribute('data-home-focus', String(id)); } });
@@ -1091,6 +1093,8 @@
         var backgroundStyle = water ? ' style="background:' + homeColors['lapis-900'] + '"' : shade || D.proceduralBackgrounds.indexOf(background) >= 0 ?
           backgroundAttributes(look.theme, background, now, true, homeColors, true) : '';
         var ambient = light ? null : ambientLighting(prefs, look.theme, background, homeColors);
+        var noDial = centeredLayout(prefs, water) && prefs.homeLayout !== 'mihrab';
+        var cityLink = button('home-city', escape(city[language()]), '', 'city-name', controlLabel(uiContract.bind('prayer.location', 'choice')) + ': ' + city[language()]);
         var archFill = surfaceFor(look.theme, homeColors).archFill, opacity = prefs.mihrabOpacity / 100;
         if (shade) { opacity = customSurfaceOpacity(homeColors, archFill, opacity); }
         html = '<section class="page home"' + backgroundStyle + '>' +
@@ -1099,13 +1103,14 @@
           (prefs.focusLighting ? '<div class="home-focus-light" aria-hidden="true"></div>' : '') +
           (shade && !(light && water) ? '<div class="home-shade" aria-hidden="true" style="background-color:' + customShade(homeColors) + '"></div>' : '') +
           '<div class="signature-title"><img src="mark.png" width="54" height="54" alt="">' + t('ميقات', 'Miqat') + '</div>' +
-          '<div class="arch">' + (water ? '<svg class="water-ring" viewBox="0 0 600 600" aria-hidden="true" style="background:' + tintColor(rgbColor(homeColors['lapis-900']), .5) + '"><g transform="rotate(140 300 300)" stroke-width="3"><circle cx="300" cy="300" r="286" fill="none" stroke="currentColor" opacity=".36" stroke-dasharray="1298 1800"/><g data-marker="true"><circle data-progress="true" cx="300" cy="300" r="286" fill="none" stroke="currentColor" stroke-linecap="round" stroke-dasharray="1298 1800"/><circle cx="586" cy="300" r="24" fill="currentColor" opacity=".2"/><circle cx="586" cy="300" r="12" fill="currentColor"/></g></g></svg>' : '') + '<svg class="arch-shape" viewBox="0 0 600 900" aria-hidden="true">' +
+          (noDial ? '<div class="home-city">' + cityLink + '</div><div class="home-verse" lang="ar" dir="rtl" style="background:' + tintColor(rgbColor(homeColors['lapis-900']), .82) + '">' + D.sacred.prayerVerse.map(escape).join(' ') + '</div>' : '') +
+          '<div class="arch">' + (water ? '<svg class="water-ring" viewBox="0 0 600 600" aria-hidden="true" style="background:' + tintColor(rgbColor(homeColors['lapis-900']), .5) + '"><g transform="' + (prefs.counterclockwise ? 'translate(600 0) scale(-1 1) ' : '') + 'rotate(140 300 300)" stroke-width="3"><circle cx="300" cy="300" r="286" fill="none" stroke="currentColor" opacity=".36" stroke-dasharray="1298 1800"/><g data-marker="true"><circle data-progress="true" cx="300" cy="300" r="286" fill="none" stroke="currentColor" stroke-linecap="round" stroke-dasharray="1298 1800"/><circle cx="586" cy="300" r="24" fill="currentColor" opacity=".2"/><circle cx="586" cy="300" r="12" fill="currentColor"/></g></g></svg>' : '') + '<svg class="arch-shape" viewBox="0 0 600 900" aria-hidden="true">' +
           '<path class="outer" style="fill:' + archFill + ';fill-opacity:' + opacity + '" d="' + D.mihrab.outer + '"/>' +
           // The custom palette contrast calculation assumes a uniform panel behind the countdown.
           (shade ? '' : window.MiqatBackgroundArt.callMosque()) +
       '<path class="inner" d="' + D.mihrab.inner + '"/></svg>' +
           '<div class="verse" lang="ar" dir="rtl">' + D.sacred.prayerVerse.map(escape).join(' <br>') + '</div>' +
-          '<div class="arch-info"><div class="card-metadata"><div class="card-hijri" data-hijri></div><div class="card-city">' + button('home-city', escape(city[language()]), '', 'city-name', controlLabel(uiContract.bind('prayer.location', 'choice')) + ': ' + city[language()]) + '</div></div><p class="eyebrow" data-next-title></p>' +
+          '<div class="arch-info"><div class="card-metadata"><div class="card-hijri" data-hijri></div><div class="card-city">' + (noDial ? '' : cityLink) + '</div></div><p class="eyebrow" data-next-title></p>' +
           '<div class="prayer-name" dir="' + (language() === 'ar' ? 'rtl' : 'ltr') + '" data-next-label></div>' +
           '<p class="prayer-time" data-next-time></p><div class="countdown" data-countdown></div></div></div>' +
           '<div class="home-clock courtyard"><div class="clock" data-clock></div><div class="muted header-hijri" data-hijri></div><div class="muted" data-gregorian></div></div>' + homeControls() +
@@ -2005,7 +2010,7 @@
     if (action === 'adhan-screen') { section = 'adhan-screen'; render(); return; }
     if (action === 'reset-offsets') { next.offsets = [0, 0, 0, 0, 0, 0]; savePrefs(next, action); return; }
     if (action === 'bell') { if (!prayerRules.isPrayer(Number(value))) { return; } next.bells[Number(value)] = !next.bells[Number(value)]; savePrefs(next, '[data-action=bell][data-value="' + value + '"]', 'prayer-day'); return; }
-    if (['automatic', 'adhan', 'largeCard', 'remindVoice', 'announce', 'radioResume', 'quickLabels', 'bootToInput', 'skyMotion', 'prayerGlow', 'focusLighting', 'reduceMotion'].indexOf(action) >= 0) {
+    if (['automatic', 'adhan', 'largeCard', 'remindVoice', 'announce', 'radioResume', 'quickLabels', 'bootToInput', 'skyMotion', 'counterclockwise', 'prayerGlow', 'focusLighting', 'reduceMotion'].indexOf(action) >= 0) {
       next[action] = !next[action]; savePrefs(next, action); return;
     }
     if (action === 'hanafi') { next.hanafi = !next.hanafi; savePrefs(next, action); }
@@ -2224,7 +2229,7 @@
         return;
       }
       var target = centeredHome() ? homeNavigation.dockMove(homeNodes.indexOf(current), homeAppCount,
-        0, !!homeNodes[homeNavigation.WATCH_INPUT], lastHomeApp, logicalHorizontal, vertical) : moveHomeGrid(homeNodes.indexOf(current), horizontal, logicalHorizontal, vertical);
+        !!homeNodes[homeNavigation.WATCH_INPUT], lastHomeApp, logicalHorizontal, vertical) : moveHomeGrid(homeNodes.indexOf(current), horizontal, logicalHorizontal, vertical);
       if (homeNodes[target] && !homeNodes[target].disabled) { focusControl(homeNodes[target]); }
       return;
     }

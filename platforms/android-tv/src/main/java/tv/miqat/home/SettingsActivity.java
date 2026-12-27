@@ -484,13 +484,15 @@ public class SettingsActivity extends Screen {
             @Override protected void onDraw(Canvas c) {
                 boolean dial = "miqat_signature".equals(previewStyle.mode)
                         && homeChoices[0] == HomeLayout.MIHRAB && Ui.factor(SettingsActivity.this) <= 1.1f;
-                if (dial && homeChoices[1] == 0 && homeChoices[4] == 0) {
+                if (Ui.factor(SettingsActivity.this) <= 1.1f && homeChoices[4] == 0
+                        && (homeChoices[0] != HomeLayout.MIHRAB || dial && homeChoices[1] == 0)) {
                     if (drawnStyle != previewStyle) {
                         int[] colors = previewStyle.colors;
                         signature = new tv.miqat.ui.SignaturePreview(colors[0], colors[3], colors[4], colors[6], colors[2]);
                         drawnStyle = previewStyle;
                     }
                     signature.draw(c, getWidth(), getHeight(), rtl, homePreviewSlots,
+                            homeChoices[0], homeChoices[2] == 1, "miqat_signature".equals(previewStyle.mode),
                             rtl ? "العصر" : "Asr", t.d("45:00"), t.d("14:30"));
                     return;
                 }
@@ -520,7 +522,7 @@ public class SettingsActivity extends Screen {
                 float cw = Math.min(Tokens.LAYOUT_HOME_TILE_MAX_WIDTH, (h.width - (slots - 1) * 12) / Math.max(1, slots));
                 for (int i = 0; i < slots; i++) box(c, h.x + i * (cw + 12), h.tableY, cw, Tokens.LAYOUT_HOME_TABLE_HEIGHT, previewStyle.colors[4]);
                 for (int i = 0; i < h.count; i++) box(c, h.x + i % h.columns * (h.tileWidth + Tokens.LAYOUT_HOME_GAP), h.favouritesY + i / h.columns * (h.tileHeight + Tokens.LAYOUT_HOME_GAP), h.tileWidth, h.tileHeight, previewStyle.colors[3]);
-                for (int i = 0; i < 6; i++) box(c, h.x + i * (h.width + 20) / 6, h.recentY, (h.width - 100) / 6, Tokens.LAYOUT_HOME_RECENT_HEIGHT, previewStyle.colors[2]);
+                box(c, h.x, h.recentY, 360, Tokens.LAYOUT_HOME_RECENT_HEIGHT, previewStyle.colors[2]);
                 c.restore();
             }
         };
@@ -933,6 +935,11 @@ public class SettingsActivity extends Screen {
                     boolean on() { return prefs().getBoolean("sky_motion", true); }
                     void set(boolean on) { prefs().edit().putBoolean("sky_motion", on).apply(); }
                 },
+                new Row("appearance.counterclockwise") {
+                    String label() { return t.counterclockwise(); }
+                    boolean on() { return Prefs.counterclockwise(SettingsActivity.this); }
+                    void set(boolean on) { prefs().edit().putBoolean("counterclockwise", on).apply(); }
+                },
                 new Row("appearance.prayer-glow") {
                     String label() { return t.prayerGlow(); }
                     boolean on() { return prefs().getBoolean("prayer_glow", true); }
@@ -1309,12 +1316,20 @@ public class SettingsActivity extends Screen {
     private void refresh() {
         if (appearancePreview != null) updateAppearancePreview();
         if (appearancePreview != null) {
-            homePreviewLayout = new HomeLayout(homeChoices[0], homeChoices[1], homeChoices[2], homeChoices[3], Apps.slots(this, t).size(), homeChoices[4] == 1, rtl, Prefs.quickLabels(this), Ui.safeInline(this), Ui.mihrabWidth(this));
+            homePreviewLayout = new HomeLayout(homeChoices[0], homeChoices[1], homeChoices[2], homeChoices[3], Apps.slots(this).size(), homeChoices[4] == 1, rtl, Prefs.quickLabels(this), Ui.safeInline(this), Ui.mihrabWidth(this));
             homePreviewSlots = HomeLayout.prayers(homePreviewLayout.table, -1, 0).length;
             appearancePreview.getChildAt(0).invalidate();
         }
         if (day == null || appearancePreview == null) day = new PrayerDay(this, new Date());
-        for (Row r : rows) render(r, r.tile.isFocused());
+        for (Row r : rows) {
+            if (r.contract.getId().equals("appearance.position")) {
+                r.tile.setVisibility(homeChoices[0] == HomeLayout.HIDDEN ? View.GONE : View.VISIBLE);
+            } else if (r.contract.getId().equals("appearance.mihrab-opacity")) {
+                boolean dial = "miqat_signature".equals(previewStyle.mode) && Ui.factor(this) <= 1.1f;
+                r.tile.setVisibility(homeChoices[0] == HomeLayout.MIHRAB && !dial ? View.VISIBLE : View.GONE);
+            }
+            render(r, r.tile.isFocused());
+        }
     }
 
     private void render(Row r, boolean focused) {
@@ -1632,7 +1647,7 @@ public class SettingsActivity extends Screen {
                 return true;
             }
             int to = rowIndex + up;
-            while (to >= 0 && to < rows.size() && pinned(rows.get(to))) to += up;
+            while (to >= 0 && to < rows.size() && (pinned(rows.get(to)) || rows.get(to).tile.getVisibility() == View.GONE)) to += up;
             if (to >= 0 && to < rows.size()) focusRow(to);
             return true;
         }

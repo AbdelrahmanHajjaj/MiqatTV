@@ -485,21 +485,21 @@ button.editing .segments { outline: 3px solid {{color.lapis-900}}; outline-offse
 .signature-title img { vertical-align:middle; margin:0 12px 6px; }
 [data-centered=true] .home .signature-title { display:block; position:absolute; top:58px; left:96px; font-size:38px; }
 [dir=rtl] [data-centered=true] .home .signature-title, [dir=rtl][data-centered=true] .home .signature-title { right:96px; left:auto; }
-#stage[data-centered=true] .home .arch { width:548px !important; height:610px; top:58px !important; left:686px !important; right:auto !important; }
-#stage[data-centered=true] .home .arch .water-ring { top:0; left:20px; width:508px; height:508px; }
-#stage[data-centered=true] .home .arch .verse { position:absolute; top:539px; left:-456px; width:1460px !important; font-size:46px; line-height:1.65; text-align:center; }
-#stage[data-centered=true] .home .verse br { display:none; }
-#stage[data-centered=true] .home .arch-info { width:500px !important; left:24px; top:103px; }
-#stage[data-centered=true] .home .arch-info .eyebrow, #stage[data-centered=true] .home-actions > .eyebrow { display:none; }
-#stage[data-centered=true] .home .arch-info .eyebrow[data-sunrise] { display:block; position:absolute; top:-26px; width:100%; margin:0; text-align:center; }
-#stage[data-centered=true] .home .prayer-name { font-size:44px; line-height:1.5; }
-#stage[data-centered=true] .home .countdown { margin:0; font-size:94px; line-height:1.5; }
-#stage[data-centered=true] .home .prayer-time { position:absolute; top:230px; width:100%; text-align:center; font-size:32px; }
-#stage[data-centered=true] .home .card-metadata { position:absolute; top:-96px; left:-408px; width:378px; font-size:24px; }
-#stage[data-centered=true] .home .card-metadata > div, #stage[data-centered=true] .home .card-metadata p { margin:0; font-size:23px; text-align:center; }
-[dir=rtl] #stage[data-centered=true] .home .card-metadata, #stage[dir=rtl][data-centered=true] .home .card-metadata { left:530px; }
+#stage[data-centered=true][data-layout=mihrab] .home .arch { width:548px !important; height:610px; top:58px !important; left:686px !important; right:auto !important; }
+#stage[data-centered=true][data-layout=mihrab] .home .arch .water-ring { top:0; left:20px; width:508px; height:508px; }
+#stage[data-centered=true][data-layout=mihrab] .home .arch .verse { position:absolute; top:539px; left:-456px; width:1460px !important; font-size:46px; line-height:1.65; text-align:center; }
+#stage[data-centered=true][data-layout=mihrab] .home .verse br { display:none; }
+#stage[data-centered=true][data-layout=mihrab] .home .arch-info { width:500px !important; left:24px; top:103px; }
+#stage[data-centered=true][data-layout=mihrab] .home .arch-info .eyebrow, #stage[data-centered=true][data-layout=mihrab] .home-actions > .eyebrow { display:none; }
+#stage[data-centered=true][data-layout=mihrab] .home .arch-info .eyebrow[data-sunrise] { display:block; position:absolute; top:-26px; width:100%; margin:0; text-align:center; }
+#stage[data-centered=true][data-layout=mihrab] .home .prayer-name { font-size:44px; line-height:1.5; }
+#stage[data-centered=true][data-layout=mihrab] .home .countdown { margin:0; font-size:94px; line-height:1.5; }
+#stage[data-centered=true][data-layout=mihrab] .home .prayer-time { position:absolute; top:230px; width:100%; text-align:center; font-size:32px; }
+#stage[data-centered=true][data-layout=mihrab] .home .card-metadata { position:absolute; top:-96px; left:-408px; width:378px; font-size:24px; }
+#stage[data-centered=true][data-layout=mihrab] .home .card-metadata > div, #stage[data-centered=true][data-layout=mihrab] .home .card-metadata p { margin:0; font-size:23px; text-align:center; }
+[dir=rtl] #stage[data-centered=true][data-layout=mihrab] .home .card-metadata, #stage[dir=rtl][data-centered=true] .home .card-metadata { left:530px; }
 #stage[data-centered=true] .home-clock { top:45px; left:1290px !important; right:auto !important; width:320px; text-align:center; }
-#stage[data-centered=true] .home-clock .clock { width:100%; font-size:48px; line-height:1.45; }
+#stage[data-centered=true] .home-clock .clock { width:100%; font-size:48px; line-height:1.45; text-align:center; }
 #stage[data-centered=true] .home-clock .muted { font-size:20px; }
 [dir=rtl] #stage[data-centered=true] .home-clock, #stage[dir=rtl][data-centered=true] .home-clock { left:310px !important; }
 #stage[data-centered=true] .home-prayers { top:680px; left:96px !important; right:96px !important; border-bottom:1px solid {{color.mist-400}}; }
@@ -529,6 +529,7 @@ button.editing .segments { outline: 3px solid {{color.lapis-900}}; outline-offse
   position:absolute; top:116px; left:0; right:0; margin:0; width:100%; display:block;
   font-size:20px; line-height:1.24; max-height:50px; white-space:normal; overflow:hidden; color:inherit;
 }
+#stage[data-centered=true] .home button[data-dock=dense] span { font-size:18px; }
 #stage[data-centered=true] .home .quick-button:not([data-dock]) { top:46px; right:96px; width:88px; height:76px; }
 #stage[data-centered=true] .home .quick-button[data-action=inputs] { right:200px; }
 #stage[data-centered=true] .home .quick-button:not([data-dock]) span { display:none; }
@@ -593,3 +594,17 @@ button.editing .segments { outline: 3px solid {{color.lapis-900}}; outline-offse
 .day-row, .settings-rows button { border-radius:22px; }
 .day-details { background:{{color.lapis-800}}; border-radius:32px; padding:18px; }
 .about-update-status { padding:24px; }
+
+#stage:not([data-layout=mihrab]) [data-ui="appearance.mihrab-opacity"],
+#stage[data-pattern=miqat_signature] [data-ui="appearance.mihrab-opacity"] { display:none; }
+#stage[data-centered=true] .home .home-city { position:absolute; top:56px; left:320px; }
+#stage[data-centered=true] .home .home-city button { position:static; font-size:25px; padding:10px 20px; }
+#stage[dir=rtl][data-centered=true] .home .home-city, [dir=rtl] #stage[data-centered=true] .home .home-city { left:auto; right:320px; }
+#stage[data-centered=true] .home .home-verse { position:absolute; top:362px; left:560px; width:800px; padding:8px 0; border-radius:52px; text-align:center; font:46px/1.8 Amiri,serif; color:{{color.gold-400}}; }
+#stage[data-centered=true][data-layout=compact] .home .home-verse { top:470px; }
+#stage[data-centered=true][data-layout=compact][data-home-bar=bottom] .home .home-verse { top:246px; }
+#stage[data-centered=true][data-layout=compact] .home .arch { top:210px; left:320px; right:320px; bottom:auto; border:0; }
+#stage[data-centered=true][data-layout=compact][data-home-bar=bottom] .home .arch { top:518px; }
+#stage[data-centered=true] .home .header-hijri { font-size:22px; }
+#stage[data-centered=true] .home-apps .favourite::after { content:"\2605"; position:absolute; top:10px; left:50%; margin-left:22px; font-size:20px; color:{{color.gold-400}}; }
+#stage[data-centered=true] .home-apps .favourite:focus::after { color:{{color.lapis-950}}; }

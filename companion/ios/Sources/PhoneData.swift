@@ -146,6 +146,11 @@ struct PhonePreferences: Codable, Equatable {
     var displaySize = 100
     var skyMotion = true
     var prayerGlow = true
+    private var savedCounterclockwise: Bool?
+    var counterclockwise: Bool {
+        get { savedCounterclockwise ?? false }
+        set { savedCounterclockwise = newValue }
+    }
     var reduceMotion = false
     var showArtwork = true
     private var savedHomeCountdown: String?

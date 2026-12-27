@@ -87,7 +87,7 @@ assert.equal(backgroundOf(DEFAULT_PREFS), 'miqat_signature', 'fresh default uses
 assert.equal(backgroundOf({...DEFAULT_PREFS,background:'solid'}), 'solid', 'manual background survives the new default');
 
 for (const language of ['en','ar'] as const) {
-  const ctx=makeCtx(language, DEFAULT_PREFS, new Date(now));
+  const ctx=makeCtx(language, {...DEFAULT_PREFS, background:'solid'}, new Date(now));
   const row=rowsFor(ctx,APPEARANCE).find(r=>r.id==='mihrabOpacity')!;
   assert.equal(savedDraft(ctx,row),85);
   assert.equal(moveDraft(row,50,-1),50);assert.equal(moveDraft(row,100,1),100);

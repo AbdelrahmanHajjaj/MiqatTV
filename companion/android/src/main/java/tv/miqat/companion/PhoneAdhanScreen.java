@@ -172,30 +172,7 @@ public final class PhoneAdhanScreen extends Activity {
             footer.setTag("adhan.actions");
             shell.addView(footer, new LinearLayout.LayoutParams(-1, -2));
             android.content.SharedPreferences player = getSharedPreferences("adhan-player", MODE_PRIVATE);
-            TextView shape = label(footer, "", 14, accent);
-            shape.setTag("adhan.shape");
-            shape.setMinHeight(padding * 2);
-            shape.setGravity(Gravity.CENTER);
-            shape.setPadding(padding, 0, padding, 0);
-            LinearLayout.LayoutParams shapeSize = new LinearLayout.LayoutParams(-2, -2);
-            shapeSize.bottomMargin = padding / 2;
-            shape.setLayoutParams(shapeSize);
-            android.graphics.drawable.GradientDrawable chip = new android.graphics.drawable.GradientDrawable();
-            chip.setCornerRadius(padding);
-            chip.setColor((ground & 0xffffff) | 0xaa000000);
-            chip.setStroke(Math.max(1, padding / 22), (accent & 0xffffff) | 0x66000000);
-            shape.setBackground(new android.graphics.drawable.RippleDrawable(
-                    android.content.res.ColorStateList.valueOf((accent & 0xffffff) | 0x34000000), chip, null));
-            Runnable updateFrame = () -> {
-                boolean circle = player.getBoolean("circle", false);
-                content.setBackground(PhoneMediaArtwork.frame(ground, accent, circle));
-                shape.setText(circle ? (arabic ? "عرض المحراب" : "Show mihrab") : (arabic ? "عرض الدائرة" : "Show circle"));
-            };
-            shape.setOnClickListener(v -> {
-                player.edit().putBoolean("circle", !player.getBoolean("circle", false)).apply();
-                updateFrame.run();
-            });
-            updateFrame.run();
+            content.setBackground(PhoneMediaArtwork.frame(ground, accent, player.getBoolean("circle", false)));
             Button stop = new Button(this);
             stop.setTag("adhan.stop-close");
             stop.setAllCaps(false);

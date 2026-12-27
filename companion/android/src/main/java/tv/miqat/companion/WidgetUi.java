@@ -181,6 +181,11 @@ final class WidgetUi {
     }
 
     private void details(LinearLayout parent) {
+        if (draft.drawsRing())
+            a.views.toggle(parent, a.t("counterclockwise"), draft.counterclockwise, checked -> {
+                draft.counterclockwise = checked;
+                changed();
+            }).setTag("widget.counterclockwise");
         for (String key : new String[] {"widget_hijri", "widget_date"})
             a.views.toggle(parent, a.t(key), key.equals("widget_date") ? draft.date : draft.hijri, checked -> {
                 if (key.equals("widget_date")) draft.date = checked;

@@ -1,6 +1,7 @@
 ---
 // Home (MainActivity): arch, clock and dates, Radio / Wi-Fi / Settings, prayer cells, favourites, more apps,
 // key hints, plus the reminder card (Reminders) and the Quran Radio card.
+import sacred from '../../../shared/data/sacred-text.json';
 import Arch from '../components/Arch.astro';
 import Icon from '../components/Icon.astro';
 import type { Ctx } from '../lib/ctx';
@@ -28,13 +29,13 @@ const favs: { label: string; icon: 'tv' | 'film' | 'book' | 'globe' }[] = [
   { label: 'Netflix', icon: 'film' },
   { label: ar ? 'مشغل الوسائط' : 'Media Player', icon: 'tv' },
 ];
-const more = ar ? ['يوتيوب ميوزك', 'متجر Play', 'مشغل الوسائط', 'مدير الملفات'] : ['YouTube Music', 'Play Store', 'Media Player', 'File Manager'];
 const allCount = 14;
 const W = { site: ar ? 'على التلفاز يفتح هذا' : 'On the TV this opens' };
 ---
 <div class="water-stars" aria-hidden="true"></div>
 <div class="home-scroll"><div class="home-canvas" dir={ar ? 'rtl' : 'ltr'}>
 <div class="signature-brand">{ar ? 'ميقات' : 'Miqat'}</div>
+<div class="home-verse sacred" lang="ar" dir="rtl">{sacred.prayerVerse.join(' ')}</div>
 <div class="home-header"><div class="when">
   <div class="clock display num" data-k="clock" set:html={m.html.clock} />
   <div class="hdate header-hijri" data-k="hdate" set:html={m.html.hdate} />
@@ -84,14 +85,7 @@ const W = { site: ar ? 'على التلفاز يفتح هذا' : 'On the TV this
 ))}
 </div>
 
-<div class="label more-label caps">{t.s('recentApps')}</div>
 <div class="home-recent"><div class="recent-strip">
-{[...more, t.s('settings')].map((label, i) => {
-  const style = `inset-inline-start:calc(var(--layout-courtyard-inset-inline-start) + ${i} * ((var(--layout-courtyard-width) - 5 * var(--layout-gap-more)) / 6 + var(--layout-gap-more)))`;
-  return label === t.s('settings')
-    ? <a class="ft more" style={style} href={href('settings', lang) + '#tv'}>{label}</a>
-    : <button class="ft more" style={style} data-toast={`${W.site} ${label}`}>{label}</button>;
-})}
 <a class="ft more all" href={href('apps', lang) + '#tv'} style="inset-inline-start:calc(var(--layout-courtyard-inset-inline-start) + 5 * ((var(--layout-courtyard-width) - 5 * var(--layout-gap-more)) / 6 + var(--layout-gap-more)))"><span class="dock-caption"><Icon name="folder" size={42} /></span>{t.all(allCount)}</a>
 </div></div>
 <div class="home-countdown-bottom" />
@@ -261,18 +255,21 @@ const W = { site: ar ? 'على التلفاز يفتح هذا' : 'On the TV this
   .cells :global(.cell:is([data-state='now'], [data-state='next']) :is(.name, .time)) { font-weight: 600; }
 
   .signature-brand, .dock-caption { display:none; }
-  :global(.tv[data-centered][data-sunrise]) .home-countdown :global(.info .label) { display:block; }
+  :global(.tv[data-centered][data-countdown="0"][data-sunrise]) .home-countdown :global(.info .label) { display:block; }
   :global(.tv[data-centered]) {
     .signature-brand { display:block; position:absolute; inset-inline-start:96px; top:51px; font-size:37px; font-weight:600; }
     .when { text-align:end; }
     .when .clock { font-size:48px; }
     .when .gdate { font-size:20px; }
+    .header-hijri { font-size:22px; }
+    .home-verse { position:absolute; width:800px; padding:8px 0; border-radius:52px; background:color-mix(in srgb,var(--color-lapis-900) 82%,transparent); text-align:center; font-size:46px; line-height:1.75; color:var(--color-gold-400); }
+    .fav::after { content:"★"; position:absolute; top:2px; inset-inline-start:calc(50% + 23px); font-size:21px; color:var(--color-gold-400); }
+    .fav:focus::after { color:var(--color-lapis-950); }
+  }
+  :global(.tv[data-centered][data-countdown="0"]) {
     .home-countdown .water-ring { top:0 !important; inset-inline-start:20px; width:508px !important; height:508px !important; background:color-mix(in srgb,var(--color-lapis-950) 42%,transparent); }
     .home-countdown :global(.info) { padding-bottom:0 !important; }
     .home-countdown :global(.info .count) { font-family:Marcellus, Alexandria, sans-serif; font-weight:400; font-variant-numeric:tabular-nums; }
-    .cells :global(.cell[data-state=past]) { opacity:1; color:var(--color-mist-400); }
-    .cells :global(.cell .prayer-head) { justify-self:end; margin-inline-end:12px; }
-    .cells :global(.cell .name) { justify-self:start; }
     .home-countdown :global(.info) { top:82px !important; width:500px; inset-inline-start:24px; height:340px; padding:0; justify-content:center; }
     .home-countdown :global(.info .label) { display:none; }
     .home-countdown :global(.info .name) { font-size:46px; }
@@ -286,6 +283,11 @@ const W = { site: ar ? 'على التلفاز يفتح هذا' : 'On the TV this
     .home-countdown :global(.verse br) { display:none; }
     .home-countdown .card-metadata { position:absolute; inset-inline-start:-493px; top:-99px; width:441px; justify-content:start; }
     .card-city { order:-1; }
+  }
+  :global(.tv[data-centered]) {
+    .cells :global(.cell[data-state=past]) { opacity:1; color:var(--color-mist-400); }
+    .cells :global(.cell .prayer-head) { justify-self:end; margin-inline-end:12px; }
+    .cells :global(.cell .name) { justify-self:start; }
     .cells { border-bottom:1px solid var(--color-line-soft); }
     .cells :global(.cell) { display:grid; grid-template-columns:auto auto; grid-template-rows:54px 65px; justify-content:center; align-items:center; justify-items:center; height:166px; border-radius:0; padding:8px 0; background:transparent; box-shadow:none; }
     .cells :global(.cell[data-state=now]) { color:var(--color-plaster-100); }
@@ -293,7 +295,7 @@ const W = { site: ar ? 'على التلفاز يفتح هذا' : 'On the TV this
     .cells :global(.cell .tag) { display:none; }
     .cells :global(.cell .time) { grid-column:1/-1; font-size:44px; }
     .cells :global(.cell .name) { font-size:28px; }
-    .fav-label,.more-label,.more:not(.all) { display:none; }
+    .fav-label { display:none; }
     .pills { display:contents; }
     .pill, .fav, .all, .gear { position:absolute; display:flex; flex-direction:column; gap:10px; justify-content:center; align-items:center; text-align:center; font-size:21px; padding:6px; border-radius:26px; }
     .all { white-space:normal; }
@@ -318,7 +320,8 @@ const W = { site: ar ? 'على التلفاز يفتح هذا' : 'On the TV this
   }
   .label { position: absolute; inset-inline-start: var(--layout-courtyard-inset-inline-start); font-size: var(--font-size-label); color: var(--color-mist-400); }
   .fav-label { top: 478px; }
-  .more-label { top: 842px; }
+  .home-verse { display:none; }
+  :global(.tv[data-centered]:not([data-countdown="0"])) .home-verse { display:block; }
   .fav { inset-inline-start:calc(var(--layout-courtyard-inset-inline-start) + var(--column) * ((var(--layout-courtyard-width) - 40px) / 3 + 20px)); top:calc(516px + var(--row) * 156px); width:calc((var(--layout-courtyard-width) - 40px) / 3); height:132px; padding: var(--layout-home-app-inset-block) var(--layout-home-app-inset-inline); gap:var(--layout-home-app-icon-gap); flex-direction: column; justify-content: space-between; align-items: flex-start; font-size: var(--font-size-control); font-weight: 500; text-align: start; }
   .fav :global(.app-icon) { width:var(--layout-home-app-icon-size); height:var(--layout-home-app-icon-size); min-height:0; flex-shrink:1; }
   .fav > span { flex-shrink:0; max-width:100%; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }

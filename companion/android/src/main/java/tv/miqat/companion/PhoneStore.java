@@ -97,6 +97,10 @@ final class PhoneStore {
                 .getSharedPreferences("phone-prayer", Context.MODE_PRIVATE);
     }
 
+    static boolean counterclockwise(Context context) {
+        return preferences(context).getBoolean("appearance.counterclockwise", false);
+    }
+
     static String detectedCityId(String location) {
         return location.startsWith(DETECTED_CITY_PREFIX) ? location.substring(DETECTED_CITY_PREFIX.length()) : location;
     }

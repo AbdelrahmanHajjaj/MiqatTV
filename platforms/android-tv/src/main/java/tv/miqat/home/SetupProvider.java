@@ -114,7 +114,7 @@ public final class SetupProvider extends ContentProvider {
 
     private static JSONArray apps(Context c) throws JSONException {
         Text ar = new Text(true, false), en = new Text(false, false);
-        List<String> favs = Apps.slots(c, en);
+        List<String> favs = Apps.slots(c);
         JSONArray a = new JSONArray();
         for (String p : Apps.installed(c)) {
             a.put(new JSONObject().put("p", p).put("ar", Apps.name(c, ar, p)).put("en", Apps.name(c, en, p))

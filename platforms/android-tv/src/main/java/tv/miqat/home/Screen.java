@@ -336,7 +336,7 @@ abstract class Screen extends Activity {
 
     /** Today keeps the verse above the dial and calculation details below it. */
     void buildDayCountdown() {
-        dayDial = new tv.miqat.ui.Stillwater.Dial(Palette.LAPIS_950, Palette.GOLD_400);
+        dayDial = new tv.miqat.ui.Stillwater.Dial(Palette.LAPIS_950, Palette.GOLD_400, Prefs.counterclockwise(this));
         FrameLayout plate = new FrameLayout(this);
         plate.setBackground(dayDial);
         place(plate, 94, 336, 604, 604);

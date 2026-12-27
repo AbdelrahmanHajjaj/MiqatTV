@@ -323,6 +323,11 @@ final class PhoneAppearance {
             if (row != null && saved.value(id).equals(saved.data.presentedValue(row, saved.value(id))))
                 defaults.put(id, row.getString("default"));
         }
+        String ring = PhoneControls.id("appearance.counterclockwise", Widget.SWITCH);
+        LinearLayout ringRow = ui.block();
+        ringRow.setTag("phone." + ring);
+        a.views.toggle(ringRow, a.t(ui.data.actionLabel(ring)), PhoneStore.counterclockwise(a),
+                on -> PhoneStore.preferences(a).edit().putBoolean(ring, on).apply()).setTag("phone." + ring + ".edit");
         a.phoneUi.control(a.phoneUi.data.controls.get("appearance.home-background"));
         String home = PhoneControls.id("appearance.home", Widget.BUTTON);
         a.views.navigationRow(a.body, "mihrab", a.t(ui.data.actionLabel(home)), "", () -> a.tab("prayers"))

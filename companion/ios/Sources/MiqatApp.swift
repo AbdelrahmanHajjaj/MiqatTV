@@ -483,7 +483,7 @@ struct PrayerHome: View {
             if ringed {
                 CountdownDial(progress: day.progress(to: next, at: now),
                               ground: PhoneAppearance.color("lapis-900", preferences: tone), accent: accent,
-                              glowing: moving && preferences.prayerGlow)
+                              counterclockwise: preferences.counterclockwise, glowing: moving && preferences.prayerGlow)
                     .frame(width: 240, height: 240)
             }
         }

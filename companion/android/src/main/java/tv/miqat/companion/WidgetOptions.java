@@ -19,7 +19,7 @@ final class WidgetOptions {
     String format = "auto", treatment = "custom";
     // "app" follows Miqat's own light or dark choice.
     String look = "app";
-    boolean date, hijri = true;
+    boolean date, counterclockwise, hijri = true;
     int size = 100, opacity = 100;
 
     static WidgetOptions read(Context context, int id) {
@@ -64,6 +64,7 @@ final class WidgetOptions {
                                             data.optBoolean("background", true) ? 100 : 0)));
             options.hijri = data.optBoolean("hijri", true);
             options.date = data.optBoolean("date", false);
+            options.counterclockwise = data.optBoolean("counterclockwise", false);
             options.size = data.optInt("size") == 120 ? 120 : 100;
         } catch (Exception invalid) {
             Log.w(TAG, "Widget presentation invalid", invalid); }
@@ -103,6 +104,7 @@ final class WidgetOptions {
                     .put("opacity", opacity)
                     .put("hijri", hijri)
                     .put("date", date)
+                    .put("counterclockwise", counterclockwise)
                     .put("size", size)
                     .toString();
         } catch (org.json.JSONException impossible) {

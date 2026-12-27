@@ -374,6 +374,10 @@ final class Prefs {
         return "classic".equals(of(c).getString("home_layout", "two_rows"));
     }
 
+    static boolean counterclockwise(Context c) {
+        return of(c).getBoolean("counterclockwise", false);
+    }
+
     static int mihrabOpacity(Context c) {
         return tv.miqat.core.UiContract.INSTANCE.mihrabOpacity(
                 of(c).getInt("mihrab_opacity", tv.miqat.core.UiContract.MIHRAB_OPACITY_DEFAULT));
@@ -437,7 +441,7 @@ final class Prefs {
                 + "|"
                 + classicHome(c)
                 + "|"
-                + mihrabOpacity(c)
+                + counterclockwise(c) + "|" + mihrabOpacity(c)
                 + "|"
                 + homeCountdown(c)
                 + "|"

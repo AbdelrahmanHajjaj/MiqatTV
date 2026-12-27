@@ -44,6 +44,7 @@ final class PhoneControls implements SharedUiBindings {
     @Override public AndroidUiBinding bindRemindersVoice(Choice control) { return control.list(); }
     @Override public AndroidUiBinding bindRemindersFajrVoice(Choice control) { return control.list(); }
     @Override public AndroidUiBinding bindRemindersVolume(NumberControl control) { return control.stepper(); }
+    @Override public AndroidUiBinding bindRemindersAdhanCircle(Toggle control) { return control.switchRow(); }
     @Override public AndroidUiBinding bindRemindersClose(Choice control) { return control.segments(); }
     @Override public AndroidUiBinding bindRadioStation(Choice control) { return control.list(); }
     @Override public AndroidUiBinding bindRadioPlay(Action control) { return control.button(); }
@@ -68,6 +69,7 @@ final class PhoneControls implements SharedUiBindings {
     @Override public AndroidUiBinding bindAppearanceLighting(NumberControl control) { return control.stepper(); }
     @Override public AndroidUiBinding bindAppearanceCycle(Choice control) { return control.segments(); }
     @Override public AndroidUiBinding bindAppearanceSkyMotion(Toggle control) { return control.switchRow(); }
+    @Override public AndroidUiBinding bindAppearanceCounterclockwise(Toggle control) { return control.switchRow(); }
     @Override public AndroidUiBinding bindAppearancePrayerGlow(Toggle control) { return control.switchRow(); }
     @Override public AndroidUiBinding bindAppearanceReduceMotion(Toggle control) { return control.switchRow(); }
     @Override public AndroidUiBinding bindAppearanceHome(Action control) { return control.button(); }

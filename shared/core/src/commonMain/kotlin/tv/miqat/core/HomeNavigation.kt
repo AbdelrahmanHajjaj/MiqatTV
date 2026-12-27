@@ -21,28 +21,24 @@ object HomeNavigation {
     const val MAX_APPS = 9
     const val MAX_RECENT = 5
 
-    /** Logical dock order shared by TV shells. Down replaces favourites with recent apps. */
-    fun dock(apps: Int, recent: Int, watchInput: Boolean, showRecent: Boolean): IntArray {
-        require(apps in 0..MAX_APPS && recent in 0..MAX_RECENT)
-        val useRecent = recent > 0 && (showRecent || apps == 0)
-        val items = if (useRecent) IntArray(recent) { FIRST_RECENT + it } else IntArray(apps) { FIRST_APP + it }
+    /** Only favourites and fixed actions belong in the dock. */
+    fun dock(apps: Int, watchInput: Boolean): IntArray {
+        require(apps in 0..MAX_APPS)
+        val items = IntArray(apps) { FIRST_APP + it }
         val watch = if (watchInput) intArrayOf(WATCH_INPUT) else intArrayOf()
         return intArrayOf(TODAY) + items + intArrayOf(RADIO) + watch + intArrayOf(ALL_APPS, SETTINGS)
     }
 
-    fun dockMove(from: Int, apps: Int, recent: Int, watchInput: Boolean, lastApp: Int,
+    fun dockMove(from: Int, apps: Int, watchInput: Boolean, lastApp: Int,
                  dx: Int, dy: Int): Int {
-        val first = initial(apps, recent)
+        val first = initial(apps, 0)
         val last = if (lastApp in FIRST_APP until FIRST_APP + apps) lastApp else first
         val header = intArrayOf(LOCATION, INPUTS, NETWORK)
         if (from in header) {
             return if (dy > 0) last else header[(header.indexOf(from) + dx).coerceIn(0, header.lastIndex)]
         }
-        val recents = from in FIRST_RECENT until FIRST_RECENT + recent
-        if (dy < 0) return if (recents && apps > 0) last else NETWORK
-        if (dy > 0 && recent > 0 && !recents)
-            return FIRST_RECENT + (from - FIRST_APP).coerceIn(0, recent - 1)
-        val row = dock(apps, recent, watchInput, recents)
+        val row = dock(apps, watchInput)
+        if (dy < 0) return NETWORK
         val index = row.indexOf(from)
         return if (index < 0) first else row[(index + dx).coerceIn(0, row.lastIndex)]
     }

@@ -551,6 +551,12 @@ final class PhoneUi {
                                             android.net.Uri.parse(
                                                     "package:" + a.getPackageName()))));
         control(data.controls.get("reminders.volume-keys"));
+        String frame = PhoneControls.id("reminders.adhan-circle", Widget.SWITCH);
+        android.content.SharedPreferences player = a.getSharedPreferences("adhan-player", android.content.Context.MODE_PRIVATE);
+        LinearLayout frameRow = block();
+        frameRow.setTag("phone." + frame);
+        a.views.toggle(frameRow, a.t(data.actionLabel(frame)), player.getBoolean("circle", false),
+                on -> player.edit().putBoolean("circle", on).apply()).setTag("phone." + frame + ".edit");
         control(data.controls.get("reminders.close"));
 
         group(a.t("phone_alerts_check"));

@@ -125,22 +125,6 @@ final class Apps {
         return apps;
     }
 
-    static List<String> recent(Context c) {
-        List<String> all = installed(c), out = new ArrayList<>();
-        for (String pkg : prefs(c).getString("recent_apps", "").split(","))
-            if (all.contains(pkg) && !out.contains(pkg) && out.size() < 5) out.add(pkg);
-        return out;
-    }
-
-    static void remember(Context c, String pkg) {
-        if (pkg == null || pkg.isEmpty() || pkg.startsWith("@") || HIDDEN.contains(pkg)) return;
-        LinkedHashSet<String> recent = new LinkedHashSet<>();
-        recent.add(pkg);
-        for (String old : prefs(c).getString("recent_apps", "").split(","))
-            if (!old.isEmpty() && recent.size() < 5) recent.add(old);
-        prefs(c).edit().putString("recent_apps", TextUtils.join(",", recent)).apply();
-    }
-
     // ---------------------------------------------------------------- favourites
 
     private static SharedPreferences prefs(Context c) {
@@ -156,14 +140,11 @@ final class Apps {
         return out;
     }
 
-    /** Six default slots when available, with four to nine for a saved arrangement. */
-    static List<String> slots(Context c, Text t) {
-        List<String> installed = installed(c);
-        List<String> out = new ArrayList<>();
-        List<String> saved = favourites(c);
-        int count = Math.min(FAVOURITE_SLOTS, Math.max(4, saved.size()));
-        for (String p : saved) if (installed.contains(p) && !out.contains(p) && out.size() < count) out.add(p);
-        if (out.size() < count) for (String p : sorted(c, t)) if (out.size() < count && !out.contains(p)) out.add(p);
+    /** Never fill a missing favourite with an unrelated installed app. */
+    static List<String> slots(Context c) {
+        List<String> installed = installed(c), out = new ArrayList<>();
+        for (String p : favourites(c))
+            if (installed.contains(p) && !out.contains(p) && out.size() < FAVOURITE_SLOTS) out.add(p);
         return out;
     }
 
@@ -219,7 +200,6 @@ final class Apps {
         if (i == null) return;
         try {
             c.startActivity(i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_RESET_TASK_IF_NEEDED));
-            remember(c, pkg);
         } catch (ActivityNotFoundException | SecurityException failure) {
             Log.w("MiqatApps", "App could not be launched", failure);
         }
