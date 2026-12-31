@@ -2177,21 +2177,57 @@ const server = http.createServer((req, res) => {
     assert.equal(await page.locator('.prayer-name').getAttribute('dir'), 'rtl');
     assert.match(await page.locator('.prayer-name').evaluate(el => getComputedStyle(el).fontFamily), /Alexandria/);
     assert.doesNotMatch(await page.locator('body').innerText(), /Miqat|ميقات/);
-    async function homeControls() {
+    async function homeControls(centered = false) {
       assert.equal(await page.locator('.verse').innerHTML(), sacred.prayerVerse.join(' <br>'), 'verse DOM keeps exact Arabic text and line breaks even when the layout hides it');
       assert.deepEqual(await page.locator('.home-quick button').evaluateAll(items => items.map(el => el.dataset.action)), ['prayer-day', 'inputs', 'radio', 'tv-settings', 'settings']);
       assert.equal(await page.locator('.home-apps [data-action=native-app]').count(), 6, 'Home offers six app shortcuts');
       const clock = await page.locator('.home-clock .clock').boundingBox();
       for (const control of await page.locator('.home-quick button').all()) {
         const b = await control.boundingBox();
-        assert.ok(b.y < 150 && b.width <= 72 && b.height <= 72, 'quick controls are compact top icons');
-        assert.ok(b.x >= clock.x + clock.width || b.x + b.width <= clock.x, 'top icons do not cover the clock');
+        const docked = centered && ['prayer-day', 'radio', 'settings'].includes(await control.getAttribute('data-action'));
+        assert.equal(await control.getAttribute('data-dock') !== null, docked);
+        if (docked) {
+          assert.ok(b.y >= 850 && b.y + b.height <= 1080, 'dock shortcuts fit below the prayer strip');
+        } else {
+          assert.ok(b.y < 150 && b.width <= (centered ? 88 : 72) && b.height <= (centered ? 76 : 72), 'quick controls are compact top icons');
+          assert.ok(b.x >= clock.x + clock.width || b.x + b.width <= clock.x, 'top icons do not cover the clock');
+        }
         assert.ok(await control.getAttribute('aria-label'), 'icon has an accessible name');
       }
-      await homeNavigation();
+      await homeNavigation(centered);
     }
-    async function homeNavigation() {
+    async function homeNavigation(centered = false) {
       const apps = page.locator('.home-apps button');
+      assert.equal(await page.locator('#stage').getAttribute('data-centered'), String(centered));
+      if (centered) {
+        const ids = () => apps.evaluateAll(items => items.map(el => el.dataset.value));
+        const favourites = await ids();
+        assert.equal(await page.locator('.home-apps .favourite[data-dock]').count(), favourites.length);
+        const end = await page.locator('html').getAttribute('dir') === 'rtl' ? 'ArrowLeft' : 'ArrowRight';
+        await apps.last().focus();
+        await page.keyboard.press('ArrowDown');
+        assert.deepEqual(await ids(), favourites, 'Down keeps the same favourites');
+        assert.ok(await apps.last().evaluate(el => el === document.activeElement), 'Down stays on the last favourite');
+        await page.keyboard.press('ArrowUp');
+        assert.equal(await page.locator(':focus').getAttribute('data-action'), 'tv-settings');
+        await page.keyboard.press('ArrowDown');
+        assert.ok(await apps.last().evaluate(el => el === document.activeElement), 'Down restores the same favourite');
+        for (const action of ['radio', 'input', 'apps']) {
+          await page.keyboard.press(end);
+          assert.equal(await page.locator(':focus').getAttribute('data-action'), action);
+        }
+      } else {
+        await gridNavigation(apps);
+      }
+      await page.keyboard.press('Enter');
+      await page.waitForSelector('.app-grid');
+      await appsNavigation();
+      await page.keyboard.press('Escape');
+      await page.waitForSelector('.home');
+      assert.equal(await page.locator(':focus').getAttribute('data-action'), 'apps', 'Back from All apps restores its Home focus');
+      await apps.first().focus();
+    }
+    async function gridNavigation(apps) {
       await page.evaluate(() => {
         const api = window['tv.miqat:core'].tv.miqat.core.HomeNavigation;
         const hook = window.homeContractHook = {api, original: api.move, calls: 0};
@@ -2217,13 +2253,6 @@ const server = http.createServer((req, res) => {
       assert.equal(calls, 15, 'every Home arrow uses the shared contract exactly once');
       await apps.nth(3).focus();
       await page.keyboard.press('ArrowDown');
-      await page.keyboard.press('Enter');
-      await page.waitForSelector('.app-grid');
-      await appsNavigation();
-      await page.keyboard.press('Escape');
-      await page.waitForSelector('.home');
-      assert.equal(await page.locator(':focus').getAttribute('data-action'), 'apps', 'Back from All apps restores its Home focus');
-      await apps.first().focus();
     }
     async function appsNavigation() {
       const tiles = page.locator('.app-grid .app-tile');
@@ -2909,11 +2938,11 @@ const server = http.createServer((req, res) => {
     await page.waitForSelector('[data-action=home]');
     await page.locator('[data-action=home]').click();
     assert.match(await page.locator('.home').evaluate(el => getComputedStyle(el).backgroundImage), /eight_point_stars/, 'saved pattern still appears on Home');
-    await homeControls();
+    await homeControls(true);
     if(capture)await page.screenshot({path: path.join(shots, 'home-compact-en.png')});
     const dateBox = await page.locator('[data-gregorian]').boundingBox(), compactArch = await page.locator('.arch').boundingBox();
     assert.ok(dateBox.y + dateBox.height < compactArch.y, 'both dates fit above the compact countdown');
-    assert.equal(compactArch.y, 916, 'compact countdown can be placed at the bottom');
+    assert.equal(compactArch.y, 518, 'bottom countdown sits above the prayer strip');
     assert.ok(await page.locator('.home-prayers .prayer:visible').count() <= 2, 'current/next mode filters the prayer strip');
     if (await page.locator('.home-prayers .prayer.current').count()) {
       assert.match(await page.locator('.home-prayers .prayer').first().getAttribute('class'), /current/, 'current prayer precedes next, including after Isha');
@@ -2968,21 +2997,25 @@ const server = http.createServer((req, res) => {
           }, {lang, layout, position});
           await page.reload(); await inputRestored();
           await page.keyboard.press('Enter'); await page.locator('[data-action=home]').click();
+          const centered = layout !== 'mihrab';
           for (const label of await page.locator('.quick-caption').all()) {
-            assert.ok(await label.isVisible(), 'quick labels stay visible without focus');
+            const labelled = !centered || await label.evaluate(el => el.parentNode.hasAttribute('data-dock'));
+            assert.equal(await label.isVisible(), labelled, 'only compact header icons omit labels');
+            if (!labelled) continue;
             assert.ok(await label.evaluate(el => { const a = el.getBoundingClientRect(), b = el.parentNode.getBoundingClientRect(); return a.left >= b.left && a.right <= b.right && a.top >= b.top && a.bottom <= b.bottom; }), 'quick label fits its button');
           }
           for (const control of await page.locator('.home button:visible').all()) {
             const b = await control.boundingBox(); assert.ok(b.y >= 0 && b.y + b.height <= 1080, 'labeled Home fits the screen');
           }
           const prayer = await page.locator('.home-prayers').boundingBox(), quick = await page.locator('.home-quick button').first().boundingBox();
-          assert.ok(quick.y + quick.height < prayer.y, 'labeled buttons stay above prayer times: ' + [lang, layout, position, quick.y, prayer.y].join('/'));
+          assert.ok(centered ? quick.y >= prayer.y + prayer.height : quick.y + quick.height < prayer.y,
+            'labeled buttons stay clear of prayer times: ' + [lang, layout, position, quick.y, prayer.y].join('/'));
           if (layout === 'compact') {
             const arch = await page.locator('.arch').boundingBox(), links = await page.locator('.home-links').boundingBox();
             assert.ok(arch.y > links.y + links.height || arch.y + arch.height < prayer.y,
               'countdown stays clear of prayer times and app controls: ' + JSON.stringify({lang, position, arch, links, prayer}));
           }
-          await homeNavigation();
+          await homeNavigation(centered);
           if(capture)await page.screenshot({path: path.join(shots, 'labels-' + lang + '-' + layout + '-' + position + '.png')});
         }
       }

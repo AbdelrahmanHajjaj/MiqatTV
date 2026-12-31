@@ -1799,7 +1799,16 @@ final class UiContractDeviceCheck {
                 check(found.add(id), "Duplicate real binding: " + id);
                 checkOrder(section, found, layout);
                 JSONObject expected = layout.optJSONObject(id);
-                check(view.isAttachedToWindow() && view.isShown() == (!bar || draft) && view.isFocusable(), "Expected a visible, focusable " + id);
+                boolean visible = !bar || draft;
+                if (id.equals("appearance.position")) {
+                    visible = row(settings, "appearance.countdown").selected() != HomeLayout.HIDDEN;
+                } else if (id.equals("appearance.mihrab-opacity")) {
+                    Appearance.Style style = (Appearance.Style) field(settings, "previewStyle");
+                    visible = row(settings, "appearance.countdown").selected() == HomeLayout.MIHRAB
+                            && (!"miqat_signature".equals(style.mode) || Ui.factor(settings) > 1.1f);
+                }
+                check(view.isAttachedToWindow() && view.isShown() == visible && view.isFocusable(),
+                        "Expected " + id + (visible ? " to be visible and focusable" : " to be hidden"));
                 if (row.contract.getKind().equals("choice")) {
                     JSONObject branch = modeRow(expected, settings);
                     List<String> choices = new ArrayList<>();
