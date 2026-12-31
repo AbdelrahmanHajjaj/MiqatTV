@@ -2999,7 +2999,7 @@ const server = http.createServer((req, res) => {
           await page.keyboard.press('Enter'); await page.locator('[data-action=home]').click();
           const centered = layout !== 'mihrab';
           for (const label of await page.locator('.quick-caption').all()) {
-            const labelled = !centered || await label.evaluate(el => el.parentNode.hasAttribute('data-dock'));
+            const labelled = !centered || ['prayer-day', 'radio', 'settings'].includes(await label.evaluate(el => el.parentNode.dataset.action));
             assert.equal(await label.isVisible(), labelled, 'only compact header icons omit labels');
             if (!labelled) continue;
             assert.ok(await label.evaluate(el => { const a = el.getBoundingClientRect(), b = el.parentNode.getBoundingClientRect(); return a.left >= b.left && a.right <= b.right && a.top >= b.top && a.bottom <= b.bottom; }), 'quick label fits its button');
@@ -3436,12 +3436,16 @@ const server = http.createServer((req, res) => {
         await page.reload(); await page.waitForSelector('#input-video source', {state:'attached'});
         await page.keyboard.press('Enter'); await page.locator('[data-action=home]').click();
         assert.equal(await page.locator('.countdown').evaluate(el => parseFloat(getComputedStyle(el).fontSize)), 48, 'theme typography preserves the compact countdown size');
+        assert.deepEqual(await page.locator('.home-prayers .prayer.next').evaluate(el => {
+          const style = getComputedStyle(el);
+          return [style.backgroundColor, style.borderBottomWidth, style.opacity];
+        }), ['rgba(0, 0, 0, 0)', '4px', '1'], 'compact Home highlights the next prayer with an underline');
       }
     }
     for (const lang of ['en', 'ar']) {
       await page.evaluate(lang => {
         const fixture = JSON.parse(localStorage.getItem('fixture'));
-        fixture.prefs = window.Miqat.prefs({...fixture.prefs, lang, theme:lang === 'en' ? 'ember' : 'mihrab', background:'plain'});
+        fixture.prefs = window.Miqat.prefs({...fixture.prefs, lang, homeLayout:'mihrab', theme:lang === 'en' ? 'ember' : 'mihrab', background:'plain'});
         localStorage.setItem('fixture', JSON.stringify(fixture));
       }, lang);
       await page.reload(); await page.waitForSelector('#input-video source', {state:'attached'});
