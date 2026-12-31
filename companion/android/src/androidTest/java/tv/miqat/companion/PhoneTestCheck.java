@@ -95,8 +95,9 @@ final class PhoneTestCheck {
             CompanionCheck.check(PhoneAlertTest.claim(c,stale.getString("id"),stale.getLong("due")+PhoneAlertTest.EXPIRY_MS)==null
                             && "phone_test_failed".equals(PhoneAlertTest.result(c)),
                     "Expired test remained deliverable");
-            CompanionCheck.check(savedSettings.equals(prefs.getString("settings",""))
-                    && realPrayerStatePreserved(prefs),"Explicit tests modified real prayer state");
+            CompanionCheck.check(savedSettings.equals(prefs.getString("settings","")), "Explicit tests changed prayer settings");
+            CompanionCheck.check(REAL_SCHEDULE_FIXTURE.equals(prefs.getString("next-event", null)), "Explicit tests changed the next alarm");
+            CompanionCheck.check(REAL_CLAIMS_FIXTURE.equals(prefs.getString("handled", null)), "Explicit tests changed handled alarms");
             PhoneAlertTest.cancel(c);
             prefs.edit().putString("audio-error", "fixture-live-audio-error").commit();
             CompanionCheck.check(PhoneAlertTest.schedule(c, true) == PhoneAlertTest.Result.PENDING,
@@ -306,6 +307,7 @@ final class PhoneTestCheck {
             } finally {
                 PhoneAlertTest.cancel(activity);
                 PhoneUiCheck.on(test, activity::finish);
+                LiveUiCheck.untilUi(test, activity::isDestroyed);
             }
         }
     }

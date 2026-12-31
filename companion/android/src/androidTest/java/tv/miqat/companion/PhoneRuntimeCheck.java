@@ -466,6 +466,10 @@ final class PhoneRuntimeCheck {
             CompanionCheck.check(
                     !PhonePlayback.playing() && !PhoneStore.preferences(c).contains("next-event"),
                     "Disabled alerts retained active playback/alarm");
+            // Closing a preview would resume the audio editor and rebuild alarms over the next fixture.
+            PhoneUiCheck.on(test, home[0]::finish);
+            LiveUiCheck.untilUi(test, home[0]::isDestroyed);
+            home[0] = null;
             PhoneTestCheck.run(test);
         } finally {
             shell(test, "input keyevent KEYCODE_WAKEUP");
