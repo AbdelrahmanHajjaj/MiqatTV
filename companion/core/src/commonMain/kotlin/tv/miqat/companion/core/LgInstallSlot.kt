@@ -30,5 +30,5 @@ class LgInstallSlot(id: String) {
     val begin = clock + "set -- $ticket*; start=\${1##*-}; " +
         "[ -d \"\$1\" ] && [ \"\$start\" -le \"\$now\" ] && [ \"\$start\" -gt \$((now-60)) ] || exit $expiredExit; exec "
 
-    val release = "for d in $ticket*; do if [ -d \"\$d\" ]; then rmdir \"\$d\" || exit 1; fi; done"
+    val releaseCommand = "for d in $ticket*; do if [ -d \"\$d\" ]; then rmdir \"\$d\" || exit 1; fi; done"
 }

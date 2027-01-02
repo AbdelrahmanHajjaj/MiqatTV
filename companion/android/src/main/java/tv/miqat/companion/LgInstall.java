@@ -229,7 +229,7 @@ final class LgInstall implements AutoCloseable {
         } finally {
             if (cleanup || release) {
                 try {
-                    String unlock = release ? slot.getRelease() : "";
+                    String unlock = release ? slot.getReleaseCommand() : "";
                     String remove = cleanup ? "rm -f " + remote : "";
                     command(unlock + (release && cleanup ? "; " : "") + remove, null, false);
                 } catch (InterruptedException interrupted) {
