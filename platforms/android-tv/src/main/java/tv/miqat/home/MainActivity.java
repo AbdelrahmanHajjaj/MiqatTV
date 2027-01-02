@@ -310,7 +310,11 @@ public class MainActivity extends Screen implements tv.miqat.companion.about.Upd
         placeEnd(nodes[INPUTS], margin + 104, 46, 88, 76);
         placeEnd(nodes[WIFI], margin, 46, 88, 76);
 
-        if (home.mode == HomeLayout.MIHRAB) centeredDial(ink, gold);
+        float bottom = getResources().getDisplayMetrics().heightPixels / Ui.scale;
+        float dockTop = Math.min(878, bottom - 168 - FocusTile.REACH - 12);
+        // A system bar can lift the dock into the prayer strip. Keep room for its focus ring.
+        float lift = 878 - dockTop;
+        if (home.mode == HomeLayout.MIHRAB) centeredDial(ink, gold, lift);
         else buildCountdown();
 
         TextView verse = text(sacred, 46, Palette.GOLD_400);
@@ -321,7 +325,7 @@ public class MainActivity extends Screen implements tv.miqat.companion.about.Upd
         boolean bottomBar = home.mode == HomeLayout.COMPACT && Prefs.homeBar(this) == 1;
         float verseY = home.mode == HomeLayout.MIHRAB ? 570
                 : home.mode == HomeLayout.HIDDEN ? 362 : bottomBar ? 246 : 470;
-        if (home.mode == HomeLayout.MIHRAB) place(verse, margin, verseY, width, 98);
+        if (home.mode == HomeLayout.MIHRAB) place(verse, margin, verseY - lift, width, 98);
         else {
             verse.setBackground(round((Palette.LAPIS_900 & 0xffffff) | 0xd1000000, 52));
             place(verse, 560, verseY, 800, 98);
@@ -360,9 +364,9 @@ public class MainActivity extends Screen implements tv.miqat.companion.about.Upd
             item.setGravity(Gravity.CENTER);
             item.setPadding(Ui.ipx(8), 0, Ui.ipx(8), 0);
             float x = 960 + (i - count / 2f) * step;
-            place(item, x + 6, 680, step - 12, 154);
+            place(item, x + 6, 680 - lift, step - 12, 154);
         }
-        divider(margin, 846, width, 1);
+        divider(margin, 846 - lift, width, 1);
 
         nodes[QIBLA] = dockItem(t.today(), Icon.COMPASS, null,
                 () -> startActivity(new Intent(this, PrayerDayActivity.class)));
@@ -374,15 +378,13 @@ public class MainActivity extends Screen implements tv.miqat.companion.about.Upd
         for (int i = 0; i < favouriteCount; i++) dockApp(F0 + i, favourites.get(i));
         int[] row = tv.miqat.core.HomeNavigation.INSTANCE.dock(favouriteCount, false);
         float stepWidth = Math.min(192, width / row.length);
-        float bottom = getResources().getDisplayMetrics().heightPixels / Ui.scale;
-        float dockTop = Math.min(878, bottom - 168 - FocusTile.REACH - 12);
         for (int i = 0; i < row.length; i++) {
             placeTile((FocusTile) nodes[row[i]], 960 + (i - row.length / 2f) * stepWidth + 6,
                     dockTop, stepWidth - 12, 168);
         }
     }
 
-    private void centeredDial(int ink, int gold) {
+    private void centeredDial(int ink, int gold, float lift) {
         dial = new tv.miqat.ui.Stillwater.Dial(Palette.LAPIS_950, gold, Prefs.counterclockwise(this));
         LinearLayout panel = new LinearLayout(this);
         panel.setOrientation(LinearLayout.VERTICAL);
@@ -405,7 +407,7 @@ public class MainActivity extends Screen implements tv.miqat.companion.about.Upd
         }
         showDescenders(archLabel);
         panel.setPadding(Ui.ipx(30), 0, Ui.ipx(30), 0);
-        place(panel, 690, 60, 540, 540);
+        place(panel, 690, 60 - lift, 540, 540);
     }
 
     private void divider(float x, float y, float w, float h) {
