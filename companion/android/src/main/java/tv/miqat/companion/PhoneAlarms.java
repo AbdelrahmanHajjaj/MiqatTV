@@ -166,7 +166,7 @@ final class PhoneAlarms {
     private static void requiredMode(Set<NoticeChannel> channels, PhoneStore settings,
             int prayer, int weekday, int mode, boolean vibrate) {
         if (mode == 0) return;
-        int callMode = settings.callMode(prayer, mode);
+        int callMode = settings.callMode(prayer, weekday, mode);
         channels.add(callMode == 2 ? new NoticeChannel(playbackChannelFor(settings))
                 : noticeChannel(settings, "call", callMode, prayer, weekday, vibrate));
         if (settings.before[prayer] > 0)

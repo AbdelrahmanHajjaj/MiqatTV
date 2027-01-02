@@ -44,7 +44,7 @@
       styled.push(pair[0] + ' { border-radius:' + radius + '; }');
     });
     var nextPrayerOpacity = custom ? custom.nextPrayerOpacity : tokens.surface['next-prayer-opacity'].$value;
-    styled.push('.home-prayers .prayer.current,.day-row.current { background:' + treatment.fill + ';color:' + palette['mist-400'] + '; }',
+    styled.push('.day-row.current { background:' + treatment.fill + ';color:' + palette['mist-400'] + '; }',
       '.home-prayers .prayer.next { background:rgba(' + rgb(treatment.archFill).join(',') + ',' + nextPrayerOpacity + ');color:' + accent + '; }',
       '.prayer.next,.day-row.next { border:' + tokens.border['next-prayer'].width.$value + ' solid ' + accent + '; }',
       '.app-tile:focus { background:' + accent + ';color:' + palette['lapis-900'] + ';border-color:transparent; }',

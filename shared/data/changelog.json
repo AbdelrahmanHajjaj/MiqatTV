@@ -1,6 +1,11 @@
 {
   "title": {"ar": "ميقات {version}", "en": "Miqat {version}"},
-  "unreleased": [],
+  "unreleased": [
+    {"en": "On your phone, choose Adhan for a day of the week to set its volume and length for that prayer. Other days keep their own settings.",
+     "ar": "على هاتفك، اختر الأذان ليوم من الأسبوع واضبط مستوى صوته وطوله لتلك الصلاة دون تغيير إعدادات بقية الأيام."},
+    {"en": "The next prayer stands out more clearly on Home, with easier-to-read times on phones and TVs.",
+     "ar": "تظهر الصلاة القادمة بوضوح أكبر على الشاشة الرئيسية، مع مواقيت أسهل للقراءة على الهواتف والتلفزيونات."}
+  ],
   "releases": [
     {"version": "0.9.3", "changes": [
       {"en": "Choose a clockwise or counterclockwise countdown ring in Appearance. Set the direction separately for each Android widget in Customize.", "ar": "اختر اتجاه حلقة العد التنازلي مع عقارب الساعة أو عكسها من المظهر. وفي أندرويد يمكنك ضبط اتجاه كل أداة على حدة من «تخصيص»."},

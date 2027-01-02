@@ -64,7 +64,6 @@ public class MainActivity extends Screen implements tv.miqat.companion.about.Upd
     private TextView clock, gdate, hdate, wifiName, homePrayerTime;
     private int favouriteCount;
     private boolean classicHome, centered;
-    private final View[] indicators = new View[6];
     private HomeLayout home;
     private View countdownPanel;
     private tv.miqat.ui.Stillwater landscape;
@@ -335,21 +334,33 @@ public class MainActivity extends Screen implements tv.miqat.companion.about.Upd
             LinearLayout item = new LinearLayout(this);
             item.setOrientation(LinearLayout.VERTICAL);
             cell[i] = item;
-            cellIcon[i] = text(ui400, 27, ink);
-            cellTag[i] = text(ui400, 20, gold);
-            cellName[i] = text(ui500, 28, ink);
-            cellTime[i] = text(ui600, 44, ink);
+            cellIcon[i] = text(ui400, 24, ink);
+            cellTag[i] = text(ui500, 21, gold);
+            cellName[i] = text(ui500, 30, ink);
+            cellTime[i] = text(ui600, 46, ink);
             cellTime[i].setTextDirection(rtl ? View.TEXT_DIRECTION_RTL : View.TEXT_DIRECTION_LTR);
-            for (TextView line : new TextView[]{cellName[i], cellTime[i]}) {
-                line.setGravity(Gravity.CENTER);
-                line.setSingleLine(true);
-                item.addView(line, new LinearLayout.LayoutParams(-1, 0, 1));
+            cellTime[i].setFontFeatureSettings("tnum");
+            for (TextView label : new TextView[]{cellIcon[i], cellTag[i], cellName[i], cellTime[i]}) {
+                label.setGravity(Gravity.CENTER);
+                label.setSingleLine(true);
+                label.setEllipsize(TextUtils.TruncateAt.END);
+                label.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
             }
+            FrameLayout head = new FrameLayout(this);
+            FrameLayout.LayoutParams iconLayout = new FrameLayout.LayoutParams(-2, -1, Gravity.START);
+            iconLayout.setMarginStart(Ui.ipx(8));
+            head.addView(cellIcon[i], iconLayout);
+            FrameLayout.LayoutParams tagLayout = new FrameLayout.LayoutParams(-1, -1);
+            tagLayout.setMargins(Ui.ipx(38), 0, Ui.ipx(38), 0);
+            head.addView(cellTag[i], tagLayout);
+            item.addView(head, new LinearLayout.LayoutParams(-1, Ui.ipx(36)));
+            item.addView(cellName[i], new LinearLayout.LayoutParams(-1, Ui.ipx(42)));
+            item.addView(cellTime[i], new LinearLayout.LayoutParams(-1, Ui.ipx(62)));
+            item.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_YES);
+            item.setGravity(Gravity.CENTER);
+            item.setPadding(Ui.ipx(8), 0, Ui.ipx(8), 0);
             float x = 960 + (i - count / 2f) * step;
-            place(item, x, 680, step, 132);
-            if (i > 0) divider(x, 710, 1, 70);
-            indicators[i] = divider(x + step * .2f, 842, step * .6f, 4);
-            indicators[i].setBackgroundColor(gold);
+            place(item, x + 6, 680, step - 12, 154);
         }
         divider(margin, 846, width, 1);
 
@@ -397,11 +408,10 @@ public class MainActivity extends Screen implements tv.miqat.companion.about.Upd
         place(panel, 690, 60, 540, 540);
     }
 
-    private View divider(float x, float y, float w, float h) {
+    private void divider(float x, float y, float w, float h) {
         View line = new View(this);
         line.setBackgroundColor(Palette.LINE_SOFT);
         place(line, x, y, w, h);
-        return line;
     }
 
     private void dockApp(int index, String pkg) {
@@ -442,7 +452,6 @@ public class MainActivity extends Screen implements tv.miqat.companion.about.Upd
             star.setColor(focused ? Palette.LAPIS_900 : Palette.GOLD_200);
             int ink = focused ? Palette.LAPIS_900 : Palette.PLASTER_100;
             glyph.setColor(ink);
-            caption.setTextColor(focused ? Palette.PLASTER_100 : Palette.MIST_400);
         });
         tile.setOnClickListener(v -> open.run());
         return tile;
@@ -936,11 +945,10 @@ public class MainActivity extends Screen implements tv.miqat.companion.about.Upd
         int[] prayers = HomeLayout.prayers(home.table, day.nowIndex, day.upcomingIndex);
         for (int slot = 0; slot < prayers.length; slot++) {
             int i = prayers[slot];
-            if (centered) indicators[slot].setVisibility(i == day.upcomingIndex ? View.VISIBLE : View.INVISIBLE);
             if (i < 0) {
                 cell[slot].setBackground(Appearance.prayerPanel(Palette.LAPIS_800));
                 cellIcon[slot].setText("");
-                cellTag[slot].setText(t.nowTag()); cellName[slot].setText("—"); cellTime[slot].setText("—");
+                cellTag[slot].setText(""); cellName[slot].setText(t.noCurrentPrayer()); cellTime[slot].setText("");
                 cell[slot].setContentDescription(t.noCurrentPrayer());
                 for (TextView v : new TextView[] {cellTag[slot], cellName[slot], cellTime[slot]}) {
                     v.setTextColor(Palette.MIST_400); v.setTypeface(ui400);
@@ -951,32 +959,34 @@ public class MainActivity extends Screen implements tv.miqat.companion.about.Upd
             String tag = i == day.nowIndex ? t.nowTag() : (i != day.upcomingIndex ? "" : i == PrayerDay.SUNRISE ? t.nextTagSunrise() : t.nextTag());
             if (day.ramadan && i == PrayerDay.FAJR) tag = t.suhoorTag();
             if (day.ramadan && i == PrayerDay.MAGHRIB) tag = t.iftarTag();
-            boolean past = i != day.upcomingIndex && !day.times[i].after(now);
-            int bg, fg, ring = 0;
-            boolean bold;
-            if (i == day.upcomingIndex) { bg = 0; fg = Palette.GOLD_400; ring = Palette.GOLD_400; bold = true; }
-            else if (past) { bg = Palette.LAPIS_800_60; fg = Palette.MIST_400; bold = false; }
-            else { bg = Palette.LAPIS_800; fg = Palette.PLASTER_100; bold = false; }
+            boolean upcoming = i == day.upcomingIndex;
+            boolean current = i == day.nowIndex;
+            boolean past = !upcoming && !current && !day.times[i].after(now);
+            int bg = current ? Palette.PLASTER_100 : past ? Palette.LAPIS_800_60 : Palette.LAPIS_800;
+            int fg = current ? Palette.LAPIS_900 : upcoming ? Palette.GOLD_400
+                : past ? Palette.MIST_400 : Palette.PLASTER_100;
             GradientDrawable g = Appearance.prayerPanel(bg);
-            if (ring != 0) {
-                g.setColor((Math.round(255 * Tokens.SURFACE_NEXT_PRAYER_OPACITY) << 24)
-                    | (Appearance.surface().panel & 0xffffff));
-                g.setStroke(Ui.ipx(3), ring);
+            if (upcoming) {
+                if (!centered) {
+                    g.setColor((Math.round(255 * Tokens.SURFACE_NEXT_PRAYER_OPACITY) << 24)
+                        | (Appearance.surface().panel & 0xffffff));
+                }
+                g.setStroke(Ui.ipx(Tokens.BORDER_NEXT_PRAYER_WIDTH), Palette.GOLD_400);
             }
-            cell[slot].setBackground(centered ? null : g);
+            cell[slot].setBackground(g);
             cellTag[slot].setText(tag);
             PrayerIcon.set(cellIcon[slot], i, "");
+            cellName[slot].setText(names[i]);
             if (centered) {
-                PrayerIcon.set(cellName[slot], i, names[i]);
                 cell[slot].setContentDescription(tag + " " + names[i] + " " + time(day.times[i], 1f));
-            } else cellName[slot].setText(names[i]);
+            }
             cellTime[slot].setText(time(day.times[i], 0.55f));
-            Typeface tf = bold ? ui600 : ui400;
+            Typeface tf = current || upcoming ? ui600 : centered ? ui500 : ui400;
             for (TextView v : new TextView[] {cellIcon[slot], cellTag[slot], cellName[slot], cellTime[slot]}) v.setTextColor(fg);
-            cellTag[slot].setTypeface(ui400);
+            cellTag[slot].setTypeface(centered ? ui500 : ui400);
             cellName[slot].setTypeface(tf);
-            cellTime[slot].setTypeface(tf);
-            if (!t.ar) cellTag[slot].setLetterSpacing(0.2f);
+            cellTime[slot].setTypeface(centered ? ui600 : tf);
+            if (!t.ar && !centered) cellTag[slot].setLetterSpacing(0.2f);
         }
     }
 

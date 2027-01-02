@@ -5,6 +5,8 @@ import tv.miqat.core.PrayerRules
 import tv.miqat.core.PrayerSelection
 import tv.miqat.core.ReminderEvent
 
+class PhoneAdhanAudio(val volume: Int, val percent: Int, val duration: Int)
+
 class PhonePrayerSelection(val today: DoubleArray?, val current: Int, val next: PrayerSelection?)
 
 /** Phone policy only; shells supply astronomy, civil days, clocks and durable claims. */
@@ -22,6 +24,8 @@ object PhonePrayerRules {
     private val quietModes = mapOf("off" to 0, "vibration" to 3, "silent" to 4)
 
     fun prayerMode(value: String): Int = prayerModes.indexOf(value)
+
+    fun prayerModeName(mode: Int): String = prayerModes[mode]
 
     fun quietMode(value: String): Int = quietModes[value] ?: quietModes.getValue("silent")
 
@@ -124,6 +128,17 @@ object PhonePrayerRules {
     fun effectiveMode(mode: Int, enabled: Boolean, dayMode: Int): Int {
         require(mode in 0..4 && dayMode in -1..4)
         return if (!enabled || mode == 0) 0 else if (dayMode < 0) mode else dayMode
+    }
+
+    /** Inherit each field independently. A chosen percentage replaces a legacy seconds cap. */
+    fun weekdayAudio(dayMode: Int, volume: Int, percent: Int, duration: Int,
+        dayVolume: Int, dayPercent: Int): PhoneAdhanAudio {
+        if (dayMode != 2) return PhoneAdhanAudio(volume, percent, duration)
+        return PhoneAdhanAudio(
+            if (dayVolume < 0) volume else dayVolume,
+            if (dayPercent == 0) percent else dayPercent,
+            if (dayPercent == 0) duration else 0
+        )
     }
 
     fun beforeMinutes(prayerMinutes: Int, explicit: Boolean, defaultMinutes: Int): Int =

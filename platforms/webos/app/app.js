@@ -462,7 +462,7 @@
       var label = view === 'home' && period > 0 ? escape(text.slice(0, period)) + ' <small>' + escape(text.slice(period + 1)) + '</small>' : escape(text);
       return '<div class="prayer' + (upcoming ? ' next' : i === current ? ' current' : time < +now ? ' past' : '') + '">' +
         (view === 'home' ? '<span class="prayer-head">' + prayerLabel(i, '') : '') +
-        '<span class="prayer-tag">' + (upcoming ? t(i === 1 ? 'التالي' : 'التالية', 'Next') : i === current ? t('الآن', 'Now') : '&nbsp;') + '</span>' +
+        '<span class="prayer-tag">' + (upcoming ? s(i === 1 ? 'nextTagSunrise' : 'nextTag') : i === current ? s('nowTag') : '&nbsp;') + '</span>' +
         (view === 'home' ? '</span><span class="prayer-label">' + escape(labels[i]) + '</span>' : prayerLabel(i, labels[i])) +
         '<span class="time">' + label + '</span></div>';
     }).join('') + '</div>';

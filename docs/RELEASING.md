@@ -6,6 +6,7 @@ webOS together. [CI](CI.md) describes the workflows.
 | Channel | Where | Android signing |
 | --- | --- | --- |
 | **Development** | Artifacts on a Build run (seven days) | Debug key, may vary between runs |
+| **Branch Staging** | Artifacts on a Build run (seven days) | Unsigned from a branch, or persistent release keys when dispatched from `main` |
 | **Staging** | GitHub prerelease `vMAJOR.MINOR.PATCH-staging.N` | Persistent release keys |
 | **Production** | GitHub's latest release and the website | The same signed Staging packages |
 
@@ -21,7 +22,15 @@ creating a versioned changelog section.
 1. Open [Build](https://github.com/AbdelrahmanHajjaj/MiqatTV/actions/workflows/build.yml).
 2. **development**: any branch. Download `phone-development`,
    `android-tv-development` and `lg-development`.
-3. **staging**: `main` only. Build allocates the next Staging tag for the newest
+3. **staging** from a branch: download `phone-staging`, `android-tv-staging`
+   and `lg-staging`. The APKs are unsigned.
+4. **staging** on `main` with **staging_branch** set: enter a branch name such
+   as `feature/weekday_adhan` or `release/0.8.0`. Build resolves its head once
+   and signs both Android APKs. Download `miqat-staging-<commit>` containing the
+   APKs, LG package and `SHA256SUMS`. The Summary shows the source commit and
+   checksums. The preview version code is provisional and can match a later
+   published build. These builds create no release tags and cannot be promoted.
+5. **staging** on `main` with **staging_branch** blank: Build allocates the next Staging tag for the newest
    versioned changelog section if it is ahead of Production. If that section
    has already shipped to Production, Build uses the next Production patch.
    An unpublished target older than Production is an error. Attempts continue
@@ -35,7 +44,23 @@ creating a versioned changelog section.
 The run's **Summary** shows **Built app versions**. Development and local builds
 use the versions in `companion/android/build.gradle`,
 `platforms/android-tv/build.gradle` and the LG package files, so a release needs
-no source version bump.
+no source version bump. Branch Staging uses the same allocation rules from its
+dispatch checkout, with an explicit version for a `release/MAJOR.MINOR.PATCH`
+branch. A cutoff version that has already shipped cannot allocate another preview.
+
+## Release cutoff
+
+Create `release/MAJOR.MINOR.PATCH` from the reviewed cutoff commit on `main`.
+Keep the release changelog and cutoff fixes on that branch, validate it with a
+signed Branch Staging build, and merge its fixes back into `main`. Continue
+feature work on separate branches.
+
+The public pipeline publishes from the commit at `main` when Build is dispatched.
+If merging changes the commit SHA, even without changing the tree, the branch
+artifact and the public candidate have different provenance. Build and verify a
+public Staging candidate from the merged revision, then pass its explicit
+`vMAJOR.MINOR.PATCH-staging.N` tag to Promote. Promotion automatically tags the
+candidate commit as `vMAJOR.MINOR.PATCH`.
 
 ## Promote to Production
 
@@ -70,8 +95,8 @@ on them.
 
 The `android-release` environment (main only) holds
 `MIQAT_SIGNING_KEYSTORE_BASE64` and `MIQAT_SIGNING_PASSWORD`. Only the Staging
-job decodes the keystore into the runner's temporary directory, signs, and
-deletes it. `tools/check_android_release.py` then verifies signer, package ID,
+signing job decodes the keystore into the runner's temporary directory, signs,
+and deletes it. `tools/check_android_release.py` then verifies signer, package ID,
 non-debuggable mode and packaged audio.
 
 The primary checkout's ignored `state/signing/` holds the recovery keystore,

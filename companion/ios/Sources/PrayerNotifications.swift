@@ -12,6 +12,8 @@ struct PrayerAlert: Codable, Equatable {
     var after = 0
     var days = 127
     var dayModes = Array(repeating: -1, count: 7)
+    private var savedDayVolumes: [Int]?
+    private var savedDayLengths: [Int]?
     var useDefaultAudio = true
     var audio = AdhanSelection(voice: "inherit")
 
@@ -25,6 +27,16 @@ struct PrayerAlert: Codable, Equatable {
         set { savedAdhanEnabled = newValue }
     }
 
+    var dayVolumes: [Int] {
+        get { savedDayVolumes ?? Array(repeating: -5, count: 7) }
+        set { savedDayVolumes = newValue }
+    }
+
+    var dayLengths: [Int] {
+        get { savedDayLengths ?? Array(repeating: 0, count: 7) }
+        set { savedDayLengths = newValue }
+    }
+
     func beforeMinutes(_ defaultMinutes: Int) -> Int {
         Int(PhonePrayerRules.shared.beforeMinutes(prayerMinutes: Int32(before), explicit: beforeExplicit,
                                                    defaultMinutes: Int32(defaultMinutes)))
@@ -33,6 +45,8 @@ struct PrayerAlert: Codable, Equatable {
     var valid: Bool {
         (0...4).contains(mode) && (0...60).contains(before) && (0...60).contains(after)
             && (0...127).contains(days) && dayModes.count == 7 && dayModes.allSatisfy { (-1...4).contains($0) }
+            && dayVolumes.count == 7 && dayVolumes.allSatisfy { (-5...100).contains($0) && $0 % 5 == 0 }
+            && dayLengths.count == 7 && dayLengths.allSatisfy { (0...100).contains($0) && $0 % 5 == 0 }
     }
 }
 
@@ -157,25 +171,28 @@ final class PrayerNotifications: ObservableObject {
         }
     }
 
-    func claimAdhan(_ request: AdhanNotification, preferences: PhonePreferences, schedule: PrayerSchedule) -> Bool {
+    func claimAdhan(_ request: AdhanNotification, preferences: PhonePreferences, schedule: PrayerSchedule) -> AdhanSelection? {
         let now = Date.now
         let rules = PhonePrayerRules.shared
-        guard rules.due(time: request.time, now: now.timeIntervalSince1970 * 1000) else { return false }
+        guard rules.due(time: request.time, now: now.timeIntervalSince1970 * 1000) else { return nil }
+        let selection: AdhanSelection
         if request.isTest {
             guard PhoneTestPreview.companion.isPrayer(index: Int32(request.prayer)), !testCancelled, !schedulingTest,
                   testPrayer.map({ $0 == request.prayer }) != false,
-                  testDate.map({ abs($0.timeIntervalSince1970 * 1000 - request.time) < 0.5 }) != false else { return false }
+                  testDate.map({ abs($0.timeIntervalSince1970 * 1000 - request.time) < 0.5 }) != false else { return nil }
             mayRestoreTest = false
+            selection = preferences.adhan.forPrayer(request.prayer, settings: preferences.prayerAlerts[request.prayer])
         } else {
-            guard preferences.locationConfirmed, preferences.alertsEnabled, preferences.valid else { return false }
+            guard preferences.locationConfirmed, preferences.alertsEnabled, preferences.valid else { return nil }
             let start = Date(timeIntervalSince1970: request.time / 1000 - 1)
-            let valid = Self.plans(preferences, schedule: schedule, now: start, days: -1...1).contains { plan in
-                plan.fullAdhan && plan.event.time == request.time && Int(plan.event.prayer) == request.prayer
+            let plan = Self.plans(preferences, schedule: schedule, now: start, days: -1...1).first { plan in
+                plan.adhan != nil && plan.event.time == request.time && Int(plan.event.prayer) == request.prayer
                     && Self.schedulePrefix + plan.event.id == request.identifier
             }
-            guard valid else { return false }
+            guard let scheduled = plan?.adhan else { return nil }
+            selection = scheduled
         }
-        return PhoneStore.shared.claimAdhan(request.claimID)
+        return PhoneStore.shared.claimAdhan(request.claimID) ? selection : nil
     }
 
     private func reconcile(preferences: PhonePreferences, schedule: PrayerSchedule) async -> Bool {
@@ -228,7 +245,7 @@ final class PrayerNotifications: ObservableObject {
             }.prefix(60).map { plan in
             PrayerNotificationRequest(id: Self.schedulePrefix + plan.event.id, time: plan.event.time,
                 title: plan.title, body: plan.body, audible: plan.audible,
-                adhanPrayer: plan.fullAdhan && permissions.soundSetting == .enabled ? Int(plan.event.prayer) : nil,
+                adhanPrayer: plan.adhan != nil && permissions.soundSetting == .enabled ? Int(plan.event.prayer) : nil,
                 announcedClip: plan.announcedClip)
         }
         alertSoundsBlocked = permissions.soundSetting == .disabled && requests.contains(where: \.audible)
@@ -265,7 +282,7 @@ final class PrayerNotifications: ObservableObject {
         let title: String
         let body: String
         let audible: Bool
-        var fullAdhan = false
+        var adhan: AdhanSelection?
         var announcedClip: String?
     }
 
@@ -300,7 +317,8 @@ final class PrayerNotifications: ObservableObject {
                     let eligible = Int32(ReminderRules.shared.alertMode(mode: Double(dayMode), weekday: Double(timing.weekday),
                         daysMask: Double(alert.days), minute: Double(timing.minute), quiet: quiet.enabled,
                         start: Double(quiet.start), end: Double(quiet.end), quietMode: Double(quiet.mode)))
-                    let audibleAdhan = prefs.adhan.forPrayer(index, settings: alert).level > 0
+                    let selection = prefs.adhan.forPrayer(index, settings: alert, weekday: timing.weekday)
+                    let audibleAdhan = selection.level > 0
                     let call = event.kind == "call"
                     let mode = call ? PhonePrayerRules.shared.callMode(mode: eligible, adhan: prefs.adhanEnabled,
                         prayerAdhan: alert.adhanEnabled, audibleAdhan: audibleAdhan) : eligible
@@ -314,7 +332,7 @@ final class PrayerNotifications: ObservableObject {
                     let name = clip?.hasSuffix("_jumuah") == true ? prefs.text("jumuah") : prefs.prayerNames()[index]
                     let title = prefs.text(key).replacingOccurrences(of: "%s", with: name)
                     plans.append(.init(event: event, title: title, body: prefs.time(times[index]),
-                                       audible: audible, fullAdhan: fullAdhan && audible, announcedClip: clip))
+                                       audible: audible, adhan: fullAdhan && audible ? selection : nil, announcedClip: clip))
                 }
             }
             plans.append(contentsOf: fastingPlans(prefs, calendar: calendar, date: date, times: times, weekday: weekday)

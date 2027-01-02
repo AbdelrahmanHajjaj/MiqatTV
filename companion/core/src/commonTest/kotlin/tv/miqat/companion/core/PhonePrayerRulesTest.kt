@@ -220,6 +220,17 @@ class PhonePrayerRulesTest {
         assertFailsWith<IllegalArgumentException> { PhonePrayerRules.validate(0.0, 0.0, modes, none, none, 100, 31) }
         assertFailsWith<IllegalArgumentException> { PhonePrayerRules.nextEvent(arrayOf(doubleArrayOf(Double.NaN)), 0.0, modes, none, none, emptyArray()) }
     }
+    @Test fun weekdayAdhanDoesNotUnmuteOtherModesOrDiscardAnInheritedCap() {
+        fun resolved(mode: Int, volume: Int, length: Int): List<Int> {
+            val audio = PhonePrayerRules.weekdayAudio(mode, 0, 80, 30, volume, length)
+            return listOf(audio.volume, audio.percent, audio.duration)
+        }
+        for (mode in listOf(-1, 0, 1, 3, 4)) assertEquals(listOf(0, 80, 30), resolved(mode, 90, 100))
+        assertEquals(listOf(65, 80, 30), resolved(2, 65, 0))
+        assertEquals(listOf(0, 100, 0), resolved(2, -5, 100))
+        assertEquals(listOf(0, 25, 0), resolved(2, 0, 25))
+    }
+
     @Test fun weekdayOverrideCannotEnableDisabledPrayerAndCutoffFollowsRecordingLength() {
         assertEquals(0, PhonePrayerRules.effectiveMode(2, false, 2))
         assertEquals(0, PhonePrayerRules.effectiveMode(0, true, 2))

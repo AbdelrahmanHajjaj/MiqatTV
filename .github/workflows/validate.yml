@@ -9,6 +9,8 @@ on:
       channel:
         type: string
         required: true
+      source_sha:
+        type: string
       version_name:
         type: string
       version_code:
@@ -44,6 +46,7 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          ref: ${{ inputs.source_sha }}
           persist-credentials: false
           fetch-depth: 0
       - name: Lint workflow definitions
@@ -91,17 +94,21 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          ref: ${{ inputs.source_sha }}
           persist-credentials: false
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version: 24
-          cache: npm
+          cache: ${{ !inputs.source_sha && 'npm' || '' }}
+          package-manager-cache: ${{ !inputs.source_sha }}
           cache-dependency-path: shared/core/package-lock.json
       - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
         with:
           distribution: temurin
           java-version: 17
       - uses: gradle/actions/setup-gradle@8da46b539cd8fe6ab27ca75128919a18d757604c # v6.4.1
+        with:
+          cache-disabled: ${{ inputs.source_sha != '' }}
       - run: npm --prefix shared/core ci --ignore-scripts
       - name: Test JVM, Java and ES5 core
         run: ./gradlew -p shared/core check jvmJar --no-daemon
@@ -117,6 +124,7 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          ref: ${{ inputs.source_sha }}
           persist-credentials: false
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
@@ -129,6 +137,8 @@ jobs:
         with:
           python-version: '3.12'
       - uses: gradle/actions/setup-gradle@8da46b539cd8fe6ab27ca75128919a18d757604c # v6.4.1
+        with:
+          cache-disabled: ${{ inputs.source_sha != '' }}
       - name: Build and lint standalone Android TV
         env:
           MIQAT_RELEASE_VERSION: ${{ inputs.version_name }}
@@ -183,11 +193,13 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          ref: ${{ inputs.source_sha }}
           persist-credentials: false
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version: 24
-          cache: npm
+          cache: ${{ !inputs.source_sha && 'npm' || '' }}
+          package-manager-cache: ${{ !inputs.source_sha }}
           cache-dependency-path: |
             shared/core/package-lock.json
             platforms/webos/package-lock.json
@@ -196,6 +208,8 @@ jobs:
           distribution: temurin
           java-version: 17
       - uses: gradle/actions/setup-gradle@8da46b539cd8fe6ab27ca75128919a18d757604c # v6.4.1
+        with:
+          cache-disabled: ${{ inputs.source_sha != '' }}
       - run: npm --prefix shared/core ci --ignore-scripts
       - run: npm --prefix platforms/webos ci --ignore-scripts
       - name: Check all media and LG ES5/service behavior
@@ -234,11 +248,13 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          ref: ${{ inputs.source_sha }}
           persist-credentials: false
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version: 24
-          cache: npm
+          cache: ${{ !inputs.source_sha && 'npm' || '' }}
+          package-manager-cache: ${{ !inputs.source_sha }}
           cache-dependency-path: |
             shared/core/package-lock.json
             site/package-lock.json
@@ -247,6 +263,8 @@ jobs:
           distribution: temurin
           java-version: 17
       - uses: gradle/actions/setup-gradle@8da46b539cd8fe6ab27ca75128919a18d757604c # v6.4.1
+        with:
+          cache-disabled: ${{ inputs.source_sha != '' }}
       - run: npm --prefix shared/core ci --ignore-scripts
       - run: npm --prefix site ci --ignore-scripts
       - name: Check projections before generators can rewrite them
@@ -268,6 +286,7 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          ref: ${{ inputs.source_sha }}
           persist-credentials: false
       - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
         with:
@@ -277,6 +296,8 @@ jobs:
         with:
           node-version: 24
       - uses: gradle/actions/setup-gradle@8da46b539cd8fe6ab27ca75128919a18d757604c # v6.4.1
+        with:
+          cache-disabled: ${{ inputs.source_sha != '' }}
       - name: Check iPhone UI bindings and rendered controls
         run: node companion/ios/check-ui.mjs
       - name: Verify and build with approved shared recordings

@@ -24,10 +24,17 @@ struct AdhanPreferences: Codable, Equatable {
     var fajrVoice = PhoneData.defaultFajrVoice
     var showScreen = false
 
-    func forPrayer(_ index: Int, settings: PrayerAlert) -> AdhanSelection {
+    func forPrayer(_ index: Int, settings: PrayerAlert, weekday: Int? = nil) -> AdhanSelection {
         let defaultVoice = index == 0 ? fajrVoice : selection.voice
         var result = settings.useDefaultAudio ? selection : settings.audio
         result.voice = settings.audio.voice == "inherit" ? defaultVoice : settings.audio.voice
+        if let weekday {
+            let audio = PhonePrayerRules.shared.weekdayAudio(dayMode: Int32(settings.dayModes[weekday]),
+                volume: Int32(result.level), percent: Int32(result.length), duration: 0,
+                dayVolume: Int32(settings.dayVolumes[weekday]), dayPercent: Int32(settings.dayLengths[weekday]))
+            result.level = Int(audio.volume)
+            result.length = Int(audio.percent)
+        }
         return result
     }
 }

@@ -184,7 +184,11 @@ struct PhoneSetting: Identifiable {
             add("volume", \.audio.level)
             add("length-percent", \.audio.length)
             add("weekdays", \.days)
-            for day in 0..<7 { add("day-\(day)-sound", \.[sound: day]) }
+            for day in 0..<7 {
+                add("day-\(day)-sound", \.[sound: day])
+                add("day-\(day)-volume", \.dayVolumes[day])
+                add("day-\(day)-length-percent", \.dayLengths[day])
+            }
         }
         return items.filter { PhoneData.rows[$0.rowID] != nil }
     }()

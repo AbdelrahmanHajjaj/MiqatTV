@@ -184,10 +184,8 @@ struct PhoneRoot: View {
         }
         let prefs = store.preferences
         if request.isTest && adhan.prayer != nil && !adhan.isTest { return true }
-        guard notifications.claimAdhan(request, preferences: prefs, schedule: schedule) else { return false }
+        guard let selection = notifications.claimAdhan(request, preferences: prefs, schedule: schedule) else { return false }
         let index = request.prayer
-        let settings = prefs.prayerAlerts[index]
-        let selection = prefs.adhan.forPrayer(index, settings: settings)
         let fallback = index == 0 ? PhoneData.defaultFajrVoice : AdhanPreferences.defaultVoice
         let prayerTime = Date(timeIntervalSince1970: request.time / 1000)
         let title = request.isTest ? prefs.text("phone_test_adhan")
@@ -324,7 +322,7 @@ struct PrayerHome: View {
                     VStack(alignment: .leading, spacing: 20) {
                         if let event = HijriObservance.upcoming(from: context.date, preferences: preferences) {
                             Button { openCalendar(event.date) } label: {
-                                Label(event.label, systemImage: "calendar.badge.clock").font(.subheadline)
+                                Label(event.label, systemImage: "calendar.badge.clock").font(.body.weight(.medium))
                             }
                         }
                         if let resumeSetup, !preferences.setupFinished {
@@ -432,17 +430,7 @@ struct PrayerHome: View {
                 .foregroundStyle(accent)
                 .multilineTextAlignment(.center)
                 .environment(\.layoutDirection, .rightToLeft)
-            HStack(alignment: .top, spacing: 12) {
-                Button { openCalendar(nil) } label: {
-                    Label { dateLabels(now) } icon: { Image(systemName: "calendar") }
-                }
-                .accessibilityIdentifier("phone.home.date")
-                Spacer(minLength: 0)
-                cityAction
-            }
-            .font(.subheadline)
-            .accessibilityElement(children: .contain)
-            .accessibilityIdentifier("phone.home.date-city")
+            dateAndCity(now)
         }
         .padding(20)
         .frame(maxWidth: 640)
@@ -465,19 +453,21 @@ struct PrayerHome: View {
         let index = Int(next.next)
         let ringed = !textSize.isAccessibilitySize
         let accent = PhoneAppearance.color("gold-400", preferences: tone)
-        return VStack(spacing: 6) {
+        return VStack(spacing: 8) {
             PhoneNextPrayerHeading(preferences: preferences, prayer: index, tomorrow: tomorrow)
+                .fontWeight(.medium)
             Label(preferences.prayerNames()[index], systemImage: PrayerTimesList.icons[index])
-                .font(.title2.weight(.semibold)).foregroundStyle(accent)
+                .font(.title2.bold()).foregroundStyle(accent)
             Text(preferences.displayDigits(String(format: "%d:%02d:%02d",
                 seconds / 3600, seconds / 60 % 60, seconds % 60)))
-                .font(.largeTitle.monospacedDigit())
+                .font(.largeTitle.weight(.bold).monospacedDigit())
             Text(preferences.time(date))
+                .font(.title3.weight(.semibold).monospacedDigit())
         }
         .lineLimit(ringed ? 1 : nil)
-        .minimumScaleFactor(0.6)
+        .minimumScaleFactor(0.75)
         .multilineTextAlignment(.center)
-        .frame(width: ringed ? 180 : nil, height: ringed ? 240 : nil)
+        .frame(width: ringed ? 192 : nil, height: ringed ? 240 : nil)
         .frame(maxWidth: .infinity)
         .background {
             if ringed {
@@ -504,12 +494,34 @@ struct PrayerHome: View {
         if rotation !== next { rotation = next }
     }
 
-    private func dateLabels(_ date: Date) -> some View {
-        VStack(alignment: .leading) {
-            Text(preferences.hijriDate(date)).fontWeight(.semibold)
-            Text(preferences.gregorianDate(date)).font(.caption)
+    private func dateAndCity(_ date: Date) -> some View {
+        let layout = textSize >= .xxxLarge
+            ? AnyLayout(VStackLayout(alignment: .leading, spacing: 6))
+            : AnyLayout(HStackLayout(alignment: .center, spacing: 12))
+        return layout {
+            Button { openCalendar(nil) } label: {
+                Label {
+                    VStack(alignment: .leading, spacing: 3) {
+                        Text(preferences.hijriDate(date)).font(.body.weight(.semibold))
+                        Text(preferences.gregorianDate(date)).font(.subheadline)
+                    }
+                    .multilineTextAlignment(.leading)
+                } icon: {
+                    Image(systemName: "calendar")
+                }
+                .frame(minHeight: 44)
+                .contentShape(Rectangle())
+            }
+            .accessibilityIdentifier("phone.home.date")
+            if textSize < .xxxLarge { Spacer(minLength: 0) }
+            cityAction
         }
-        .multilineTextAlignment(.leading)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(.horizontal, 12)
+        .padding(.vertical, 5)
+        .background(PhoneAppearance.color("lapis-900", preferences: tone).opacity(0.85), in: .rect(cornerRadius: 14))
+        .accessibilityElement(children: .contain)
+        .accessibilityIdentifier("phone.home.date-city")
     }
 
     private var adhanControls: some View {
@@ -538,15 +550,20 @@ struct PrayerHome: View {
                     Button(preferences.text("phone_location_cancel")) { location.cancel() }
                 } else if preferences.locationConfirmed && location.canLocate {
                     Button { location.find() } label: {
-                        Image(systemName: "location").accessibilityLabel(preferences.text("phone_use_location"))
+                        Image(systemName: "location")
+                            .frame(minWidth: 44, minHeight: 44)
+                            .contentShape(Rectangle())
+                            .accessibilityLabel(preferences.text("phone_use_location"))
                     }
                     .accessibilityIdentifier("phone.home.locate")
                 }
                 NavigationLink(value: Destination.location) {
                     Text(preferences.locationConfirmed ? preferences.city.name(preferences.arabic)
                          : preferences.text("phone_confirm_location"))
-                        .fontWeight(.semibold)
+                        .font(.body.weight(.semibold))
                         .multilineTextAlignment(.trailing)
+                        .frame(minHeight: 44)
+                        .contentShape(Rectangle())
                 }
                 .accessibilityIdentifier("phone.home.city")
             }
@@ -561,6 +578,7 @@ struct PrayerHome: View {
 }
 
 struct PrayerTimesList: View {
+    @Environment(\.dynamicTypeSize) private var textSize
     let preferences: PhonePreferences
     let rows: [PhoneHomePrayer]
     var editable = false
@@ -599,21 +617,33 @@ struct PrayerTimesList: View {
     }
 
     private func row(_ occurrence: PhoneHomePrayer, name: String, navigates: Bool) -> some View {
-        HStack {
+        let accent = PhoneAppearance.color("gold-400", preferences: preferences)
+        let layout = textSize.isAccessibilitySize
+            ? AnyLayout(VStackLayout(alignment: .leading, spacing: 6))
+            : AnyLayout(HStackLayout(alignment: .center, spacing: 10))
+        return layout {
             Label(name, systemImage: Self.icons[Int(occurrence.prayer)])
-            Spacer()
-            Text(preferences.time(Date(timeIntervalSince1970: occurrence.time / 1000))).monospacedDigit()
-            if navigates {
-                Image(systemName: alertIcon(Int(occurrence.prayer))).font(.caption).frame(width: 20)
-                    .foregroundStyle(PhoneAppearance.color(occurrence.upcoming ? "gold-400" : "mist-400", preferences: preferences))
-                    .accessibilityHidden(true)
+                .font(.body.weight(occurrence.upcoming ? .bold : .medium))
+            if !textSize.isAccessibilitySize { Spacer(minLength: 4) }
+            HStack(spacing: 10) {
+                Text(preferences.time(Date(timeIntervalSince1970: occurrence.time / 1000)))
+                    .font(.title3.weight(.semibold).monospacedDigit())
+                if navigates {
+                    Image(systemName: alertIcon(Int(occurrence.prayer))).font(.subheadline).frame(width: 22)
+                        .foregroundStyle(PhoneAppearance.color(occurrence.upcoming ? "gold-400" : "mist-400", preferences: preferences))
+                        .accessibilityHidden(true)
+                }
             }
         }
-        .fontWeight(occurrence.upcoming ? .semibold : .regular)
-        .foregroundStyle(PhoneAppearance.color(occurrence.upcoming ? "gold-400" : "plaster-100", preferences: preferences))
-        .padding(12)
-        .contentShape(Rectangle())
+        .foregroundStyle(PhoneAppearance.color("plaster-100", preferences: preferences))
+        .padding(.horizontal, 16)
+        .padding(.vertical, 10)
+        .frame(maxWidth: .infinity, minHeight: 52, alignment: .leading)
         .background(occurrence.upcoming ? PhoneAppearance.color("lapis-700", preferences: preferences) : .clear)
+        .overlay(alignment: .leading) {
+            if occurrence.upcoming { Rectangle().fill(accent).frame(width: 4).allowsHitTesting(false) }
+        }
+        .contentShape(Rectangle())
     }
 }
 
