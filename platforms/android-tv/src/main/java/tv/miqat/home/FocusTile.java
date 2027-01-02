@@ -140,6 +140,17 @@ class FocusTile extends FrameLayout {
             float w = Ui.px(Tokens.FOCUS_RING_WIDTH);
             float out = Ui.px(Tokens.FOCUS_RING_OFFSET) + w / 2;
             ringBox.set(box.left - out, box.top - out, box.right + out, box.bottom + out);
+            if (paperFocus) {
+                float keyline = Ui.px(3);
+                float inset = (w + keyline) / 2;
+                ringBox.inset(inset, inset);
+                ring.setColor(Palette.LAPIS_950);
+                ring.setStrokeWidth(keyline);
+                c.drawRoundRect(ringBox, radius + out - inset, radius + out - inset, ring);
+                ring.setColor(Palette.PLASTER_100);
+                ring.setStrokeWidth(w);
+                ringBox.inset(-inset, -inset);
+            }
             c.drawRoundRect(ringBox, radius + out, radius + out, ring);
         }
     }

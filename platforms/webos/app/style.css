@@ -502,13 +502,29 @@ button.editing .segments { outline: 3px solid {{color.lapis-900}}; outline-offse
 #stage[data-centered=true] .home-clock .clock { width:100%; font-size:48px; line-height:1.45; text-align:center; }
 #stage[data-centered=true] .home-clock .muted { font-size:20px; }
 [dir=rtl] #stage[data-centered=true] .home-clock, #stage[dir=rtl][data-centered=true] .home-clock { left:310px !important; }
-#stage[data-centered=true] .home-prayers { top:680px; left:96px !important; right:96px !important; border-bottom:1px solid {{color.mist-400}}; }
-#stage[data-centered=true] .home-prayers .prayer { background:transparent; text-align:center; border:0; border-radius:0; height:163px; vertical-align:middle; }
-#stage[data-centered=true] .home-prayers .prayer.current { color:{{color.plaster-100}}; }
-#stage[data-centered=true] .home-prayers .prayer.next { color:{{color.gold-400}}; border-bottom:4px solid {{color.gold-400}}; }
-#stage[data-centered=true] .home-prayers .prayer-tag { display:none; }
-#stage[data-centered=true] .home-prayers .prayer-head, #stage[data-centered=true] .home-prayers .prayer-label { display:inline; font-size:28px; }
-#stage[data-centered=true] .home-prayers .time { font-size:44px; text-align:center; }
+#stage[data-centered=true] .home-prayers { top:680px; left:96px !important; right:96px !important; padding-bottom:12px; border-bottom:1px solid {{color.line-soft}}; text-align:center; }
+#stage[data-centered=true] .home-prayers .prayers { margin:auto; border-spacing:12px 0; }
+#stage[data-centered=true][data-prayers=next] .home-prayers .prayers,
+#stage[data-centered=true][data-prayers=current] .home-prayers .prayers { max-width:380px; }
+#stage[data-centered=true][data-prayers=both] .home-prayers .prayers { max-width:760px; }
+#stage[data-centered=true] .home-prayers .prayer {
+  height:154px; padding:7px 8px; vertical-align:middle; text-align:center; border:0;
+  background:{{color.lapis-800}}; box-shadow:inset 0 0 0 1px {{color.line-soft}};
+}
+#stage[data-centered=true] .home-prayers .prayer.past { background:{{color.lapis-800-60}}; }
+#stage[data-centered=true] .home-prayers .prayer.current {
+  background:{{color.plaster-100}}; color:{{color.lapis-900}}; box-shadow:none;
+}
+#stage[data-centered=true] .home-prayers .prayer.next {
+  color:{{color.gold-400}}; box-shadow:inset 0 0 0 {{border.next-prayer.width}} {{color.gold-400}};
+}
+#stage[data-centered=true] .home-prayers .prayer-head { position:relative; height:36px; }
+#stage[data-centered=true] .home-prayers .prayer-head .prayer-tag {
+  float:none; margin:0 38px; font-size:21px; font-weight:500; line-height:36px;
+  white-space:nowrap; overflow:hidden; text-overflow:ellipsis;
+}
+#stage[data-centered=true] .home-prayers .prayer-label { font-size:30px; font-weight:500; line-height:42px; }
+#stage[data-centered=true] .home-prayers .time { margin:0; font-size:46px; font-weight:600; line-height:62px; text-align:center; }
 #stage[data-centered=true] .home .home-quick, #stage[data-centered=true] .home .home-actions,
 #stage[data-centered=true] .home .home-apps, #stage[data-centered=true] .home .home-links { position:static; height:1px; overflow:visible; }
 #stage[data-centered=true] .home button[data-home-focus] { position:absolute; margin:0; padding:6px; font-size:21px; text-align:center; border-radius:27px; }
@@ -525,11 +541,18 @@ button.editing .segments { outline: 3px solid {{color.lapis-900}}; outline-offse
   background:{{color.plaster-100}}; color:{{color.lapis-950}};
   box-shadow:0 0 0 5px {{color.lapis-950}},0 0 0 9px {{color.plaster-100}};
 }
+#stage[data-centered=true][data-reduce-motion=false] .home button[data-dock] svg {
+  -webkit-transition:-webkit-transform {{motion.focus}} cubic-bezier(.2,.8,.2,1);
+  transition:transform {{motion.focus}} cubic-bezier(.2,.8,.2,1);
+}
+#stage[data-centered=true][data-reduce-motion=false] .home button[data-dock]:focus svg {
+  -webkit-transform:scale(1.025); transform:scale(1.025);
+}
 #stage[data-centered=true] .home button[data-dock] span {
   position:absolute; top:116px; left:0; right:0; margin:0; width:100%; display:block;
-  font-size:20px; line-height:1.24; max-height:50px; white-space:normal; overflow:hidden; color:inherit;
+  font-size:22px; font-weight:500; line-height:1.2; max-height:54px; white-space:normal; overflow:hidden; color:inherit;
 }
-#stage[data-centered=true] .home button[data-dock=dense] span { font-size:18px; }
+#stage[data-centered=true] .home button[data-dock=dense] span { font-size:20px; }
 #stage[data-centered=true] .home .quick-button:not([data-dock]) { top:46px; right:96px; width:88px; height:76px; }
 #stage[data-centered=true] .home .quick-button[data-action=inputs] { right:200px; }
 #stage[data-centered=true] .home .quick-button:not([data-dock]) span { display:none; }
@@ -537,7 +560,11 @@ button.editing .segments { outline: 3px solid {{color.lapis-900}}; outline-offse
 [dir=rtl] #stage[data-centered=true] .home .quick-button:not([data-dock]), #stage[dir=rtl][data-centered=true] .home .quick-button:not([data-dock]) { right:auto; left:96px; }
 [dir=rtl] #stage[data-centered=true] .home .quick-button[data-action=inputs], #stage[dir=rtl][data-centered=true] .home .quick-button[data-action=inputs] { left:200px; }
 
-#stage[data-centered=true] .home-prayers .prayer-head .prayer-icon { float:none; width:26px; height:26px; margin:0 10px; vertical-align:middle; }
+#stage[data-centered=true] .home-prayers .prayer-head .prayer-icon {
+  position:absolute; top:6px; left:8px; float:none; width:24px; height:24px; margin:0;
+}
+[dir=rtl] #stage[data-centered=true] .home-prayers .prayer-head .prayer-icon,
+#stage[dir=rtl][data-centered=true] .home-prayers .prayer-head .prayer-icon { right:8px; left:auto; }
 
 /* One focus treatment across launcher, library and device settings. */
 .app-grid .app-tile { text-align:center; border-radius:30px; }

@@ -149,9 +149,13 @@ if __name__ == "__main__":
     try:
         if sys.argv[1] == "next":
             changelog = Path(__file__).with_name("changelog.mjs")
-            version = subprocess.check_output(["node", changelog, "--latest-version"], encoding="utf-8").strip()
+            target = os.environ.get("MIQAT_RELEASE_TARGET")
+            version = target or subprocess.check_output(
+                ["node", changelog, "--latest-version"], encoding="utf-8").strip()
             tag = next_tag(f"repos/{repository}", version)
             name, code = package_version(tag)
+            if target and name != target:
+                raise ValueError(f"Release cutoff {target} has already shipped")
             result = {"tag": tag, "version_name": name, "version_code": code}
         elif sys.argv[1] == "resolve":
             result = resolve(repository, os.environ.get("STAGING_TAG", ""))

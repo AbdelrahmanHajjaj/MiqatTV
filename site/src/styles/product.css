@@ -32,13 +32,15 @@ body { font-size:16px; line-height:1.65; }
 .wrap { width:min(88%,1360px); margin:auto; }
 a { color:inherit; text-decoration:none; }
 a:hover { color:var(--gold); }
-a:focus-visible { outline:3px solid #df8b32; outline-offset:5px; }
+a:focus-visible { outline:3px solid var(--gold); outline-offset:5px; }
 .skip { position:absolute; top:-100px; z-index:5; background:var(--night); padding:14px; }
 .skip:focus { top:0; }
 .top,.brand,nav,.language,.outline,.primary,.actions,.links,.release,.product-rail { display:flex; align-items:center; }
 .top { position:relative; z-index:2; justify-content:space-between; padding:24px 0; border-bottom:1px solid #f6f3db26; }
 .brand { font:var(--display-weight) 34px/1 var(--display); gap:12px; }
-nav { gap:clamp(20px,3vw,46px); font-size:.94rem; }
+nav { gap:clamp(20px,3vw,46px); font-size:1rem; }
+nav a { display:inline-flex; align-items:center; min-height:44px; }
+nav a:hover { text-decoration:underline; text-underline-offset:6px; }
 .language { gap:8px; }
 .outline,.primary { justify-content:center; gap:12px; border-radius:30px; font-weight:500; padding:12px 22px; transition:transform .22s,background .22s; }
 .outline { border:1px solid #ffe2a894; color:var(--gold); padding:9px 22px; }
@@ -185,11 +187,10 @@ figcaption { color:#d2e4df; text-wrap:balance; margin-top:clamp(46px,5vw,72px); 
   .download-card .primary { display:inline-flex; margin-inline-end:24px; }
 }
 @media(max-width:700px) {
-  .top { padding-block:16px; }
+  .top { flex-wrap:wrap; gap:6px 18px; padding-block:12px; }
   .brand { font-size:26px; gap:7px; }
-  .brand img { width:36px; }
-  nav { font-size:.82rem; gap:14px; }
-  nav a:nth-child(-n+2) { display:none; }
+  .brand img { width:36px; height:36px; }
+  nav { flex-wrap:wrap; font-size:.92rem; gap:4px 16px; }
   .outline { padding:7px 12px; }
   .language svg { display:none; }
   .product-hero { padding-block:34px 92px; }
@@ -199,7 +200,7 @@ figcaption { color:#d2e4df; text-wrap:balance; margin-top:clamp(46px,5vw,72px); 
   .day-row { padding-inline:4px; }
   .day label { padding-inline:2px; }
   .day label b { font-size:1rem; }
-  .day label span { font-size:.7rem; }
+  .day label span { font-size:.8rem; }
   .hero-tv { width:100%; }
   .hero-phone { width:27%; bottom:-24%; inset-inline-start:3%; }
   .product-rail { display:grid; grid-template-columns:auto auto; font-size:13px; padding:14px 0 30px; gap:10px 22px; }

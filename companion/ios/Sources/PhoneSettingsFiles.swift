@@ -189,6 +189,15 @@ private extension PhoneSetting {
         if id.hasSuffix("voice"), let voice = PhoneData.voices.first(where: { $0.id == value }) {
             return prefs.arabic ? voice.ar : voice.en
         }
+        if rowID.hasPrefix("day-") {
+            switch rowID {
+            case let row where row.hasSuffix("-volume"):
+                return value == "-5" ? prefs.text("phone_use_defaults") : prefs.displayDigits(value + "%")
+            case let row where row.hasSuffix("-length-percent"):
+                return value == "0" ? prefs.text("phone_use_defaults") : prefs.displayDigits(value + "%")
+            default: break
+            }
+        }
         if id.hasSuffix(".volume") || id.hasSuffix(".length-percent") || id == "display.size" || id == "appearance.lighting" {
             return prefs.displayDigits(value + "%")
         }

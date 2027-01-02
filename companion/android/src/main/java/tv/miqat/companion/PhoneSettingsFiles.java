@@ -160,6 +160,8 @@ final class PhoneSettingsFiles {
         else if (value.equals("true") || value.equals("false")) display = a.t(value.equals("true") ? "on" : "off");
         else if (value.equals("inherit") && !id.endsWith(".voice")) display = a.t("phone_use_defaults");
         else if (id.endsWith("-sound")) display = a.t("phone_" + value);
+        else if (id.contains(".day-") && (id.endsWith("-volume") || id.endsWith("-length-percent")))
+            display = value.equals(ui.data.defaults.get(id)) ? a.t("phone_use_defaults") : ui.digits(value) + "%";
         else if (id.endsWith(".length-percent")) display = ui.digits(value) + "%";
         else if (id.equals("appearance.lighting") || id.endsWith(".offset") || id.endsWith("-offset")
                 || id.startsWith("call.") && (id.endsWith(".before") || id.endsWith(".after"))

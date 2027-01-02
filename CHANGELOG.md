@@ -3,7 +3,8 @@
 
 ## Unreleased
 
-Nothing yet.
+- On your phone, choose Adhan for a day of the week to set its volume and length for that prayer. Other days keep their own settings.
+- The next prayer stands out more clearly on Home, with easier-to-read times on phones and TVs.
 
 ## v0.9.3
 

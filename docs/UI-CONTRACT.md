@@ -127,10 +127,11 @@ and disclosure screens. `UiContract` exposes these fields and semantic value
 domains to JVM and ES5 callers.
 
 The Android phone interface requires a typed method for each presented control.
-Android uses catalog 20 but writes the schema 18 values map so 0.8.1 can still read prayer settings.
-The optional `motion` object holds two booleans and `look` holds the light or dark choice. A save
-in 0.8.1 drops both, restoring
-their defaults on upgrade. The separate installation consent flag remains authoritative.
+Android uses catalog 21 but writes the schema 18 values map so 0.8.1 can still read prayer settings.
+The optional `motion` object holds two booleans and `look` holds the light or dark choice. The optional `weekdayAudio` object holds non-default per-day volume and length values.
+Only an explicit weekday Adhan uses them. Volume −5 and length 0 inherit independently.
+An explicit length replaces the older seconds cap for that occurrence. Saving in an older
+app drops any optional fields it does not support and restores their defaults on upgrade. The separate installation consent flag remains authoritative.
 A saved choice outside the current menu displays the row default and retains
 its raw value. iPhone also reads defaults and validates saved choices from
 storage. Its Swift protocol still includes typed stubs for unavailable controls.

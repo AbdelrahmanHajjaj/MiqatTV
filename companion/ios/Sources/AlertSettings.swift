@@ -144,7 +144,7 @@ struct PrayerAlertSettings: View {
         let before = setting.wrappedValue.beforeMinutes(preferences.beforeReminder)
         let after = setting.after.wrappedValue
         let calendar = PrayerSchedule.civilCalendar(preferences)
-        let symbols = calendar.shortStandaloneWeekdaySymbols
+        let symbols = calendar.standaloneWeekdaySymbols
         Form {
             Toggle(preferences.text("phone_prayer_enabled"), isOn: setting.enabled)
             Section {
@@ -181,32 +181,51 @@ struct PrayerAlertSettings: View {
                     defaultLevelAndLength: setting.useDefaultAudio.wrappedValue ? preferences.adhan.selection : nil)
             }
             .disabled(!setting.enabled.wrappedValue)
-            Section(preferences.text("phone_weekdays")) {
-                ForEach(0..<7, id: \.self) { weekday in
-                    let bit = 1 << weekday
-                    Toggle(symbols[weekday], isOn: Binding(
+            ForEach(symbols.indices, id: \.self) { weekday in
+                let bit = 1 << weekday
+                let active = (setting.days.wrappedValue & bit) != 0
+                Section {
+                    Toggle(isOn: Binding(
                         get: { (setting.days.wrappedValue & bit) != 0 },
                         set: { enabled in
                             if enabled { setting.days.wrappedValue |= bit } else { setting.days.wrappedValue &= ~bit }
                         }
-                    ))
-                    if (setting.days.wrappedValue & bit) != 0 {
+                    )) {
+                        Text(symbols[weekday]).font(.headline)
+                    }
+                    if active {
                         Picker(preferences.text("phone_day_sound"), selection: setting.dayModes[weekday]) {
                             Text(preferences.text("phone_use_defaults")).tag(-1)
                             ForEach(soundModes.indices, id: \.self) { i in
                                 Text(preferences.text(soundModes[i].1)).tag(soundModes[i].0)
                             }
                         }
+                        .pickerStyle(.navigationLink)
+                        if setting.dayModes[weekday].wrappedValue == 2 {
+                            weekdayPercent("appVolume", selection: setting.dayVolumes[weekday], inherit: -5, minimum: 0)
+                            weekdayPercent("phone_length", selection: setting.dayLengths[weekday], inherit: 0, minimum: 5)
+                        }
                     }
+                } header: {
+                    if weekday == 0 { Text(preferences.text("phone_weekdays")) }
                 }
+                .disabled(!setting.enabled.wrappedValue)
             }
-            .disabled(!setting.enabled.wrappedValue)
         }
         .miqatSettingsSurface(preferences)
         .navigationTitle(preferences.prayerNames()[index])
         .onDisappear { audio.stop(previewOnly: true) }
     }
 
+    private func weekdayPercent(_ label: String, selection: Binding<Int>, inherit: Int, minimum: Int) -> some View {
+        Picker(preferences.text(label), selection: selection) {
+            Text(preferences.text("phone_use_defaults")).tag(inherit)
+            ForEach(Array(stride(from: minimum, through: 100, by: 5)), id: \.self) { value in
+                Text(preferences.displayDigits("\(value)%")).tag(value)
+            }
+        }
+        .pickerStyle(.navigationLink)
+    }
 }
 
 struct FastingSettings: View {

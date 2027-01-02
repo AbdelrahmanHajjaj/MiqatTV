@@ -3,7 +3,7 @@
 | Workflow | Trigger | Outcome |
 | --- | --- | --- |
 | [Validate](../.github/workflows/validate.yml) | Pull request to `main`; called by Build | Affected checks and the **Required checks** status. |
-| [Build](../.github/workflows/build.yml) | Manual: **development** (any branch) or **staging** (`main`) | Actions artifacts, or a signed GitHub prerelease. |
+| [Build](../.github/workflows/build.yml) | Manual: **development** or **staging** | Development builds, unsigned branch Staging artifacts, signed branch Staging artifacts from a `main` dispatch, or a signed GitHub prerelease from `main`. |
 | [Device simulation](../.github/workflows/device-simulation.yml) | Manual on `main`; called by Promote | Android emulator and LG browser-mock results for one Staging candidate. |
 | [Promote to Production](../.github/workflows/promote.yml) | Manual on `main` | Device simulation, byte-identical package promotion and release website deployment. |
 | [Publish website](../.github/workflows/publish-website.yml) | Manual on `main` | Rebuilds Pages with the existing stable downloads and update feed. |
@@ -12,7 +12,11 @@
 **Development** has checkboxes for Android phone, Android TV, LG webOS and an
 optional [iPhone dev IPA](../companion/ios/README.md#development-ipa)
 (on `main` only). **Staging** always builds the phone, Android TV and LG set.
-Nothing builds or deploys automatically on merge.
+Dispatch from a branch to collect unsigned APKs and the LG package. To get signed
+artifacts for a branch, dispatch on `main` and set **staging_branch**. Build pins the
+exact branch head and passes that commit to Validate. Leave the input blank on
+`main` to publish a Staging prerelease. Nothing builds or deploys automatically on
+merge.
 
 ## PR gate
 
@@ -72,9 +76,11 @@ Android runner or ADB failures get up to three attempts, each on a fresh AVD and
 port. A completed instrumentation failure blocks immediately. A recovered run
 reports a warning, and the summary lists every attempt.
 
-Actions are pinned to commits and checkout does not persist credentials. Only
-the Staging job receives signing secrets; release-writing and Pages permissions
-are limited to the publishing jobs.
+Actions are pinned to commits and checkout does not persist credentials. The
+branch packages are built in Validate without signing secrets. The signing job
+runs scripts from the `main` workflow commit and receives only build artifacts
+from Validate. Publication requires a `main` dispatch with **staging_branch**
+blank. Release-writing and Pages permissions are limited to the publishing jobs.
 
 ## Website
 

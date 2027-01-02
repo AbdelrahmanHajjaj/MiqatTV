@@ -97,7 +97,7 @@ struct LGInstallation {
         let digest = try Self.transferDigest(file, verifiedSHA256: verifiedSHA256)
         let slot = LgInstallSlot(id: UUID().uuidString.lowercased())
         let remote = slot.packagePath
-        let cleanup = Command(slot.release + "; rm -f \(remote)")
+        let cleanup = Command(slot.releaseCommand + "; rm -f \(remote)")
         guard try await execute(Command(slot.prepare)) == Data("ready".utf8) else { throw Failure.installBusy }
         do {
             await report(.sending(0))
@@ -140,7 +140,7 @@ struct LGInstallation {
             if (error as? Failure) == .reservationExpired {
                 await clean(cleanup)
             } else if confirmed || (error as? Failure) == .refused {
-                await clean(Command(slot.release))
+                await clean(Command(slot.releaseCommand))
             }
             throw error
         }

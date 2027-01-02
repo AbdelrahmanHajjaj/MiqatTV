@@ -295,7 +295,7 @@ final class PhoneHome {
         LinearLayout.LayoutParams size = new LinearLayout.LayoutParams(-1, a.views.dp(220));
         hero.addView(group, size);
         String upcoming = a.t(index == 1 ? "phone_fajr_ends" : "phone_next") + (nextTime >= tomorrow.start ? " · " + a.t("phone_tomorrow") : "");
-        dialLine(group, upcoming, 12, a.muted, "phone.next.label");
+        dialLine(group, upcoming, 14, a.ink, "phone.next.label");
         TextView prayer = dialLine(group, ui.settings.prayerName(index, nextTime, a.ar), 21, a.accent, "phone.next.name");
         Drawable glyph = Icons.get(a, PhoneStore.PRAYERS[index], a.accent);
         glyph.setBounds(0, 0, a.views.dp(20), a.views.dp(20));
@@ -307,7 +307,7 @@ final class PhoneHome {
         countdown.setTextDirection(View.TEXT_DIRECTION_LTR);
         countdown.setTypeface(a.regular);
         countdown.setFontFeatureSettings("tnum");
-        dialLine(group, ui.time(nextTime), 16, a.ink, "phone.next.time");
+        dialLine(group, ui.time(nextTime), 18, a.ink, "phone.next.time");
         if (moves("appearance.prayer-glow")) sky.halo(dial::glow);
         updateTimer(now);
     }
@@ -517,7 +517,7 @@ final class PhoneHome {
             GradientDrawable shape = a.views.background(android.graphics.Color.TRANSPARENT, 18);
             if (row.isSelected()) {
                 shape.setColor(ui.displayedAppearance.customTheme() ? a.ground : (a.accent & 0xffffff) | 0x16000000);
-                if (ui.displayedAppearance.customTheme()) shape.setStroke(a.views.dp(1), a.accent);
+                shape.setStroke(a.views.dp(2), a.accent);
             }
             row.setBackground(
                     editable
@@ -533,13 +533,15 @@ final class PhoneHome {
                     new LinearLayout.LayoutParams(a.views.dp(24), a.views.dp(24));
             glyphSize.setMarginEnd(a.views.dp(12));
             row.addView(glyph, glyphSize);
-            TextView label = a.views.text(name, 14, a.ink);
+            TextView label = a.views.text(name, 16, row.isSelected() ? a.accent : a.ink);
             label.setTag("phone.prayer." + PhoneStore.PRAYERS[i] + ".name");
             label.setTypeface(a.regular, android.graphics.Typeface.BOLD);
             label.setPadding(0, 0, 0, 0);
             label.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
             row.addView(label, new LinearLayout.LayoutParams(0, -2, 1));
-            TextView stamp = a.views.text(at, 14, row.isSelected() ? a.accent : a.muted);
+            TextView stamp = a.views.text(at, 17, row.isSelected() ? a.accent : a.ink);
+            stamp.setFontFeatureSettings("tnum");
+            if (row.isSelected()) stamp.setTypeface(a.regular, android.graphics.Typeface.BOLD);
             stamp.setTag("phone.prayer." + PhoneStore.PRAYERS[i] + ".time");
             stamp.setPaddingRelative(a.views.dp(8), 0, 0, 0);
             stamp.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
@@ -547,10 +549,12 @@ final class PhoneHome {
             // Sunrise has no alert, but its time stays in line with the others.
             if (!editable) stampSize.setMarginEnd(a.views.dp(28));
             row.addView(stamp, stampSize);
+            String alert = "";
             if (editable) {
                 ImageView indicator = new ImageView(a);
-                String alert = ui.settings.prayerEnabled(i)
-                        ? ui.settings.value("call." + PhoneStore.PRAYERS[i] + ".mode") : "off";
+                int mode = ui.settings.eventMode(new tv.miqat.core.ReminderEvent(
+                        "", "call", i, prayerTime, prayerTime));
+                alert = tv.miqat.companion.core.PhonePrayerRules.INSTANCE.prayerModeName(mode);
                 String statusIcon = alert.equals("adhan") ? "speaker" : alert.equals("off") ? "bell_off" : "bell";
                 indicator.setImageDrawable(Icons.get(a, statusIcon, row.isSelected() ? a.accent : a.muted));
                 indicator.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
@@ -560,18 +564,10 @@ final class PhoneHome {
                 row.addView(indicator, arrowSize);
                 row.setOnClickListener(v -> ui.open(PhoneStore.PRAYERS[i]));
             }
-            String mode =
-                    !editable
-                            ? ""
-                            : !ui.settings.prayerEnabled(i)
-                                    ? a.t("off")
-                                    : ui.value(
-                                            "call." + PhoneStore.PRAYERS[i] + ".mode",
-                                            ui.settings.value(
-                                                    "call." + PhoneStore.PRAYERS[i] + ".mode"));
+            String mode = !editable ? "" : alert.equals("off") ? a.t("off") : a.t("phone_" + alert);
             row.setFocusable(editable);
             row.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_YES);
-            row.setContentDescription(name + ", " + at + (mode.isEmpty() ? "" : ", " + mode));
+            row.setContentDescription((row.isSelected() ? a.t("phone_next") + ", " : "") + name + ", " + at + (mode.isEmpty() ? "" : ", " + mode));
             if (rowIndex < rows.size() - 1) {
                 View separator = new View(a);
                 separator.setBackgroundColor((a.muted & 0xffffff) | 0x22000000);

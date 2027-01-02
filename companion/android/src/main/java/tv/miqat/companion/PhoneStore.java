@@ -6,6 +6,7 @@ import android.content.SharedPreferences;
 import org.json.*;
 
 import tv.miqat.companion.core.AndroidPhoneChoiceMigrations;
+import tv.miqat.companion.core.PhoneAdhanAudio;
 import tv.miqat.companion.core.PhonePrayerRules;
 import tv.miqat.core.PhoneBackground;
 import tv.miqat.core.PrayerRules;
@@ -18,7 +19,7 @@ import java.util.*;
 final class PhoneStore {
     static final String[] PRAYERS = {"fajr", "sunrise", "dhuhr", "asr", "maghrib", "isha"};
     static final Object LOCK = new Object();
-    // 0.8.1 rejects unknown keys inside values. Keep the optional visual preferences
+    // 0.8.1 rejects unknown keys inside values. Keep the optional preferences
     // outside that map so rolling back preserves prayer alarms and installation consent.
     private static final String[] MOTION_KEYS = {"appearance.sky-motion", "appearance.prayer-glow"};
     /** Present once settings are saved with the motion choices this device actually shows. */
@@ -186,6 +187,15 @@ final class PhoneStore {
                 values.put(key, value.toString());
             }
         }
+        if (version == 18 && record.has("weekdayAudio")) {
+            JSONObject audio = record.getJSONObject("weekdayAudio");
+            for (Iterator<String> it = audio.keys(); it.hasNext();) {
+                String id = it.next();
+                if (!weekdayAudioKey(id) || !values.containsKey(id) || !(audio.get(id) instanceof String))
+                    throw new IOException("Invalid weekday audio preference");
+                values.put(id, audio.getString(id));
+            }
+        }
         if (record.has(LOOK_RECORD)) {
             if (!(record.get(LOOK_RECORD) instanceof String)) throw new IOException("Invalid look preference");
             values.put(LOOK_KEY, record.getString(LOOK_RECORD));
@@ -218,10 +228,21 @@ final class PhoneStore {
         return new PhoneStore(data, next, methodCity);
     }
 
+    private static boolean weekdayAudioKey(String id) {
+        return id.contains(".day-") && (id.endsWith("-volume") || id.endsWith("-length-percent"));
+    }
+
     String serialize() throws JSONException {
         JSONObject fields = new JSONObject(values);
         JSONObject record = new JSONObject().put("version", data.version).put("values", fields);
-        if (data.version == 20) {
+        if (data.version == 21) {
+            JSONObject audio = new JSONObject();
+            for (String id : values.keySet()) {
+                if (!weekdayAudioKey(id)) continue;
+                fields.remove(id);
+                if (!value(id).equals(data.defaults.get(id))) audio.put(id, value(id));
+            }
+            if (audio.length() > 0) record.put("weekdayAudio", audio);
             JSONObject motion = new JSONObject();
             for (String key : MOTION_KEYS) {
                 motion.put(key, Boolean.parseBoolean(value(key)));
@@ -352,6 +373,21 @@ final class PhoneStore {
                 : number("call." + PRAYERS[prayer] + ".length-percent");
     }
 
+    PhoneAdhanAudio audio(int prayer, int weekday) {
+        int level = audioVolume(prayer), length = audioPercent(prayer), cap = audioDuration(prayer);
+        if (prayer < 0 || weekday < 0) return new PhoneAdhanAudio(level, length, cap);
+        String key = "call." + PRAYERS[prayer] + ".day-" + weekday;
+        return PhonePrayerRules.INSTANCE.weekdayAudio(
+                PhonePrayerRules.INSTANCE.prayerMode(value(key + "-sound")), level, length, cap,
+                number(key + "-volume"), number(key + "-length-percent"));
+    }
+
+    int prayerWeekday(double prayerTime) {
+        Calendar date = new GregorianCalendar(zone());
+        date.setTimeInMillis((long) prayerTime);
+        return date.get(Calendar.DAY_OF_WEEK) - 1;
+    }
+
     int effectiveMode(int prayer, int weekday) {
         String override = value("call." + PRAYERS[prayer] + ".day-" + weekday + "-sound");
         return PhonePrayerRules.INSTANCE.effectiveMode(modes[prayer], prayerEnabled(prayer),
@@ -384,12 +420,12 @@ final class PhoneStore {
                 number("quiet.start"),
                 number("quiet.end"),
                 quietMode());
-        return event.getKind().equals("call") ? callMode(event.getPrayer(), mode) : mode;
+        return event.getKind().equals("call") ? callMode(event.getPrayer(), weekday, mode) : mode;
     }
 
-    int callMode(int prayer, int mode) {
+    int callMode(int prayer, int weekday, int mode) {
         return PhonePrayerRules.INSTANCE.callMode(mode, value("reminders.adhan").equals("true"),
-                value("prayer.adhan-" + PRAYERS[prayer]).equals("true"), audioVolume(prayer) > 0);
+                value("prayer.adhan-" + PRAYERS[prayer]).equals("true"), audio(prayer, weekday).getVolume() > 0);
     }
 
     String announcementClip(String kind, int mode, int prayer, int weekday) {

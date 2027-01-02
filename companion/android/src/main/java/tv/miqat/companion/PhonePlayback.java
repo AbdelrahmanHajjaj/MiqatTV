@@ -10,6 +10,7 @@ import android.os.*;
 import android.util.Log;
 import java.util.*;
 import tv.miqat.audio.MediaPause;
+import tv.miqat.companion.core.PhoneAdhanAudio;
 
 /**
  * A foreground service only during a selected local adhan session, including user pause. Never
@@ -120,7 +121,7 @@ public final class PhonePlayback extends Service {
                     return;
                 }
                 if (service.player != null && service.started && !service.paused)
-                    service.volume.apply(service.player,latest.audioVolume(service.defaultAudio ? -1 : service.prayerIndex));
+                    service.volume.apply(service.player,service.playbackAudio(latest).getVolume());
                 if (service.started) service.armLimit(latest);
 
             } catch (Exception invalid) {
@@ -138,13 +139,19 @@ public final class PhonePlayback extends Service {
                 == 2;
     }
 
+    private PhoneAdhanAudio playbackAudio(PhoneStore settings) {
+        int weekday = preview || testing ? -1 : settings.prayerWeekday(prayerTime);
+        return settings.audio(defaultAudio ? -1 : prayerIndex, weekday);
+    }
+
     private long limit(PhoneStore settings) {
+        PhoneAdhanAudio selected = playbackAudio(settings);
         long duration;
         if (preview && !lengthPreview) duration = player.getDuration();
         else duration = tv.miqat.companion.core.PhonePrayerRules.INSTANCE.cutoffMillis(
                 player.getDuration(),
-                lengthPreview ? previewPercent : settings.audioPercent(defaultAudio ? -1 : prayerIndex),
-                lengthPreview ? 0 : settings.audioDuration(defaultAudio ? -1 : prayerIndex));
+                lengthPreview ? previewPercent : selected.getPercent(),
+                lengthPreview ? 0 : selected.getDuration());
         return previewCapSeconds > 0 ? Math.min(duration, previewCapSeconds * 1000L) : duration;
     }
 
@@ -452,7 +459,7 @@ public final class PhonePlayback extends Service {
                 stopSelf();
                 return;
             }
-            volume.apply(player,settings.audioVolume(defaultAudio ? -1 : prayerIndex));
+            volume.apply(player,playbackAudio(settings).getVolume());
             player.start();
             paused = false;
             resumedAt = SystemClock.elapsedRealtime();
@@ -544,7 +551,7 @@ public final class PhonePlayback extends Service {
                 return;
             }
             handler.removeCallbacksAndMessages(null);
-            int volumePercent = settings.audioVolume(defaultAudio ? -1 : prayer);
+            int volumePercent = playbackAudio(settings).getVolume();
             volume.apply(ready, volumePercent);
             if (mediaWasPlaying && volumePercent > 0 && settings.value("reminders.pause-media").equals("true"))
                 MediaPause.request(audio);
